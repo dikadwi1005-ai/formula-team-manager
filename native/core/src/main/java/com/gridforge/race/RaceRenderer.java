@@ -140,7 +140,10 @@ public final class RaceRenderer implements Disposable {
             }add(b);
         }
         ModelBuilder start=new ModelBuilder();start.begin();MeshPartBuilder grid=part(start,"grid",paint);
-        strip(grid,0,.7f,-half,half,.13f,false);
+        for(int row=0;row<2;row++)for(int j=0;j<Math.round(t.width/.65f);j++)if((j+row)%2==0){float l=-half+t.width*j/Math.round(t.width/.65f);float rr=-half+t.width*(j+1)/Math.round(t.width/.65f);strip(grid,row*.55f,(row+1)*.55f,l,rr,.13f,false);}
+        // Painted pit stall rectangles are part of the actual pit-side strip mesh.
+        for(int i=0;i<11;i++){float d=t.pitEntry+t.pitSpan*(.30f+i*.034f);strip(grid,d-2,d-1.85f,-1.17f,1.17f,.16f,true);strip(grid,d-2,d+2.7f,-1.17f,-1.03f,.16f,true);strip(grid,d-2,d+2.7f,1.03f,1.17f,.16f,true);}
+        for(int k=1;k<=3;k++){float d=-k*50;for(int j=0;j<k;j++)strip(grid,d+j*.6f,d+j*.6f+.25f,half-1,half-.2f,.13f,false);}
         for(int i=0;i<22;i++){float d=-4-i*5.1f,l=i%2==0?-2.1f:2.1f;strip(grid,d-2.8f,d-2.55f,l-1.25f,l+1.25f,.13f,false);strip(grid,d-2.8f,d+2.3f,l-1.22f,l-1.10f,.13f,false);strip(grid,d-2.8f,d+2.3f,l+1.10f,l+1.22f,.13f,false);}
         add(start);
         // Mapped structures retain their actual footprint rather than a generic circuit background.
@@ -175,13 +178,17 @@ public final class RaceRenderer implements Disposable {
         Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST);Gdx.gl.glScissor(x,y,w,h);Gdx.gl.glViewport(x,y,w,h);Gdx.gl.glClearColor(.57f,.70f,.83f,1);Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT);
         RaceSim.Car selected=race.cars[id];float d=MathUtils.lerp(selected.prevD,selected.d,alpha),l=MathUtils.lerp(selected.prevLane,selected.lane,alpha);
         track.lanePoint(d,l,target);float yaw=track.yaw(d)*MathUtils.degreesToRadians;
-        float fx=MathUtils.sin(yaw),fz=MathUtils.cos(yaw);float dist=cameraMode==0?10.4f:cameraMode==1?23:cameraMode==2?1.4f:40;
-        float height=cameraMode==0?4.0f:cameraMode==1?8.2f:cameraMode==2?1.2f:35;
+        float fx=MathUtils.sin(yaw),fz=MathUtils.cos(yaw);float dist=cameraMode==0?7.6f:cameraMode==1?23:cameraMode==2?1.1f:40;
+        float height=cameraMode==0?2.65f:cameraMode==1?5.2f:cameraMode==2?1.05f:35;
         pos.set(target).add(-fx*dist+(cameraMode==1?fz*13:0),height,-fz*dist-(cameraMode==1?fx*13:0));
-        focus.set(target).add(fx*(cameraMode==2?50:10),cameraMode==2?1.0f:0.6f,fz*(cameraMode==2?50:10));
-        if(resetCamera||id!=lastCar||cameraMode!=lastCamera){camera.position.set(pos);resetCamera=false;}else camera.position.lerp(pos,Math.min(1,dt*7.5f));
+        focus.set(target).add(fx*(cameraMode==2?50:cameraMode==0?7:10),cameraMode==2?1.0f:0.6f,fz*(cameraMode==2?50:cameraMode==0?7:10));
+        if(cameraMode==1){float anchor=(float)Math.floor((d+45)/105)*105;float side=(int)Math.floor(anchor/105)%2==0?1:-1;track.lanePoint(anchor,side*(track.width*.5f+9),pos);pos.add(0,5.3f,0);focus.set(target).add(0,.6f,0);}
+        if(resetCamera||id!=lastCar||cameraMode!=lastCamera||(cameraMode==1&&camera.position.dst2(pos)>50*50)){camera.position.set(pos);resetCamera=false;}else camera.position.lerp(pos,Math.min(1,dt*7.5f));
         lastCamera=cameraMode;lastCar=id;camera.viewportWidth=w;camera.viewportHeight=h;camera.fieldOfView=cameraMode==2?68:51;camera.near=.12f;camera.far=quality==0?650:quality==1?1050:1800;camera.up.set(Vector3.Y);camera.lookAt(focus);camera.update();
         Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
+        // Wet asphalt darkens and the mapped world lights become cooler as rain accumulates.
+        ColorAttribute roadTint=(ColorAttribute)road.get(ColorAttribute.Diffuse);roadTint.color.set(.75f-race.wetness*.27f,.75f-race.wetness*.25f,.75f-race.wetness*.20f,1);
+        ColorAttribute ambientTint=(ColorAttribute)worldLight.get(ColorAttribute.AmbientLight);ambientTint.color.set(.57f-race.wetness*.17f,.60f-race.wetness*.14f,.63f-race.wetness*.1f,1);
         worldBatch.begin(camera);
         for(Chunk c:chunks)if(camera.frustum.boundsInFrustum(c.bounds))worldBatch.render(c.instance,worldLight);
         for(RaceSim.Car c:race.cars){float distAlong=MathUtils.lerp(c.prevD,c.d,alpha),ll=MathUtils.lerp(c.prevLane,c.lane,alpha);track.lanePoint(distAlong,ll,tmp);if(tmp.dst2(camera.position)>180*180)continue;shadows[c.id].transform.setToTranslation(tmp.x,tmp.y+.145f,tmp.z).rotate(Vector3.Y,track.yaw(distAlong));worldBatch.render(shadows[c.id],worldLight);}

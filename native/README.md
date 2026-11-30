@@ -1,4 +1,4 @@
-# Gridforge Pitwall — v0.4.1
+# Gridforge Pitwall — v0.4.2
 Native Android / Java 17 / LibGDX 1.13.1, OpenGL ES 3 and glTF/PBR (gdx-gltf 2.2.1). No Godot runtime in the new APK.
 
 The previous Godot project remains at the repository root as a fallback, separate from the new app. Landscape, offline, local preferences and race results. 25 event layouts, 22 drivers, 5 tyre compounds, AI pit decisions, independent pace/fuel/battery commands, dynamic rain, live timing and sectors, pit strategy chart, and four cameras. Choose 12-lap, half or full GP. Both 2026 models support independent front/rear flap hinges, rolling wheels and front steering. Physical regulation-inspired simplifications and estimates, not FIA software. Circuit geography and source details in ASSETS.md; telemetry/terrain coverage differs by venue, buildings are generalized geometry. 
@@ -11,3 +11,11 @@ Balanced, High, Ultra use increasing render distance and near-car model complexi
 
 ## 0.4.1 Weekend operations
 Independent original mobile race interface, selectable practice setup feedback and simulated qualifying, editable multi-stop strategy and fuel loading, automatic pit calls, fresh tyre inventory, tactics including overtaking/defence and tyre conservation, history charts, and in-game settings. The 3D view uses a scalable framebuffer independently of the full-resolution UI. Targets 60 fps but performance depends on device; adaptive scale can be toggled.
+
+
+## 0.4.2 Race director & roster
+- Real-world **opening-season 2026** driver names, race numbers and team names as factual data, with all 11 teams selectable. The game is unofficial; badges, interface, car paint and strategy ratings are independently designed. No commercial game assets or official team logos.
+- Roster references: [2026 line-up](https://www.formula1.com/en/latest/article/who-are-the-2026-formula-1-drivers.3mVj9UTWK7Puz2QuScnzuz), [confirmed 2026 driver numbers](https://www.formula1.com/en/latest/article/all-the-2026-f1-driver-numbers-confirmed-in-full.5rh7o9mPntG7NerzVk9onc). This is a fixed January 2026 snapshot, not a live driver database.
+- Race director records local yellows, virtual safety car releases, pits, weather and lead changes. Virtual safety periods restrict pace, active aero and passing attempts, and reduce estimated pit-loss time; rivals evaluate strategic stops. This is a simplified simulation, not an official safety-car regulation implementation.
+- Both-driver quick controls, new timing tower and team-picker, engineer decision support, forecast graph, closer chase camera, fixed trackside TV views, start grid and pit stall markings, wet asphalt tint and lighting.
+- Existing original independent meshes and geographic circuit reconstructions retained. Ultra/60 FPS is a target, not an on-device benchmark.
