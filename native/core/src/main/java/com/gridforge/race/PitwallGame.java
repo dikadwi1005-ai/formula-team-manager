@@ -22,7 +22,7 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
     private Preferences prefs;private FrameBuffer worldFbo;private int fboWidth,fboHeight;
     private int screen=0,homeTab=0,course=5,format=1,quality=2,tab=0,cameraDriver=6,controlDriver=6,camera=0,speed=0,preDriver=0,commandTab=0,timingMetric=0,timingPage=0;
     private int teamChoice=3,frameCap=60,renderScale=100,actualScale=100,savedRaces=0,savedPoints=0,previewStep=0,previewFrames=0;
-    private boolean teamPicker=false,weather=true,loading=false,recorded=false,settings=false,confirmLeave=false,adaptive=true,showFPS=true,autoPause=false,pausedOnBox=false;
+    private boolean allEvents=false,teamPicker=false,weather=true,loading=false,recorded=false,settings=false,confirmLeave=false,adaptive=true,showFPS=true,autoPause=false,pausedOnBox=false;
     private float accumulator=0,fps=60,clock=0,scaleClock=0;private static final int[] SPEEDS={0,1,2,4,8,16};
     private static final String[] QUAL={"BALANCED","HIGH","ULTRA"};
     private static final String[] PREP={"Calendar","Car setup","Qualifying","Race plan"};
@@ -323,9 +323,9 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
     private void director(){
         float x=236,y=92,w=1343;rect(x,y,w,687,PANEL);tag("RACE DIRECTOR / LIVE EVENT LOG",x+23,y+18);txt(big,"Race control & engineer intelligence",x+23,y+44,WHITE,-1);
         rect(x+w-300,y+23,276,57,flagColor());txt(bold,race.control.label(),x+w-162,y+38,BG,0);
-        float left=x+22,top=y+110;rect(left,top,800,550,CARD);tag("SESSION EVENTS   •   "+race.control.events.size()+" RECORDS",left+16,top+14);
-        int shown=0;for(int i=race.control.events.size()-1;i>=0&&shown<11;i--,shown++){
-            RaceControl.Event e=race.control.events.get(i);float yy=top+51+shown*44;
+        float left=x+22,top=y+110;rect(left,top,800,550,CARD);tag("SESSION EVENTS   •   "+race.control.events.size()+" RECORDS",left+16,top+14);btn(allEvents?"ALL EVENTS":"KEY EVENTS",left+638,top+6,150,35,allEvents,()->allEvents=!allEvents);
+        int shown=0;for(int i=race.control.events.size()-1;i>=0&&shown<11;i--){
+            RaceControl.Event e=race.control.events.get(i);if(!allEvents&&e.type.equals("LEAD"))continue;float yy=top+51+shown*44;shown++;
             Color col=e.type.equals("VSC")||e.type.equals("YELLOW")?YELLOW:e.type.equals("WEATHER")?BLUE:e.type.equals("GREEN")?GREEN:e.type.startsWith("PIT")?ORANGE:GRAY;
             rect(left+10,yy,780,40,shown%2==0?PANEL:CARD);rect(left+10,yy,3,40,col);
             txt(small,"L"+e.lap,left+22,yy+10,WHITE,-1);txt(tiny,elapsed(e.time),left+71,yy+13,GRAY,-1);txt(tiny,e.type,left+136,yy+13,col,-1);

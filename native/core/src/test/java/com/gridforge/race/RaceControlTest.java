@@ -33,6 +33,13 @@ public class RaceControlTest {
         assertTrue(r.control.events.stream().anyMatch(e->e.type.equals("VSC")));
         assertTrue(r.control.events.stream().anyMatch(e->e.type.equals("GREEN")));
     }
+    @Test public void leadChatterIsDebounced(){
+        RaceSim r=new RaceSim(track,12,1,1,false,23);
+        for(int i=0;i<30;i++){r.order[0]=i%2;r.time=i*.2f;r.control.observeLeader(r);}
+        assertFalse(r.control.events.stream().anyMatch(e->e.type.equals("LEAD")));
+        r.time=20;r.control.observeLeader(r);
+        assertEquals(1,r.control.events.stream().filter(e->e.type.equals("LEAD")).count());
+    }
     @Test public void yellowZoneIsLocal(){
         RaceSim r=new RaceSim(track,12,1,1,false,2);r.control.enabled=false;
         r.cars[8].d=track.length*.5f;r.cars[6].d=r.cars[8].d-100;r.cars[7].d=0;

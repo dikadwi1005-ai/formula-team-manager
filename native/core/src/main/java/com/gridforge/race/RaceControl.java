@@ -13,13 +13,21 @@ public final class RaceControl {
     public final ArrayList<Event> events=new ArrayList<>();
     private final Random random;
     private float next,until,zone;
-    private int weatherBand=0;
+    private int weatherBand=0,leadCandidate=-1,lastReportedLeader=-1;
+    private float leadSince=0,lastLeadNotice=-60;
     public int flag=GREEN,incidents=0;
     public boolean enabled=true;
     public RaceControl(int laps,long seed){random=new Random(seed^0x6d14e9b3L);next=Math.max(1.6f,laps*(.16f+random.nextFloat()*.12f));}
     public void log(RaceSim r,int car,String type,String text){
         events.add(new Event(r.time,Math.min(r.laps,Math.max(1,(int)r.leaderLap()+1)),car,type,text));
         if(events.size()>160)events.remove(0);
+    }
+    public void observeLeader(RaceSim r){
+        int leader=r.order[0];
+        if(leadCandidate!=leader){leadCandidate=leader;leadSince=r.time;return;}
+        if(r.time-leadSince>=8&&r.time-lastLeadNotice>=30&&lastReportedLeader!=leader){
+            lastLeadNotice=r.time;lastReportedLeader=leader;log(r,leader,"LEAD",RaceSim.NAMES[leader]+" has established the lead");
+        }
     }
     public void update(RaceSim r){
         if(flag!=GREEN&&r.time>=until){flag=GREEN;log(r,-1,"GREEN","Track clear. Racing resumes.");}

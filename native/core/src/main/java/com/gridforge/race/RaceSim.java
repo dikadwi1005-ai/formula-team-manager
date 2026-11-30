@@ -174,7 +174,7 @@ public final class RaceSim {
             Car x=cars[a],y=cars[b];if(x.finish>0&&y.finish>0)return Float.compare(x.finish,y.finish);if(x.finish>0)return -1;if(y.finish>0)return 1;return Float.compare(y.d,x.d);
         });
         Car leader=cars[order[0]];for(int r=0;r<order.length;r++){Car c=cars[order[r]];c.gapLeader=Math.max(0,(leader.d-c.d)/Math.max(35,leader.speed));c.interval=r==0?0:Math.max(0,(cars[order[r-1]].d-c.d)/Math.max(35,cars[order[r-1]].speed));}
-        if(prevLeader!=order[0]){passes++;control.log(this,order[0],"LEAD",NAMES[order[0]]+" now leads the race");}
+        if(prevLeader!=order[0])passes++;control.observeLeader(this);
         complete=finished==cars.length;
     }
 }
