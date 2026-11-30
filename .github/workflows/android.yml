@@ -75,6 +75,21 @@ jobs:
         run: godot --headless --path . --script res://tests/test_race.gd
       - name: Race smoke test
         run: godot --headless --path . -- --smoke-test
+      - name: Render graphical previews (optional)
+        continue-on-error: true
+        run: |
+          mkdir -p build
+          if command -v xvfb-run >/dev/null; then
+            LIBGL_ALWAYS_SOFTWARE=1 timeout 120s xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --script res://tests/preview.gd
+          else
+            echo "Graphical preview skipped: Xvfb unavailable"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gridforge-preview-0.2.0
+          path: build/preview-*.png
+          if-no-files-found: ignore
       - name: Export native arm64 APK
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
@@ -86,6 +101,6 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose build/gridforge.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: gridforge-android-0.1.0
+          name: gridforge-android-0.2.0
           path: build/gridforge.apk
           if-no-files-found: error

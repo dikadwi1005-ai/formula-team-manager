@@ -27,7 +27,7 @@ func run() -> void:
 	check(sim.clock>29 and sim.cars[6].wear<100,"simulation advances and tyres wear")
 	check(sim.cars[6].ers<70,"ERS deploy drains battery")
 	check(sim.cars[6].fuel<72,"fuel consumed")
-	for i in range(14000):
+	for i in range(25000):
 		sim.tick(0.05)
 		if sim.complete: break
 	check(sim.complete and sim.finished==20,"complete all twenty finishers")
@@ -39,6 +39,35 @@ func run() -> void:
 	check(points==101,"constructor points allocated correctly")
 	check(sim.order.duplicate().size()==20,"rank list complete")
 	check(not sim.queue_pit(6,0),"can't pit after finish")
+	check(not sim.queue_pit(6,99),"reject invalid tyre compound")
+	check(sim.drs_uses>0,"DRS activated during a race")
+	var battle:=RaceSim.new()
+	battle.reset(5500.0,3,[0,1],0,48)
+	for i in range(20):
+		battle.cars[i].d=100.0+float(i)*185
+		battle.cars[i].speed=70.0
+	battle.cars[6].d=5600.0
+	battle.cars[6].lap=1
+	battle.cars[6].lane=0.0
+	battle.cars[7].d=5621.0
+	battle.cars[7].lap=1
+	battle.cars[7].lane=0.0
+	battle.cars[7].speed=60.0
+	battle.cars[6].mode=2
+	battle.cars[6].ers_mode=2
+	battle.clock=120.0
+	battle.tick(0.05)
+	check(battle.cars[6].drs and battle.cars[6].battle,"within-one-second DRS and battle detection")
+	check(battle.cars[6].cooldown>0 and absf(battle.cars[6].target_lane)>2.5,"overtake commits to an available adjacent lane")
+	var managed:=RaceSim.new()
+	managed.reset(5500.0,6,[1,1],0,18)
+	managed.cars[6].mode=2
+	managed.cars[7].mode=0
+	for i in range(1000): managed.tick(0.05)
+	check(managed.cars[6].temp>managed.cars[7].temp,"push pace raises tyre temperature")
+	check(managed.cars[6].wear<managed.cars[7].wear,"push pace increases degradation")
+	check(managed.cars[6].fuel<managed.cars[7].fuel,"push mode increases fuel use")
+
 	var base:=RaceSim.new()
 	var upgraded:=RaceSim.new()
 	base.reset(2378.0,3,[1,1],0,12)
@@ -53,6 +82,11 @@ func run() -> void:
 	await process_frame
 	check(scene.world.world_ready and scene.world.cars.size()==20,"real 3D world loads")
 	check(scene.home_panel.visible and not scene.race_panel.visible,"career home opens")
+	check(absf(scene.world.track_length-5537.35)<5.0,"Sepang actual survey length")
+	check(scene.world.half_left.size()>1000,"real variable-width circuit source")
+	check(scene.world.speed_profile.size()>1000 and Array(scene.world.speed_profile).min()<40 and Array(scene.world.speed_profile).max()>90,"physics braking profile and straight speeds")
+	check(scene.world.wheels[6].size()==4 and scene.world.tyre_rings[6].size()==4 and is_instance_valid(scene.world.drs_flaps[6]),"detailed car rig, compound rings and DRS mesh")
+	check(scene.world.pit_offset(100.0)>9.0 and scene.world.pit_offset(500.0)==0.0,"Sepang pit route rejoins race track")
 	scene._start_race()
 	check(scene.state=="race" and scene.paused and scene.race_panel.visible,"race opens at grid")
 	scene._select_driver(7)
@@ -61,7 +95,7 @@ func run() -> void:
 	check(scene.speed_scale==8,"speed setting")
 	scene._toggle_pause()
 	check(not scene.paused,"green flag")
-	for i in range(10000):
+	for i in range(35000):
 		scene.sim.tick(0.05)
 		if scene.sim.complete: break
 	check(scene.sim.complete,"track geometry full race completion")
@@ -73,6 +107,21 @@ func run() -> void:
 	check(scene.budget==reward,"result awards only once")
 	scene._show_home()
 	check(scene.home_panel.visible and scene.state=="home","returns to career")
+	scene._choose_track(1)
+	check(scene.world.track_id==1 and absf(scene.world.track_length-5790.2)<5.0,"Monza survey loads and replaces Sepang")
+	check(scene.map.course==scene.world.map_points,"minimap switches with the circuit")
+	check(scene.world.pit_offset(100.0)<-7.5,"Monza pits on opposite side")
+	scene.lap_count=3
+	scene._start_race()
+	check(scene.sim.pit_exit==scene.world.pit_exit and scene.sim.length==scene.world.track_length,"selected track binds to simulation")
+	scene.sim.queue_pit(6,2)
+	for i in range(18000):
+		scene.sim.tick(0.05)
+		if scene.sim.complete: break
+	check(scene.sim.complete and scene.sim.finished==20,"Monza full race completion")
+	check(scene.sim.cars[6].stops==1 and scene.sim.cars[6].tyre==2 and scene.sim.cars[6].pit==0,"Monza serviced and exited pit lane")
+	scene._show_home()
+
 	var prev_aero:int=scene.aero
 	scene._upgrade_car()
 	check(scene.aero==prev_aero+1,"career spend upgrades car")

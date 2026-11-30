@@ -1,0 +1,38 @@
+extends SceneTree
+# Optional graphical smoke test on a real OpenGL display (not part of APK).
+func _initialize() -> void:
+	call_deferred("run")
+
+func capture(name: String) -> void:
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var img:=root.get_texture().get_image()
+	if img==null or img.is_empty():
+		push_error("Unable to capture "+name)
+		return
+	var path:=ProjectSettings.globalize_path("res://build/"+name+".png")
+	print("Preview: "+path+" result="+str(img.save_png(path)))
+
+func run() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
+	root.size=Vector2i(1280,720)
+	var scene=load("res://main.tscn").instantiate()
+	scene.save_path="user://preview-career.json"
+	root.add_child(scene)
+	await process_frame
+	scene._start_race()
+	scene.world.camera_mode=0
+	for i in range(168): scene.sim.tick(0.05)
+	scene.world.render_race(scene.sim,0.5)
+	scene._update_race()
+	await capture("preview-sepang")
+	scene._show_home()
+	scene._choose_track(1)
+	scene._start_race()
+	scene.world.camera_mode=3
+	for i in range(200): scene.sim.tick(0.05)
+	scene.world.render_race(scene.sim,0.5)
+	scene._update_race()
+	await capture("preview-monza")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(scene.save_path))
+	quit()

@@ -1,11 +1,29 @@
 extends Node3D
 class_name RaceWorld
 const CAR_MODEL = preload("res://assets/formula.glb")
+const CAR_HIGH = preload("res://assets/formula_high.glb")
 const TENTS = preload("res://assets/tents.glb")
+const TRACKS = ["Sepang", "Monza"]
 var path := Curve3D.new()
+var track_id := 0
+var track_name := "SEPANG INTERNATIONAL CIRCUIT"
+var pit_side := 1.0
+var track_root: Node3D
+var half_left := PackedFloat32Array()
+var half_right := PackedFloat32Array()
+var speed_profile := PackedFloat32Array()
+var curvature_profile := PackedFloat32Array()
+var pit_entry := 0.0
+var pit_exit := 265.0
+var bounds := Rect2()
+var asphalt: StandardMaterial3D
+var grass: StandardMaterial3D
 var track_length := 0.0
 var cars: Array[Node3D] = []
 var wheels: Array[Array] = []
+var tyre_rings: Array[Array] = []
+var drs_flaps: Array[Node3D] = []
+var tyre_materials: Array[StandardMaterial3D]=[]
 var camera: Camera3D
 var target_car := 6
 var camera_mode := 0
@@ -17,46 +35,115 @@ var shadow_enabled := true
 
 func _ready() -> void:
 	rng.seed=348
-	_make_path()
 	_make_environment()
-	_make_track()
-	_make_venues()
+	select_track(track_id)
 	_make_cars()
 	camera=Camera3D.new()
-	camera.fov=67
-	camera.near=0.3
-	camera.far=1600
+	camera.fov=58
+	camera.near=0.35
+	camera.far=2600
 	add_child(camera)
 	camera.current=true
 	world_ready=true
 
+func select_track(id: int) -> void:
+	track_id=clampi(id,0,TRACKS.size()-1)
+	track_name=["SEPANG INTERNATIONAL CIRCUIT","AUTODROMO NAZIONALE MONZA"][track_id]
+	pit_side=1.0 if track_id==0 else -1.0
+	if is_instance_valid(track_root):
+		remove_child(track_root)
+		track_root.queue_free()
+	track_root=Node3D.new()
+	track_root.name=TRACKS[track_id]
+	add_child(track_root)
+	rng.seed=348+track_id
+	_make_path()
+	_make_track()
+	_make_venues()
+
 func _make_path() -> void:
-	var coords = [Vector3(-80,0,190),Vector3(115,0,190),Vector3(255,0,184),Vector3(295,0,130),Vector3(260,0,65),Vector3(150,0,15),Vector3(155,0,-58),Vector3(255,0,-142),Vector3(214,0,-214),Vector3(69,0,-230),Vector3(-40,0,-181),Vector3(-93,0,-74),Vector3(-208,0,-80),Vector3(-287,0,-143),Vector3(-321,0,-58),Vector3(-290,0,57),Vector3(-210,0,158)]
-	path.bake_interval=2.0
+	path.clear_points()
+	half_left.clear()
+	half_right.clear()
+	map_points.clear()
+	var coords: Array[Vector3]=[]
+	var csv:=FileAccess.open("res://assets/tracks/"+TRACKS[track_id]+".track",FileAccess.READ)
+	csv.get_line()
+	while not csv.eof_reached():
+		var row:=csv.get_csv_line()
+		if row.size()!=4: continue
+		coords.append(Vector3(row[0].to_float(),0,-row[1].to_float()))
+		half_right.append(row[2].to_float())
+		half_left.append(row[3].to_float())
+	bounds=Rect2(Vector2(coords[0].x,coords[0].z),Vector2.ZERO)
+	for pt in coords: bounds=bounds.expand(Vector2(pt.x,pt.z))
+	var center:=bounds.get_center()
+	for i in range(coords.size()):
+		coords[i]-=Vector3(center.x,0,center.y)
+	bounds.position-=center
+	path.bake_interval=1.8
 	for i in range(coords.size()+1):
-		var idx=i%coords.size()
-		var pos: Vector3=coords[idx]*1.18
-		var tangent: Vector3=(coords[(idx+1)%coords.size()]-coords[(idx-1+coords.size())%coords.size()])*0.205*1.18
-		path.add_point(pos,-tangent,tangent)
+		var idx:=i%coords.size()
+		var tangent_vec: Vector3=(coords[(idx+1)%coords.size()]-coords[(idx-1+coords.size())%coords.size()])/6.0
+		path.add_point(coords[idx],-tangent_vec,tangent_vec)
 	track_length=path.get_baked_length()
-	for i in range(201):
-		var p=point(float(i)/200.0*track_length)
+	pit_entry=track_length-180.0
+	pit_exit=300.0 if track_id==0 else 330.0
+	for i in range(401):
+		var p=point(float(i)/400.0*track_length)
 		map_points.append(Vector2(p.x,p.z))
+	# Curvature-derived maximum lateral acceleration and backward braking envelope.
+	var n:=ceili(track_length/5.0)
+	speed_profile.resize(n)
+	curvature_profile.resize(n)
+	for i in range(n):
+		var d:=float(i)*track_length/n
+		var k:=tangent(d-9).signed_angle_to(tangent(d+9),Vector3.UP)/18.0
+		curvature_profile[i]=k
+		speed_profile[i]=clampf(sqrt(31.5/maxf(absf(k),0.0001)),25.0,94.0)
+	# Two backward passes propagate braking limits across start/finish.
+	for loop in range(2):
+		for i in range(n-1,-1,-1):
+			var next_i:=(i+1)%n
+			speed_profile[i]=minf(speed_profile[i],sqrt(speed_profile[next_i]*speed_profile[next_i]+2.0*17.5*track_length/n))
 
 func point(d: float) -> Vector3:
 	return path.sample_baked(fposmod(d,track_length),true)
 
 func tangent(d: float) -> Vector3:
-	return (point(d+2.5)-point(d-2.5)).normalized()
+	return (point(d+3.5)-point(d-3.5)).normalized()
 
 func sideways(d: float) -> Vector3:
 	var t:=tangent(d)
 	return Vector3(t.z,0,-t.x)
 
+func _sample(values: PackedFloat32Array,d: float) -> float:
+	var f:=fposmod(d,track_length)/track_length*values.size()
+	var i:=floori(f)
+	return lerpf(values[i],values[(i+1)%values.size()],f-i)
+
+func width_at(d: float,side: float) -> float:
+	return _sample(half_left if side>0 else half_right,d)
+
 func corner_speed(d: float) -> float:
-	var a:=tangent(d-11.0)
-	var b:=tangent(d+15.0)
-	return clampf(1.02-absf(a.signed_angle_to(b,Vector3.UP))*0.64,0.40,1.0)
+	return _sample(speed_profile,d)/94.0
+
+func racing_lane(d: float) -> float:
+	# Move toward the inside of a corner, with an approach set up on the outside.
+	var k:=_sample(curvature_profile,d+18.0)
+	var approach:=_sample(curvature_profile,d+65.0)
+	var ideal:=clampf(k*125.0-approach*42.0,-2.6,2.6)
+	return clampf(ideal,-width_at(d,-1)+2.0,width_at(d,1)-2.0)
+
+func pit_offset(d: float) -> float:
+	var distance:=fposmod(d-pit_entry,track_length)
+	var span:=track_length-pit_entry+pit_exit
+	if distance>span: return 0.0
+	var blend:=minf(smoothstep(0.0,45.0,distance),smoothstep(0.0,65.0,span-distance))
+	return pit_side*(width_at(d,pit_side)+4.7)*blend
+
+func drs_zone(d: float) -> bool:
+	return corner_speed(d)>0.96 and corner_speed(d+65)>0.91 and absf(_sample(curvature_profile,d))<0.0018
 
 func _material(color: Color, roughness=0.88) -> StandardMaterial3D:
 	var m:=StandardMaterial3D.new()
@@ -90,161 +177,311 @@ func _make_environment() -> void:
 	sun.directional_shadow_max_distance=115.0
 	sun.name="Sun"
 	add_child(sun)
-	_box(Vector3(0,-0.29,0),Vector3(1300,0.5,1140),Color("#566e39"))
+	grass=_grain_material(Color("#506b35"),Color("#72864b"),0.16,1.0)
+	asphalt=_grain_material(Color("#292e32"),Color("#474b4d"),0.72,0.93)
 
-func _box(pos: Vector3, size: Vector3, col: Color, parent: Node3D = self) -> MeshInstance3D:
+func _grain_material(low: Color,high: Color,scale_factor: float,rough: float) -> StandardMaterial3D:
+	var random:=RandomNumberGenerator.new()
+	random.seed=435
+	var img:=Image.create_empty(128,128,false,Image.FORMAT_RGB8)
+	for y in range(128):
+		for x in range(128):
+			var wave:=sin(x*0.091)*cos(y*0.11)*0.095
+			img.set_pixel(x,y,low.lerp(high,clampf(random.randf()*0.58+0.20+wave,0,1)))
+	img.generate_mipmaps()
+	var m:=_material(Color.WHITE,rough)
+	m.albedo_texture=ImageTexture.create_from_image(img)
+	m.uv1_triplanar=true
+	m.uv1_scale=Vector3.ONE*scale_factor
+	m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
+
+func _box(pos: Vector3, size: Vector3, col: Color, parent: Node3D = null) -> MeshInstance3D:
 	var n:=MeshInstance3D.new()
 	var m:=BoxMesh.new()
 	m.size=size
 	n.mesh=m
 	n.material_override=_material(col)
 	n.position=pos
-	parent.add_child(n)
+	(track_root if parent==null else parent).add_child(n)
 	return n
 
-func _ribbon(start: float, finish: float, left: float, right: float, height: float, col: Color, stripe: bool=false) -> MeshInstance3D:
+# Road widths follow the public geometric survey. All meshes and scenery are generated independently.
+func _strip(kind: String, material: StandardMaterial3D, start: float=0.0, finish: float=-1.0, side: float=1.0) -> MeshInstance3D:
+	if finish<0: finish=track_length
 	var st:=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n:=ceili((finish-start)/3.0)
+	var n:=ceili((finish-start)/2.5)
 	for i in range(n):
-		var d0: float=lerpf(start,finish,float(i)/n)
-		var d1: float=lerpf(start,finish,float(i+1)/n)
+		var d0:=lerpf(start,finish,float(i)/n)
+		var d1:=lerpf(start,finish,float(i+1)/n)
+		if kind=="curb" and absf(_sample(curvature_profile,(d0+d1)*0.5))<0.0035: continue
+		if kind=="rail" and side==pit_side and (d0>pit_entry-35 or d0<pit_exit+35): continue
+		var r0:=_cross_section(kind,d0,side)
+		var r1:=_cross_section(kind,d1,side)
+		var col:=Color.WHITE
+		if kind=="curb": col=Color("#c53c37") if i%2==0 else Color("#f0eadd")
+		if kind=="rubber": col=Color(0.13,0.13,0.14,0.29)
 		var a:=point(d0)
 		var b:=point(d1)
-		a.y=height
-		b.y=height
 		var x:=sideways(d0)
 		var y:=sideways(d1)
-		var shade:=col if not stripe else (Color("#e6e8e5") if i%2==0 else Color("#bd3730"))
-		for v in [a+x*left,b+y*left,b+y*right,a+x*left,b+y*right,a+x*right]:
+		var verts: Array[Vector3]=[a+x*r0.x+Vector3.UP*r0.z,b+y*r1.x+Vector3.UP*r1.z,b+y*r1.y+Vector3.UP*r1.z,a+x*r0.x+Vector3.UP*r0.z,b+y*r1.y+Vector3.UP*r1.z,a+x*r0.y+Vector3.UP*r0.z]
+		for v in verts:
 			st.set_normal(Vector3.UP)
-			st.set_color(shade)
+			st.set_color(col)
+			st.set_uv(Vector2(v.x,v.z)*0.25)
 			st.add_vertex(v)
-	var mat:=_material(Color.WHITE)
-	mat.vertex_color_use_as_albedo=true
-	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
 	var obj:=MeshInstance3D.new()
 	obj.mesh=st.commit()
-	obj.material_override=mat
-	add_child(obj)
+	obj.material_override=material
+	track_root.add_child(obj)
 	return obj
 
+func _cross_section(kind: String,d: float,side: float) -> Vector3:
+	var left:=width_at(d,1)
+	var right:=width_at(d,-1)
+	var edge:=width_at(d,side)*side
+	match kind:
+		"road": return Vector3(-right,left,0.075)
+		"verge": return Vector3(-right-5.0,left+5.0,0.035)
+		"runoff": return Vector3(edge,edge+side*9.0,0.045)
+		"curb": return Vector3(edge-side*0.17,edge+side*0.83,0.106)
+		"edge": return Vector3(edge-side*0.27,edge-side*0.10,0.103)
+		"rubber":
+			var lane:=racing_lane(d)
+			return Vector3(lane-0.66,lane+0.66,0.088)
+		"rail": return Vector3(edge+side*9.0,edge+side*9.26,0.62)
+		"pit":
+			var lane:=pit_offset(d)
+			return Vector3(lane-3.2,lane+3.2,0.09)
+		"pitmark":
+			var lane:=pit_offset(d)+side*2.95
+			return Vector3(lane-0.09,lane+0.09,0.12)
+	return Vector3.ZERO
+
+func _flat_material(color: Color) -> StandardMaterial3D:
+	var m:=_material(color)
+	m.cull_mode=BaseMaterial3D.CULL_DISABLED
+	return m
+
 func _make_track() -> void:
-	_ribbon(0,track_length,-13.5,13.5,0.02,Color("#788568"))
-	_ribbon(0,track_length,-7.0,7.0,0.075,Color("#353a3e"))
-	_ribbon(0,track_length,-7.65,-6.85,0.10,Color.WHITE,true)
-	_ribbon(0,track_length,6.85,7.65,0.10,Color.WHITE,true)
-	_ribbon(0,track_length,-6.65,-6.48,0.105,Color("#deded0"))
-	_ribbon(0,track_length,6.48,6.65,0.105,Color("#deded0"))
-	_ribbon(track_length*0.86,track_length*1.13,8.2,14.5,0.08,Color("#45484e"))
-	_ribbon(track_length*0.88,track_length*1.12,14.2,14.42,0.11,Color("#f5f3ea"))
-	# Start line and grid boxes, oriented along the circuit.
-	for i in range(12):
-		var line:=_box(point(0)+sideways(0)*(float(i)-5.5)*1.08+Vector3(0,0.11,0), Vector3(1.08,0.035,0.8), Color("#f3f2eb") if i%2==0 else Color("#22272e"))
+	var ground:=_box(Vector3(0,-0.29,0),Vector3(bounds.size.x+500,0.5,bounds.size.y+500),Color("#637443"))
+	ground.material_override=grass
+	asphalt.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var curb:=_flat_material(Color.WHITE)
+	curb.vertex_color_use_as_albedo=true
+	var rubber:=_flat_material(Color.WHITE)
+	rubber.vertex_color_use_as_albedo=true
+	rubber.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	var runoff:=_grain_material(Color("#93928b"),Color("#beb4a0"),0.25,1.0)
+	runoff.cull_mode=BaseMaterial3D.CULL_DISABLED
+	_strip("verge",_flat_material(Color("#79876d")))
+	for side in [-1.0,1.0]:
+		# Paved/gravel escape surfaces at demanding braking zones.
+		for i in range(0,ceili(track_length/135.0)):
+			var d:=i*135.0
+			if corner_speed(d+30)<0.79 and (d>pit_exit+50 and d<pit_entry-50):
+				_strip("runoff",runoff,d,minf(d+95,track_length),side)
+	_strip("road",asphalt)
+	_strip("rubber",rubber)
+	for side in [-1.0,1.0]:
+		_strip("curb",curb,0,track_length,side)
+		_strip("edge",_flat_material(Color("#e4e5de")),0,track_length,side)
+		_strip("rail",_flat_material(Color("#c3c5bd")),0,track_length,side)
+		_barrier_face(side,0.16,0.70,Color("#b2b8b4"))
+		_barrier_face(side,1.72,1.76,Color("#7e8987"))
+		_barrier_face(side,2.14,2.18,Color("#7e8987"))
+	_strip("pit",asphalt,pit_entry,track_length+pit_exit,pit_side)
+	_strip("pitmark",_flat_material(Color("#e9e6d2")),pit_entry+31,track_length+pit_exit-40,pit_side)
+	var width:=width_at(0,1)+width_at(0,-1)
+	var count:=ceili(width)
+	for i in range(count):
+		var x:=-width_at(0,-1)+(i+0.5)*width/count
+		var line:=_box(point(0)+sideways(0)*x+Vector3(0,0.115,0),Vector3(width/count,0.032,0.65),Color("#f3f2eb") if i%2==0 else Color("#22272e"))
 		line.look_at(line.position+tangent(0),Vector3.UP,true)
 	for i in range(20):
 		var d:float=-float(floori(i/2.0))*9.0-4.0-float(i%2)*2
 		var p:=point(d)+sideways(d)*(-2.3 if i%2==0 else 2.3)
-		var box:=_box(p+Vector3(0,0.115,0),Vector3(2.6,0.034,0.14),Color("#e6e4dd"))
-		box.look_at(box.position+tangent(d),Vector3.UP,true)
-	# Guardrails in long batches (one mesh each), not individual objects.
-	_ribbon(0,track_length,-14.5,-14.1,0.47,Color("#b3bab6"))
-	_ribbon(track_length*0.14,track_length*0.85,13.8,14.2,0.47,Color("#b3bab6"))
+		var grid_box:=_box(p+Vector3(0,0.115,0),Vector3(2.7,0.032,0.13),Color("#e6e4dd"))
+		grid_box.look_at(grid_box.position+tangent(d),Vector3.UP,true)
+	# Instanced guardrail posts and fence uprights; no hundreds of independent draw calls.
+	var posts: Array[Transform3D]=[]
+	var barriers: Array[Transform3D]=[]
+	var markers: Array[Transform3D]=[]
+	for i in range(ceili(track_length/12.0)):
+		var d:=i*12.0
+		for side in [-1.0,1.0]:
+			if side==pit_side and (d>pit_entry-35 or d<pit_exit+35): continue
+			var p:Vector3=point(d)+sideways(d)*side*(width_at(d,side)+9.1)
+			posts.append(Transform3D(Basis.IDENTITY,p+Vector3.UP*1.15))
+			if i%3==0:
+				var heading:=Basis.looking_at(tangent(d),Vector3.UP,true)
+				barriers.append(Transform3D(heading,p+Vector3.UP*0.31))
+		if corner_speed(d+80)<corner_speed(d)-0.14 and i%2==0:
+			var p:=point(d)-sideways(d)*(width_at(d,-1)+2.7)
+			markers.append(Transform3D(Basis.looking_at(tangent(d),Vector3.UP,true),p+Vector3.UP*0.85))
+	_batch_box(posts,Vector3(0.12,2.3,0.12),Color("#737b79"))
+	_batch_box(barriers,Vector3(0.38,0.68,12.0),Color("#a1a6a2"))
+	_batch_box(markers,Vector3(1.05,0.85,0.12),Color("#e2e4dd"))
+
+func _barrier_face(side: float,bottom: float,top: float,col: Color) -> void:
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n:=ceili(track_length/5.0)
+	for i in range(n):
+		var d0:=float(i)*track_length/n
+		var d1:=float(i+1)*track_length/n
+		if side==pit_side and (d0>pit_entry-35 or d0<pit_exit+35): continue
+		var a:=point(d0)+sideways(d0)*side*(width_at(d0,side)+9.08)
+		var b:=point(d1)+sideways(d1)*side*(width_at(d1,side)+9.08)
+		for v in [a+Vector3.UP*bottom,b+Vector3.UP*bottom,b+Vector3.UP*top,a+Vector3.UP*bottom,b+Vector3.UP*top,a+Vector3.UP*top]:
+			st.set_normal(-sideways(d0)*side)
+			st.add_vertex(v)
+	var instance:=MeshInstance3D.new()
+	instance.mesh=st.commit()
+	instance.material_override=_flat_material(col)
+	track_root.add_child(instance)
+
+func _batch(mesh: Mesh,transforms: Array[Transform3D],mat: StandardMaterial3D) -> void:
+	if transforms.is_empty(): return
+	var multi:=MultiMesh.new()
+	multi.transform_format=MultiMesh.TRANSFORM_3D
+	multi.mesh=mesh
+	multi.instance_count=transforms.size()
+	for i in range(transforms.size()): multi.set_instance_transform(i,transforms[i])
+	var mi:=MultiMeshInstance3D.new()
+	mi.multimesh=multi
+	mi.material_override=mat
+	track_root.add_child(mi)
+
+func _batch_box(transforms: Array[Transform3D],size: Vector3,col: Color) -> void:
+	var m:=BoxMesh.new()
+	m.size=size
+	_batch(m,transforms,_material(col))
 
 func _make_venues() -> void:
-	# Paddock: connected garage block, roofs, doors, pit wall.
+	# Original pit building and grandstands, approximate placement alongside the real course.
 	for i in range(10):
-		var at:=float(i)*13.0+10.0
-		var base:=point(at)+sideways(at)*21.7
+		var at:=float(i)*14.0+30.0
+		var base:=point(at)+sideways(at)*pit_side*(width_at(at,pit_side)+14.5)
 		var unit:=Node3D.new()
-		add_child(unit)
+		track_root.add_child(unit)
 		unit.position=base
 		unit.look_at(base+tangent(at),Vector3.UP,true)
-		_box(Vector3(0,2.3,0),Vector3(12,4.6,12),Color("#c5c5bc"),unit)
-		_box(Vector3(0,4.8,0),Vector3(13,0.5,13.0),Color("#303f4a"),unit)
-		_box(Vector3(-6.05,1.7,0),Vector3(0.14,3.4,10),Color("#2b3236"),unit)
-		_box(Vector3(-6.18,3.9,0),Vector3(0.2,0.7,11.0),Color(RaceSim.COLORS[i*2]),unit)
-	# Main straight grandstand.
-	var stand:=Node3D.new()
-	add_child(stand)
-	stand.position=point(70)-sideways(70)*29.0
-	stand.look_at(stand.position+tangent(70),Vector3.UP,true)
-	for i in range(7):
-		_box(Vector3(-i*1.4,0.35+i*0.52,0),Vector3(1.4,0.7+i*0.9,94),Color("#a5aaa6"),stand)
-		_box(Vector3(-i*1.4,0.85+i*0.99,0),Vector3(1.2,0.30,91),Color("#315976") if i%2==0 else Color("#d1d9d5"),stand)
-	_box(Vector3(-6,8,0),Vector3(14,0.55,96),Color("#d0d4cc"),stand)
-	for z in [-42.0,0.0,42.0]:
-		_box(Vector3(-12,4,z),Vector3(0.45,8,0.45),Color("#737d80"),stand)
-	# Start arch.
+		_box(Vector3(0,3.5,0),Vector3(12,7,13.8),Color("#c2c3bf"),unit)
+		_box(Vector3(0,7.25,0),Vector3(13.5,0.5,14.2),Color("#383f43"),unit)
+		_box(Vector3(-pit_side*6.05,1.7,0),Vector3(0.16,3.4,11),Color("#24292d"),unit)
+		_box(Vector3(-pit_side*6.16,3.9,0),Vector3(0.2,0.9,12),Color(RaceSim.COLORS[i*2]),unit)
+		_box(Vector3(-pit_side*6.12,5.5,0),Vector3(0.15,2.1,11.4),Color("#435766"),unit)
+		_box(Vector3(-pit_side*6.8,7.12,0),Vector3(2.1,0.35,13.8),Color("#e1e1db"),unit)
+		for z in [-5.9,5.9]:
+			_box(Vector3(-pit_side*6.22,1.9,z),Vector3(0.34,3.8,0.25),Color("#b2b7b7"),unit)
+	for at in [40.0,165.0,390.0]:
+		var stand:=Node3D.new()
+		track_root.add_child(stand)
+		stand.position=point(at)-sideways(at)*pit_side*(width_at(at,-pit_side)+19.0)
+		stand.look_at(stand.position+tangent(at),Vector3.UP,true)
+		for i in range(9):
+			var x:=-pit_side*i*1.25
+			_box(Vector3(x,0.35+i*0.53,0),Vector3(1.3,0.7+i*0.94,94),Color("#a0a4a2"),stand)
+			_box(Vector3(x,0.85+i*0.99,0),Vector3(1.02,0.27,91),Color("#ad3733") if i%3==0 and track_id==0 else Color("#657e99") if i%2==0 else Color("#d4d5d1"),stand)
+		_box(Vector3(-pit_side*5.0,10.6,0),Vector3(15.2,0.6,97),Color("#d8dcd6"),stand)
+		for z in [-44.0,-15.0,15.0,44.0]:
+			_box(Vector3(-pit_side*12,5.3,z),Vector3(0.35,10.6,0.35),Color("#737d80"),stand)
 	var arch:=Node3D.new()
-	add_child(arch)
+	track_root.add_child(arch)
 	arch.position=point(17)
 	arch.look_at(arch.position+tangent(17),Vector3.UP,true)
-	for x in [-8,8]:
-		_box(Vector3(x,3.8,0),Vector3(0.9,7.6,0.9),Color("#444e55"),arch)
-	_box(Vector3(0,7.7,0),Vector3(17,1.4,1.1),Color("#18363b"),arch)
+	var a:=width_at(17,1)+1.8
+	var b:=width_at(17,-1)+1.8
+	for x in [-b,a]:
+		_box(Vector3(x,3.8,0),Vector3(0.9,7.6,0.9),Color("#4a5156"),arch)
+	_box(Vector3((a-b)/2,7.7,0),Vector3(a+b+1,1.4,1.1),Color("#18363b"),arch)
 	var sign:=Label3D.new()
-	sign.text="G R I D F O R G E"
-	sign.font_size=120
-	sign.pixel_size=0.022
+	sign.text=TRACKS[track_id].to_upper()+"  /  GRIDFORGE"
+	sign.font_size=112
+	sign.pixel_size=0.017
 	sign.outline_size=0
 	sign.modulate=Color("#d6ff43")
 	sign.position=Vector3(0,7.65,-0.59)
 	sign.rotation_degrees.y=180
 	arch.add_child(sign)
-	# Downloaded Kenney CC0 trackside tents. 
-	for d in [200.0,600.0,1050.0]:
-		var n:=TENTS.instantiate() as Node3D
-		add_child(n)
-		n.position=point(d)-sideways(d)*28.0
-		n.scale=Vector3.ONE*2.3
-	# Low-cost scenery: tree instances and distant hills.
-	var tree_mesh:=CylinderMesh.new()
-	tree_mesh.top_radius=0.0
-	tree_mesh.bottom_radius=2.9
-	tree_mesh.height=9.0
-	tree_mesh.radial_segments=6
-	tree_mesh.rings=1
-	var multi:=MultiMesh.new()
-	multi.transform_format=MultiMesh.TRANSFORM_3D
-	multi.mesh=tree_mesh
-	multi.instance_count=220
-	var mi:=MultiMeshInstance3D.new()
-	mi.multimesh=multi
-	mi.material_override=_material(Color("#345e37"))
-	add_child(mi)
-	for i in range(multi.instance_count):
-		var d=rng.randf_range(0,track_length)
+	for i in range(5):
+		var lamp:=_box(Vector3((i-2)*0.66,6.83,-0.55),Vector3(0.47,0.42,0.29),Color("#202428"),arch)
+		_box(Vector3(0,0,-0.155),Vector3(0.29,0.25,0.03),Color("#963e33"),lamp)
+
+	# Deciduous canopies in two muted tones and trunks, batched for mobile.
+	var crowns: Array[Transform3D]=[]
+	var crowns2: Array[Transform3D]=[]
+	var trunks: Array[Transform3D]=[]
+	for i in range(360):
+		var d:=rng.randf_range(0,track_length)
+		if d<470 or d>pit_entry-60: continue
 		var side:float=1 if i%2==0 else -1
-		var pos=point(d)+sideways(d)*side*rng.randf_range(49,91)
-		pos.y=4.5
-		var sc=rng.randf_range(0.65,1.5)
-		multi.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*sc),pos))
-	for i in range(12):
-		var a:=TAU*float(i)/12.0
-		var hill:=MeshInstance3D.new()
-		var m:=SphereMesh.new()
-		m.radius=1
-		m.height=2
-		m.radial_segments=12
-		m.rings=6
-		hill.mesh=m
-		hill.material_override=_material(Color("#546b4b"))
-		hill.scale=Vector3(rng.randf_range(85,150),rng.randf_range(35,80),rng.randf_range(65,120))
-		hill.position=Vector3(cos(a)*570,-10,sin(a)*490)
-		add_child(hill)
+		var p:=point(d)+sideways(d)*side*rng.randf_range(30,65)
+		# Reject trees immediately adjacent to any other section of track.
+		var safe:=true
+		for mp in map_points:
+			if Vector2(p.x,p.z).distance_squared_to(mp)<22.0*22.0:
+				safe=false
+				break
+		if not safe: continue
+		var sc:=rng.randf_range(0.7,1.3)
+		trunks.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*sc),p+Vector3.UP*2.0*sc))
+		var tr:=Transform3D(Basis.IDENTITY.scaled(Vector3(sc*1.1,sc*1.6,sc)),p+Vector3.UP*5.0*sc)
+		if i%2==0: crowns.append(tr)
+		else: crowns2.append(tr)
+	var crown:=SphereMesh.new()
+	crown.radius=3.0
+	crown.height=6.0
+	crown.radial_segments=10
+	crown.rings=5
+	_batch(crown,crowns,_material(Color("#3e6032")))
+	_batch(crown,crowns2,_material(Color("#506e3b")))
+	var trunk:=CylinderMesh.new()
+	trunk.top_radius=0.19
+	trunk.bottom_radius=0.32
+	trunk.height=4.0
+	trunk.radial_segments=6
+	_batch(trunk,trunks,_material(Color("#82725a")))
+	# Paddock tents and marshal posts from the credited CC0 pack.
+	for d in [440.0,1800.0,3100.0]:
+		var tent:=TENTS.instantiate() as Node3D
+		track_root.add_child(tent)
+		tent.position=point(d)-sideways(d)*24.0
+		tent.scale=Vector3.ONE*1.6
 
 func _make_cars() -> void:
+	var ring_mesh:=TorusMesh.new()
+	ring_mesh.inner_radius=0.286
+	ring_mesh.outer_radius=0.300
+	ring_mesh.rings=24
+	ring_mesh.ring_segments=6
+	for colour in RaceSim.TYRE_COLOR:
+		tyre_materials.append(_material(Color(colour),0.74))
+	# Hero models are reserved for the managed cars; rivals get the detailed LOD1.
 	for i in range(20):
-		var car:=CAR_MODEL.instantiate() as Node3D
+		var car: Node3D=(CAR_HIGH if i==6 or i==7 else CAR_MODEL).instantiate()
 		add_child(car)
 		_apply_livery(car,Color(RaceSim.COLORS[i]),i)
 		cars.append(car)
 		var w: Array=[]
-		for name in ["wheel_FL","wheel_FR","wheel_RL","wheel_RR"]:
-			var node=car.find_child(name,true,false)
-			if node: w.append(node)
+		var rings: Array=[]
+		for wheel_name in ["wheel_FL","wheel_FR","wheel_RL","wheel_RR"]:
+			var node:=car.find_child(wheel_name,true,false) as Node3D
+			if node:
+				w.append(node)
+				var ring:=MeshInstance3D.new()
+				ring.mesh=ring_mesh
+				ring.rotation_degrees.z=90.0
+				ring.position.x=0.154
+				ring.material_override=tyre_materials[1]
+				node.add_child(ring)
+				rings.append(ring)
 		wheels.append(w)
+		tyre_rings.append(rings)
+		drs_flaps.append(car.find_child("drs_flap",true,false) as Node3D)
 
 func _apply_livery(root: Node,color: Color,id: int) -> void:
 	if root is MeshInstance3D:
@@ -253,9 +490,9 @@ func _apply_livery(root: Node,color: Color,id: int) -> void:
 			for s in range(mesh_node.mesh.get_surface_count()):
 				var mat:=mesh_node.mesh.surface_get_material(s)
 				if mat is StandardMaterial3D:
-					if "paint_primary" in mat.resource_name or "paint_accent" in mat.resource_name:
+					if "paint_primary" in mat.resource_name or "paint_accent" in mat.resource_name or "paint_secondary" in mat.resource_name:
 						var m: StandardMaterial3D=mat.duplicate()
-						m.albedo_color=color if "primary" in mat.resource_name else color.lightened(0.26)
+						m.albedo_color=color if "primary" in mat.resource_name else (Color("#14191d") if "secondary" in mat.resource_name and id%4<2 else (Color("#e7e7de") if "secondary" in mat.resource_name else color.lightened(0.27)))
 						mesh_node.set_surface_override_material(s,m)
 					elif "helmet" in mat.resource_name:
 						var m:StandardMaterial3D=mat.duplicate()
@@ -263,27 +500,35 @@ func _apply_livery(root: Node,color: Color,id: int) -> void:
 						mesh_node.set_surface_override_material(s,m)
 	for ch in root.get_children(): _apply_livery(ch,color,id)
 
-func render_race(sim: RaceSim,dt: float) -> void:
+func render_race(sim: RaceSim,dt: float,animation_rate: float=0.0) -> void:
 	if not world_ready: return
 	for i in range(cars.size()):
 		var c:Dictionary=sim.cars[i]
 		var d:float=c.d
 		var p:=point(d)+sideways(d)*float(c.lane)+Vector3(0,0.12,0)
 		var heading:=tangent(d)
+		if c.pit>=2 and c.finish==0:
+			heading=(point(d+2)+sideways(d+2)*pit_offset(d+2)-point(d-2)-sideways(d-2)*pit_offset(d-2)).normalized()
 		# Keep finished cars moving slowly away from the finish marker visually.
 		if c.finish>0:
 			p=point(d+float(i)*6.1)+sideways(d)*3.2+Vector3(0,0.12,0)
 		cars[i].position=p
 		cars[i].look_at(p+heading,Vector3.UP,true)
-		for wheel in wheels[i]: wheel.rotate_x(dt*float(c.speed)/0.36)
+		for wheel in wheels[i]: wheel.rotate_x(dt*animation_rate*float(c.speed)/0.36)
+		for ring in tyre_rings[i]:
+			ring.material_override=tyre_materials[int(c.tyre)]
+		if is_instance_valid(drs_flaps[i]):
+			drs_flaps[i].rotation.x=lerpf(drs_flaps[i].rotation.x,-0.37 if c.drs else 0.0,clampf(dt*7.0,0,1))
 	var focus:=cars[target_car].position
 	var forward:=tangent(sim.cars[target_car].d)
 	var side:=sideways(sim.cars[target_car].d)
-	var desired:=focus-forward*12.0+Vector3(0,6.8,0)+side*3.9
+	var desired:=focus-forward*9.8+Vector3(0,4.7,0)+side*2.4
 	var look:=focus+forward*8.0
 	if camera_mode==1:
-		desired=focus+side*17.0+Vector3(0,9,0)-forward*4
-		look=focus+forward*4
+		var camera_d:=floorf((fposmod(sim.cars[target_car].d,track_length)+20.0)/80.0)*80.0+33.0
+		var camera_side:=sideways(camera_d)
+		desired=point(camera_d)-camera_side*(width_at(camera_d,-1)+11.5)+Vector3.UP*5.8
+		look=focus+forward*2.0
 	elif camera_mode==2:
 		desired=focus-forward*21.0+Vector3(0,34,0)
 		look=focus+forward*4

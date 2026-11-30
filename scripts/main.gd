@@ -23,6 +23,7 @@ var ui_timer:=0.0
 var start_tyres: Array=[1,1]
 var next_tyre:=1
 var lap_count:=6
+var track_id:=0
 var budget:=5000000
 var aero:=0
 var championship:=0
@@ -66,9 +67,10 @@ func _ready() -> void:
 	stage.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	viewport_container.add_child(stage)
 	world=RaceWorld.new()
+	world.track_id=track_id
 	stage.add_child(world)
 	sim.reset(world.track_length,lap_count,start_tyres,aero)
-	sim.curve=world.corner_speed
+	sim.bind_track(world)
 	world.render_race(sim,0.2)
 	ui=Control.new()
 	ui.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -165,7 +167,7 @@ func _make_race_ui() -> void:
 	_rect(race_panel,Rect2(0,0,1280,68),BG)
 	_rect(race_panel,Rect2(0,0,8,68),ACCENT)
 	_label(race_panel,Rect2(20,8,235,24),"GRIDFORGE / LIVE",17,ACCENT,true)
-	_label(race_panel,Rect2(20,33,296,24),"SAGARA GRAND PRIX",17,WHITE,true)
+	labels["race_track"]=_label(race_panel,Rect2(20,33,299,24),"SEPANG / MALAYSIA",15,WHITE,true)
 	labels["lap"]=_label(race_panel,Rect2(330,10,180,43),"LAP 1 / 6",26,WHITE,true)
 	labels["flag"]=_label(race_panel,Rect2(530,15,170,38),"●  GRID READY",16,ACCENT,true)
 	labels["clock"]=_label(race_panel,Rect2(700,15,140,38),"00:00",21,WHITE,true)
@@ -199,12 +201,13 @@ func _make_race_ui() -> void:
 	labels["cam_driver"]=_label(info,Rect2(12,49,178,20),"#07  A. ARMAN",14,ACCENT,true)
 	labels["session_info"]=_label(info,Rect2(12,70,178,19),"DRY  |  TRACK 31°C",11,MUTED,true)
 	var map_bg:=_rect(race_panel,Rect2(801,500,167,148),Color("#101c22e8"))
-	_label(map_bg,Rect2(9,3,150,20),"TRACK MAP",11,MUTED,true)
+	_label(map_bg,Rect2(9,3,150,20),"TRACK MAP  /  © OSM",10,MUTED,true)
 	map=TrackMap.new()
 	map.position=Vector2(3,24)
 	map.size=Vector2(161,120)
 	map.course=world.map_points
 	map.sim=sim
+	map.world=world
 	map_bg.add_child(map)
 	# Right pitwall.
 	_rect(race_panel,Rect2(980,68,300,594),PANEL)
@@ -259,24 +262,30 @@ func _make_home_ui() -> void:
 	_label(home_panel,Rect2(22,453,296,38),"+0.8% pace per upgrade",14,MUTED)
 	_button(home_panel,Rect2(22,499,296,50),"DEVELOP CAR • €750K",func(): _upgrade_car(),false)
 	labels["home_msg"]=_label(home_panel,Rect2(22,555,296,48),"",14,ACCENT)
-	_label(home_panel,Rect2(22,666,296,32),"OFFLINE  /  ALPHA 0.1",12,MUTED,true)
+	_button(home_panel,Rect2(22,617,296,37),"ASSET CREDITS / LICENSES",_show_credits,false,12)
+	_label(home_panel,Rect2(22,666,296,32),"OFFLINE  /  ALPHA 0.2",12,MUTED,true)
 	_rect(home_panel,Rect2(340,68,580,64),Color("#0b1419dd"))
 	labels["round"]=_label(home_panel,Rect2(355,80,550,41),"ROUND 01   /   SAGARA GP",24,WHITE,true)
 	_rect(home_panel,Rect2(340,639,580,81),Color("#0b1419ee"))
-	_label(home_panel,Rect2(357,650,546,29),"SAGARA INTERNATIONAL CIRCUIT",18,WHITE,true)
+	labels["circuit_name"]=_label(home_panel,Rect2(357,650,546,29),"SEPANG INTERNATIONAL CIRCUIT",18,WHITE,true)
 	labels["track_home"]=_label(home_panel,Rect2(357,681,546,27),"3D CIRCUIT • DRY • 20 CARS",13,MUTED)
 	_rect(home_panel,Rect2(920,68,360,652),PANEL)
 	_label(home_panel,Rect2(940,89,320,25),"RACE PREPARATION",15,MUTED,true)
+	var circuit_buttons: Array[Button]=[]
+	for i in range(2):
+		var id:=i
+		circuit_buttons.append(_button(home_panel,Rect2(940+i*160,118,155,35),["SEPANG","MONZA"][i],func(): _choose_track(id),i==track_id,13))
+	labels["circuit_buttons"]=circuit_buttons
 	for i in range(2):
 		var d:=i
-		var y:=139+i*147
-		_rect(home_panel,Rect2(939,y,320,134),Color("#1a2b32"))
+		var y:=162+i*132
+		_rect(home_panel,Rect2(939,y,320,125),Color("#1a2b32"))
 		_label(home_panel,Rect2(951,y+8,296,28),["07   D. ARMAN","08   K. AYALA"][i],20,WHITE,true)
 		_label(home_panel,Rect2(951,y+40,296,20),"STARTING COMPOUND",12,MUTED,true)
 		var btns: Array[Button]=[]
 		for j in range(3):
 			var compound:=j
-			var b:=_button(home_panel,Rect2(951+j*99,y+72,96,43),RaceSim.TYRES[j].to_upper(),func(): start_tyres[d]=compound; _home_tyres(d),j==1,12)
+			var b:=_button(home_panel,Rect2(951+j*99,y+67,96,40),RaceSim.TYRES[j].to_upper(),func(): start_tyres[d]=compound; _home_tyres(d),j==1,12)
 			btns.append(b)
 		labels["home_tyres"+str(i)]=btns
 	_label(home_panel,Rect2(940,446,320,25),"RACE DISTANCE",13,MUTED,true)
@@ -288,6 +297,20 @@ func _make_home_ui() -> void:
 	_button(home_panel,Rect2(940,581,320,70),"ENTER RACE  →",func(): _start_race(),true,23)
 	_label(home_panel,Rect2(940,661,320,34),"You control strategy. AI drives the cars.",12,MUTED)
 
+func _show_credits() -> void:
+	var p:=_panel()
+	p.mouse_filter=Control.MOUSE_FILTER_STOP
+	_rect(p,Rect2(0,0,1280,720),Color("#071014e7"))
+	_rect(p,Rect2(224,100,832,520),PANEL)
+	_label(p,Rect2(250,122,780,50),"ASSET CREDITS",28,WHITE,true)
+	_label(p,Rect2(250,184,780,36),"Formula car: tevy.dev • CC0 1.0",19,WHITE,true)
+	_label(p,Rect2(250,225,780,36),"Track geometry: TUMFTM/racetrack-database • LGPL-3.0",18,WHITE,true)
+	_label(p,Rect2(250,269,780,36),"© OpenStreetMap contributors • openstreetmap.org/copyright",17,MUTED)
+	_label(p,Rect2(250,310,780,36),"Tents and base engine audio: Kenney • CC0",17,WHITE)
+	_label(p,Rect2(250,359,780,36),"Venue scenery and gameplay are independent; no official teams or game assets.",16,MUTED)
+	_label(p,Rect2(250,406,780,36),"Unmodified source geometry and license included with the project.",16,MUTED)
+	_button(p,Rect2(250,505,780,64),"CLOSE",func(): p.queue_free(),true,19)
+
 func _home_tyres(id: int) -> void:
 	for j in range(3): _set_active(labels["home_tyres"+str(id)][j],j==start_tyres[id])
 
@@ -295,9 +318,20 @@ func _update_home() -> void:
 	labels["budget"].text="€%.2fM" % (float(budget)/1000000)
 	labels["points"].text="%d PTS"%championship
 	labels["upgrade"].text="AERODYNAMICS • LV %d"%aero
-	labels["round"].text="ROUND %02d   /   SAGARA GP"%race_number
+	labels["round"].text="ROUND %02d   /   %s" % [race_number,RaceWorld.TRACKS[track_id].to_upper()]
+	labels["circuit_name"].text=world.track_name
+	labels["race_track"].text=["SEPANG / MALAYSIA","MONZA / ITALY"][track_id]
+	for i in range(2): _set_active(labels["circuit_buttons"][i],i==track_id)
 	labels["track_home"].text="%.2f KM  •  DRY  •  20 CARS" % (world.track_length/1000)
 	for j in range(3): _set_active(labels["distances"][j],lap_count==[3,6,12][j])
+
+func _choose_track(id: int) -> void:
+	if state!="home" or id==track_id: return
+	track_id=id
+	world.select_track(id)
+	map.course=world.map_points
+	_show_home()
+	_save_game()
 
 func _upgrade_car() -> void:
 	if budget<750000 or aero>=10:
@@ -317,15 +351,15 @@ func _show_home() -> void:
 	race_panel.hide()
 	home_panel.show()
 	world.target_car=6
-	world.camera_mode=1
+	world.camera_mode=3
 	_update_home()
 	sim.reset(world.track_length,lap_count,start_tyres,aero,race_number)
-	sim.curve=world.corner_speed
+	sim.bind_track(world)
 	world.render_race(sim,0.25)
 
 func _start_race() -> void:
 	sim.reset(world.track_length,lap_count,start_tyres,aero,race_number*348)
-	sim.curve=world.corner_speed
+	sim.bind_track(world)
 	state="race"
 	result_saved=false
 	paused=true
@@ -389,15 +423,16 @@ func _update_race() -> void:
 	labels["clock"].text="%02d:%02d"%[int(sim.clock)/60,int(sim.clock)%60]
 	labels["flag"].text="●  GRID READY" if sim.clock<0.1 else ("■  FINISHED" if sim.complete else ("Ⅱ  PAUSED" if paused else "●  GREEN FLAG"))
 	labels["driver_name"].text="P%02d • %s"%[sim.rank(driver),RaceSim.NAMES[driver]]
-	labels["driver_status"].text="%s • %s"%[RaceSim.TYRES[c.tyre].to_upper(),c.status]
+	labels["driver_status"].text="%s • %s • %d°C"%[RaceSim.TYRES[c.tyre].to_upper(),c.status,roundi(c.temp)]
 	labels["driver_status"].modulate=Color(RaceSim.TYRE_COLOR[c.tyre])
 	_set_gauge("wear",c.wear/100.0,"%d%%"%roundi(c.wear))
 	gauges["wear"].rect.color=Color(RaceSim.TYRE_COLOR[c.tyre])
-	_set_gauge("fuel",c.fuel/float(lap_count*10.5+9),"%.1f kg"%c.fuel)
+	_set_gauge("fuel",c.fuel/sim.fuel_start,"%.1f kg"%c.fuel)
 	_set_gauge("ers",c.ers/100.0,"%d%%"%roundi(c.ers))
 	labels["track_speed"].text="%d km/h"%roundi(c.speed*3.6)
 	labels["cam_driver"].text="#%02d  %s"%[driver+1,RaceSim.NAMES[driver]]
-	labels["pit_count"].text="%d pit stops  •  %s"%[c.stops,("BOX CONFIRMED" if c.pit==1 else "READY")]
+	labels["pit_count"].text="%d stops  •  %s"%[c.stops,("BOX CONFIRMED" if c.pit==1 else ("DRS ACTIVE" if c.drs else ("IN TRAFFIC" if c.battle else "CLEAR AIR")))]
+	labels["session_info"].text="TRACK 31°C  |  "+("DRS OPEN" if c.drs else ("SLIPSTREAM" if c.slip>0.1 else "DRY"))
 	labels["radio"].text=sim.event
 	for i in range(20):
 		var id:int=sim.order[i]
@@ -408,7 +443,7 @@ func _update_race() -> void:
 		row.name.text=RaceSim.NAMES[id]
 		row.tyre.text=RaceSim.TYRES[d.tyre].substr(0,1)
 		row.tyre.add_theme_color_override("font_color",Color(RaceSim.TYRE_COLOR[d.tyre]))
-		row.gap.text="FIN" if d.finish>0 else ("LEAD" if i==0 else ("PIT" if d.pit>=2 else "+%.1f"%maxf(0,(lead.d-d.d)/maxf(lead.speed,35))))
+		row.gap.text="FIN" if d.finish>0 else ("LEAD" if i==0 else ("PIT" if d.pit>=2 else ("+%dL"%floori((lead.d-d.d)/sim.length) if lead.d-d.d>=sim.length else "+%.1f"%maxf(0,(lead.d-d.d)/maxf(lead.speed,35)))))
 	_update_controls()
 	map.queue_redraw()
 
@@ -420,7 +455,7 @@ func _process(delta: float) -> void:
 				sim.tick(SIM_STEP)
 				accumulator-=SIM_STEP
 			if sim.complete: _show_results()
-		world.render_race(sim,delta)
+		world.render_race(sim,delta,0.0 if paused else float(speed_scale))
 		if engine.playing:
 			engine.pitch_scale=clampf(0.7+sim.cars[driver].speed/85.0,0.7,1.7)
 		ui_timer+=delta
@@ -446,7 +481,7 @@ func _show_results() -> void:
 	result_panel=_panel()
 	_rect(result_panel,Rect2(0,0,1280,720),Color("#071014f2"))
 	_label(result_panel,Rect2(40,25,1180,52),"RACE CLASSIFICATION",38,WHITE,true)
-	_label(result_panel,Rect2(42,85,1150,38),"SAGARA GRAND PRIX   /   CHEQUERED FLAG",18,ACCENT,true)
+	_label(result_panel,Rect2(42,85,1150,38),"%s   /   CHEQUERED FLAG" % RaceWorld.TRACKS[track_id].to_upper(),18,ACCENT,true)
 	for i in range(20):
 		var x:=42+floori(i/10.0)*602
 		var y:=140+(i%10)*44
@@ -482,7 +517,8 @@ func _load_game() -> void:
 		aero=clampi(int(data.get("aero",0)),0,10)
 		championship=maxi(0,int(data.get("points",0)))
 		race_number=maxi(1,int(data.get("round",1)))
+		track_id=clampi(int(data.get("track_id",0)),0,1)
 
 func _save_game() -> void:
 	var file:=FileAccess.open(save_path,FileAccess.WRITE)
-	if file: file.store_string(JSON.stringify({"budget":budget,"aero":aero,"points":championship,"round":race_number}))
+	if file: file.store_string(JSON.stringify({"budget":budget,"aero":aero,"points":championship,"round":race_number,"track_id":track_id}))
