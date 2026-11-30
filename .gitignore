@@ -18,3 +18,5 @@ build/
 *.exe
 *.keystore
 *.jks
+native/.gradle/
+native/native-*.png

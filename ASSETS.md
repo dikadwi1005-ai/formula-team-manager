@@ -33,3 +33,7 @@ The older unused `assets/formula.glb`, `assets/formula_high.glb` and related mat
 - Dimitrios Savva / Poly Haven [Clean Asphalt](https://polyhaven.com/a/clean_asphalt); Charlotte Baglioni / Poly Haven [Leafy Grass](https://polyhaven.com/a/leafy_grass); Greg Zaal and Jarod Guest [Kloppenheim 03 Pure Sky](https://polyhaven.com/a/kloppenheim_03_puresky); Rico Cilliers [Tree Small 02](https://polyhaven.com/a/tree_small_02), CC0. Photographic textures compressed for mobile.
 
 All UI, fictional team identities, track reconstruction meshes, race model, gameplay and tactical AI are independently implemented. Attribution also appears in game.
+
+## LibGDX migration (0.4.0)
+
+The new engine uses the existing independently licensed 2026 models. `assets/native/f226_active.glb` and `assets/native/rb22_active.glb` are derivatives of the respective CC BY 4.0 sources credited above. Changes: physically separate original movable wing blade geometry into front_flap and rear_flap nodes, with hinge origins; medium-distance F226 decimation; original fictional liveries. Track meshes are rebuilt from the same existing geographic data, not extracted from commercial games. Aero straight/corner state and electrical boost are independent simplified simulation features, not an exact reproduction of FIA control software.

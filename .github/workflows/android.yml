@@ -2,6 +2,13 @@ name: Android playtest
 on:
   push:
     branches: [main]
+    paths:
+      - "scripts/**"
+      - "tests/**"
+      - "project.godot"
+      - "main.tscn"
+      - "export_presets.cfg"
+      - ".github/workflows/android.yml"
   workflow_dispatch:
 permissions:
   contents: read

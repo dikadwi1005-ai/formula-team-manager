@@ -1,0 +1,37 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.gridforge.race'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.gridforge.pitwall'
+        minSdk 26
+        targetSdk 35
+        versionCode 40
+        versionName '0.4.0'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets.main.assets.srcDirs = [layout.buildDirectory.dir('generated/gameAssets')]
+    sourceSets.main.jniLibs.srcDirs = [layout.buildDirectory.dir('generated/jniLibs')]
+}
+configurations { natives }
+dependencies {
+    implementation project(':core')
+    implementation 'com.badlogicgames.gdx:gdx-backend-android:1.13.1'
+    natives 'com.badlogicgames.gdx:gdx-platform:1.13.1:natives-arm64-v8a'
+    natives 'com.badlogicgames.gdx:gdx-freetype-platform:1.13.1:natives-arm64-v8a'
+}
+tasks.register('copyGameAssets', Sync) {
+    from(rootProject.file('../assets')) {
+        include 'formula_2026*.glb', 'native/*.glb', 'tracks/*.track', 'fonts/*.ttf', 'fonts/OFL.txt', 'surfaces/*-color.jpg'
+    }
+    into layout.buildDirectory.dir('generated/gameAssets')
+}
+tasks.register('copyNatives', Sync) {
+    from { configurations.natives.collect { zipTree(it) } }
+    include '**/*.so'
+    eachFile { path = name }
+    includeEmptyDirs = false
+    into layout.buildDirectory.dir('generated/jniLibs/arm64-v8a')
+}
+tasks.named('preBuild') { dependsOn 'copyNatives', 'copyGameAssets' }

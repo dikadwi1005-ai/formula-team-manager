@@ -1,0 +1,8 @@
+plugins { id 'java-library' }
+java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+dependencies {
+    api 'com.badlogicgames.gdx:gdx:1.13.1'
+    api 'com.badlogicgames.gdx:gdx-freetype:1.13.1'
+    api 'com.github.mgsx-dev.gdx-gltf:gltf:2.2.1'
+    testImplementation 'junit:junit:4.13.2'
+}
