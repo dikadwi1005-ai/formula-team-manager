@@ -25,10 +25,12 @@ public final class RaceRenderer implements Disposable {
     private final SceneAsset activeModel,detailModel;
     private final Scene[] active=new Scene[22],detailed=new Scene[22],shown=new Scene[22];
     private final Array<Chunk> chunks=new Array<>();
-    private final Texture asphalt,grass,lut;
+    private final Texture asphalt,grass,lut,shadowTexture;
     private final Cubemap environment,diffuse,specular;
     private final SceneSkybox skybox;
     private final Model shadowModel;
+    private final java.util.IdentityHashMap<ModelBuilder,Array<Surface>> pending=new java.util.IdentityHashMap<>();
+    private static final class Surface {final String name; final Material mat; final MeshBuilder builder=new MeshBuilder(); Surface(String n,Material m){name=n;mat=m;builder.begin(ATTR,GL20.GL_TRIANGLES);}}
     private final ModelInstance[] shadows=new ModelInstance[22];
     private final Material road,curbR,curbW,shoulder,barrier,house,roof,window,tree,branch,water,paint,grassGround,sand,gravel,urban;
     private final Vector3 focus=new Vector3(),target=new Vector3(),pos=new Vector3(),tmp=new Vector3(),tmp2=new Vector3();
@@ -49,7 +51,7 @@ public final class RaceRenderer implements Disposable {
         worldLight.set(new ColorAttribute(ColorAttribute.AmbientLight,.57f,.60f,.63f,1));
         worldLight.add(new DirectionalLight().set(.83f,.80f,.74f,-.55f,-.81f,.32f));
         asphalt=texture("surfaces/asphalt-color.jpg");grass=texture("surfaces/grass-color.jpg");
-        road=material("aaaaa9");road.set(TextureAttribute.createDiffuse(asphalt));
+        road=material("c0c0bf");road.set(TextureAttribute.createDiffuse(asphalt));
         grassGround=material("9aa379");grassGround.set(TextureAttribute.createDiffuse(grass));
         sand=material("bdac8c");gravel=material("aba18d");urban=material("8c8b85");
         curbR=material("bc3429");curbW=material("ebeee3");shoulder=material("506662");barrier=material("9ba4a9");
@@ -57,14 +59,23 @@ public final class RaceRenderer implements Disposable {
         activeModel=new GLBLoader().load(Gdx.files.internal("native/f226_active.glb"));
         detailModel=new GLBLoader().load(Gdx.files.internal("native/rb22_active.glb"));
         for(int i=0;i<22;i++){active[i]=new Scene(activeModel.scene);detailed[i]=new Scene(detailModel.scene);recolor(active[i],i);recolor(detailed[i],i);}
-        Material shadow=new Material(ColorAttribute.createDiffuse(new Color(.04f,.045f,.05f,.38f)),new BlendingAttribute(GL20.GL_SRC_ALPHA,GL20.GL_ONE_MINUS_SRC_ALPHA,.45f),new DepthTestAttribute(GL20.GL_LEQUAL,false));
+        Pixmap pix=new Pixmap(64,128,Pixmap.Format.RGBA8888);for(int y=0;y<128;y++)for(int x=0;x<64;x++){
+            float dx=(x-31.5f)/32,dy=(y-63.5f)/64;float dist=Math.max(Math.abs(dx),Math.abs(dy));float a=(1-MathUtils.clamp((dist-.64f)/.35f,0,1))*.48f;
+            pix.setColor(.025f,.029f,.03f,a);pix.drawPixel(x,y);
+        }shadowTexture=new Texture(pix);pix.dispose();shadowTexture.setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
+        Material shadow=new Material(TextureAttribute.createDiffuse(shadowTexture),ColorAttribute.createDiffuse(Color.WHITE),new BlendingAttribute(GL20.GL_SRC_ALPHA,GL20.GL_ONE_MINUS_SRC_ALPHA,1f),new DepthTestAttribute(GL20.GL_LEQUAL,false));
         shadowModel=new ModelBuilder().createRect(-1.12f,0,-2.85f,-1.12f,0,2.85f,1.12f,0,2.85f,1.12f,0,-2.85f,0,1,0,shadow,ATTR);
         for(int i=0;i<22;i++)shadows[i]=new ModelInstance(shadowModel);
     }
     private Texture texture(String path){Texture t=new Texture(Gdx.files.internal(path),true);t.setWrap(Texture.TextureWrap.Repeat,Texture.TextureWrap.Repeat);t.setFilter(Texture.TextureFilter.MipMapLinearLinear,Texture.TextureFilter.Linear);return t;}
     private Material material(String c){return new Material(ColorAttribute.createDiffuse(Color.valueOf(c)),new FloatAttribute(FloatAttribute.Shininess,5),IntAttribute.createCullFace(GL20.GL_NONE));}
     private void recolor(Scene s,int i){Color c=Color.valueOf(RaceSim.COLORS[i/2]);for(Material m:s.modelInstance.materials){if(m.id!=null&&m.id.toLowerCase().contains("paint_primary"))m.set(PBRColorAttribute.createBaseColorFactor(c));}}
-    private MeshPartBuilder part(ModelBuilder m,String name,Material mat){return m.part(name,GL20.GL_TRIANGLES,ATTR,mat);}
+    private MeshPartBuilder part(ModelBuilder m,String name,Material mat){
+        // ModelBuilder.part can reuse the same mutable MeshBuilder. Persist one
+        // dedicated builder per surface so subsequent geometry cannot change materials.
+        Surface s=new Surface(name,mat);pending.computeIfAbsent(m,k->new Array<>()).add(s);
+        s.builder.part(name,GL20.GL_TRIANGLES);return s.builder;
+    }
     private MeshPartBuilder.VertexInfo vertex(Vector3 p,Vector3 n,float u,float v){return new MeshPartBuilder.VertexInfo().setPos(p).setNor(n).setUV(u,v);}
     private void quad(MeshPartBuilder m,Vector3 a,Vector3 b,Vector3 c,Vector3 d,float scale){
         Vector3 normal=new Vector3(b).sub(a).crs(new Vector3(c).sub(a)).nor();
@@ -77,9 +88,9 @@ public final class RaceRenderer implements Disposable {
         quad(m,at(a,l0,h),at(b,l1,h),at(b,r1,h),at(a,r0,h),5);
     }
     private void add(ModelBuilder m){
-        Model model=m.end();boolean nonempty=false;
-        for(Node node:model.nodes){for(int i=node.parts.size-1;i>=0;i--)if(node.parts.get(i).meshPart.size==0)node.parts.removeIndex(i);if(node.parts.size>0)nonempty=true;}
-        if(nonempty)chunks.add(new Chunk(model));else model.dispose();
+        Array<Surface> surfaces=pending.remove(m);boolean nonempty=false;
+        if(surfaces!=null)for(Surface s:surfaces){Mesh mesh=s.builder.end();if(mesh.getNumIndices()>0){m.part(s.name,mesh,GL20.GL_TRIANGLES,s.mat);m.manage(mesh);nonempty=true;}else mesh.dispose();}
+        Model model=m.end();if(nonempty)chunks.add(new Chunk(model));else model.dispose();
     }
     private float safeHeight(float x,float z){
         float h=track.height(x,z),best=28*28,roadY=h;
@@ -179,7 +190,7 @@ public final class RaceRenderer implements Disposable {
             float cd=MathUtils.lerp(c.prevD,c.d,alpha),cl=MathUtils.lerp(c.prevLane,c.lane,alpha);track.lanePoint(cd,cl,tmp);float range=tmp.dst(camera.position);
             boolean visible=range<(quality==0?90:quality==1?155:260)&&camera.frustum.sphereInFrustum(tmp,4);
             // Both animated models are used at near range; preserve the existing RB22 as a high-detail display model when not in straight mode.
-            Scene s=visible?(quality>=1&&range<(quality==2?70:30)?detailed[c.id]:active[c.id]):null;
+            Scene s=visible?(quality>=1&&(c.id==id||quality==2&&range<18)?detailed[c.id]:active[c.id]):null;
             if(shown[c.id]!=s){if(shown[c.id]!=null)scenes.removeScene(shown[c.id]);shown[c.id]=s;if(s!=null)scenes.addScene(s);}
             if(s==null)continue;
             track.point(cd+3,tmp2);float tilt=(float)Math.atan2(tmp2.y-tmp.y,3)*MathUtils.radiansToDegrees;
@@ -193,6 +204,6 @@ public final class RaceRenderer implements Disposable {
         Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);Gdx.gl.glViewport(0,0,screenW,screenH);
     }
     public void dispose(){
-        for(Chunk c:chunks)c.model.dispose();chunks.clear();worldBatch.dispose();scenes.dispose();activeModel.dispose();detailModel.dispose();skybox.dispose();environment.dispose();diffuse.dispose();specular.dispose();lut.dispose();asphalt.dispose();grass.dispose();shadowModel.dispose();
+        for(Chunk c:chunks)c.model.dispose();chunks.clear();worldBatch.dispose();scenes.dispose();activeModel.dispose();detailModel.dispose();skybox.dispose();environment.dispose();diffuse.dispose();specular.dispose();lut.dispose();asphalt.dispose();grass.dispose();shadowTexture.dispose();shadowModel.dispose();
     }
 }

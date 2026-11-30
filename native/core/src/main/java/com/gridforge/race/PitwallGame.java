@@ -99,7 +99,7 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         button("NEXT   ›",804,266,110,43,false,()->course=(course+1)%calendar.size);
         txt(bold,"ROUND "+(course+1)+"  /  "+calendar.size,482,276,WHITE,0);
         float x=50,y=335;for(int j=0;j<calendar.size;j++){int i=j;JsonValue vv=calendar.get(i);float xx=x+(i%5)*171, yy=y+(i/5)*67;rect(xx,yy,161,57,i==course?ORANGE:CARD);txt(small,String.format(Locale.ROOT,"%02d",i+1),xx+8,yy+5,i==course?BG:GRAY,-1);String name=vv.getString("location");txt(body,name,xx+8,yy+27,i==course?BG:WHITE,-1);click(xx,yy,161,57,()->course=i);}
-        txt(bold,v.getInt("laps")+" LAPS   /   "+v.getInt("length")+" M",50,688,WHITE,-1);tag(v.getBoolean("survey")?"Telemetry-based line & terrain":"GPS line / estimated environment",50,731);
+        txt(bold,(format==0?Math.min(12,v.getInt("laps")):format==1?v.getInt("laps"):Math.max(15,v.getInt("laps")/2))+" LAPS   /   "+v.getInt("length")+" M",50,688,WHITE,-1);tag(v.getBoolean("survey")?"Telemetry-based line & terrain":"GPS line / estimated environment",50,731);
         rect(957,92,615,681,PANEL);tag("02   /   RACE CONFIGURATION",978,113);txt(big,"GRIDFORGE WORKS",978,145,WHITE,-1);
         txt(body,"D. Arman  #07     •     K. Ayala  #08",978,193,GRAY,-1);
         tag("RACE DISTANCE",978,242);
