@@ -11,9 +11,10 @@ import com.badlogic.gdx.utils.*;
 import java.util.Locale;
 
 public final class PitwallGame extends ApplicationAdapter implements InputProcessor {
-    private static final int W=1600,H=800,VX=236,VY=92,VW=920,VH=464;
-    private static final Color BG=c("0a0c0f"),PANEL=c("171c24"),CARD=c("222a35"),LINE=c("394454"),WHITE=c("f1f5f9"),GRAY=c("a0afbf"),DIM=c("64798c"),ACCENT=c("71e0cf"),ORANGE=c("ffab64"),GREEN=c("65dea5"),YELLOW=c("f5cf67"),RED=c("ef7378"),BLUE=c("7ea8f3");
-    private static final Color OVER=new Color(.035f,.06f,.095f,.88f);
+    private static final int W=1600,H=800,VX=0,VY=78,VW=1600,VH=454;
+    private static final Color BG=c("111317"),PANEL=c("1b1f25"),CARD=c("292e36"),LINE=c("3d454f"),WHITE=c("f5f5f4"),GRAY=c("b4bdc7"),DIM=c("81909d"),ACCENT=c("ff9c43"),ORANGE=c("ffad65"),GREEN=c("55d9b2"),YELLOW=c("f7c759"),RED=c("f26671"),BLUE=c("72a9f8");
+    private static final Color OVER=new Color(.055f,.065f,.08f,.88f),GLASS=new Color(.035f,.045f,.055f,.92f);
+    private final int[] driverMode={0,0};private boolean hideRaceHud=false;
     private static Color c(String s){return Color.valueOf(s);}
     private final boolean preview;private SpriteBatch batch;private Texture pixel;private BitmapFont tiny,small,body,bold,big,hero;private final GlyphLayout glyph=new GlyphLayout();
     private final Array<Hit> hits=new Array<>();private final Matrix4 projection=new Matrix4().setToOrtho2D(0,0,W,H);
@@ -55,7 +56,7 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         loading=true;Gdx.app.postRunnable(()->{
             if(renderer==null)renderer=new RaceRenderer();renderer.load(track);
             race=new RaceSim(track,weekend.laps,weekend.drivers[0].compound[0],weekend.drivers[1].compound[0],weather,27+course);weekend.apply(race);
-            screen=1;tab=0;speed=0;cameraDriver=controlDriver=6;camera=0;commandTab=0;accumulator=0;recorded=false;loading=false;settings=false;pausedOnBox=false;
+            screen=1;tab=0;speed=0;cameraDriver=controlDriver=6;camera=0;commandTab=0;driverMode[0]=driverMode[1]=0;hideRaceHud=false;timingPage=0;accumulator=0;recorded=false;loading=false;settings=false;pausedOnBox=false;
         });
     }
     @Override public void render(){
@@ -89,14 +90,16 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         else if(previewStep==3&&previewFrames>8){capture("native-preparation.png");settings=true;previewStep=4;previewFrames=0;}
         else if(previewStep==4&&previewFrames>8){capture("native-settings.png");settings=false;previewStep=5;previewFrames=0;start();}
         else if(previewStep==5&&screen==1&&previewFrames>25){for(int i=0;i<10000&&race.cars[6].lap<3;i++){weekend.update(race);race.tick(.1f);}previewStep=6;previewFrames=0;}
-        else if(previewStep==6&&previewFrames>25){capture("native-race.png");commandTab=1;previewStep=7;previewFrames=0;}
-        else if(previewStep==7&&previewFrames>5){capture("native-tactics.png");tab=1;previewStep=8;previewFrames=0;}
+        else if(previewStep==6&&previewFrames>25){capture("native-race.png");previewTap(316,702);if(race.cars[6].pace!=4)throw new IllegalStateException("Left driver pace UI not bound");previewTap(1530,702);if(race.cars[7].energyMode!=2)throw new IllegalStateException("Right driver energy UI not bound");previewTap(201,637);previewTap(1115,637);if(driverMode[0]!=1||driverMode[1]!=2)throw new IllegalStateException("Independent driver menus not bound");previewStep=7;previewFrames=0;}
+        else if(previewStep==7&&previewFrames>5){capture("native-tactics.png");driverMode[0]=driverMode[1]=0;tab=1;previewStep=8;previewFrames=0;}
         else if(previewStep==8&&previewFrames>8){capture("native-strategy.png");tab=2;previewStep=9;previewFrames=0;}
         else if(previewStep==9&&previewFrames>8){capture("native-timing.png");tab=3;previewStep=10;previewFrames=0;}
         else if(previewStep==10&&previewFrames>8){capture("native-telemetry.png");tab=4;previewStep=11;previewFrames=0;}
-        else if(previewStep==11&&previewFrames>8){capture("native-director.png");tab=0;commandTab=3;previewStep=12;previewFrames=0;}
-        else if(previewStep==12&&previewFrames>18){capture("native-dual.png");Gdx.app.exit();}
+        else if(previewStep==11&&previewFrames>8){capture("native-director.png");tab=0;driverMode[0]=driverMode[1]=0;previewStep=12;previewFrames=0;}
+        else if(previewStep==12&&previewFrames>18){capture("native-dual.png");hideRaceHud=true;camera=1;previewStep=13;previewFrames=0;}
+        else if(previewStep==13&&previewFrames>18){capture("native-cinematic.png");Gdx.app.exit();}
     }
+    private void previewTap(int x,int y){touchDown(Math.round(x*Gdx.graphics.getWidth()/(float)W),Math.round(y*Gdx.graphics.getHeight()/(float)H),0,0);}
     private void capture(String name){Pixmap p=Pixmap.createFromFrameBuffer(0,0,Gdx.graphics.getBackBufferWidth(),Gdx.graphics.getBackBufferHeight());PixmapIO.writePNG(Gdx.files.local("../native/"+name),p,6,true);p.dispose();}
     private void rect(float x,float y,float w,float h,Color col){if(w<=0||h<=0)return;batch.setColor(col);batch.draw(pixel,x,H-y-h,w,h);batch.setColor(Color.WHITE);}
     private void outline(float x,float y,float w,float h,Color col){rect(x,y,w,1,col);rect(x,y+h-1,w,1,col);rect(x,y,1,h,col);rect(x+w-1,y,1,h,col);}
@@ -137,18 +140,21 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
     private void labelValue(String a,String b,float x,float y,float w,Color col){txt(small,a,x,y,GRAY,-1);txt(body,b,x+w,y-2,col,1);}
     private void driverSwitch(float x,float y,float w,int idx,java.util.function.IntConsumer action){for(int i=0;i<2;i++){int j=i;float bx=x+i*(w/2+4);float bw=w/2-4;rect(bx,y,bw,45,idx==i?ACCENT:CARD);rect(bx,y,5,45,team[3]);txt(bold,RaceSim.NAMES[6+i],bx+15,y+10,idx==i?BG:WHITE,-1);txt(small,"#"+RaceSim.NUMBERS[6+i],bx+bw-13,y+15,idx==i?BG:GRAY,1);click(bx,y,bw,45,()->action.accept(j));}}
     private void home(){
-        rect(0,0,W,H,BG);rect(0,0,W,78,PANEL);rect(0,0,8,78,ACCENT);txt(big,"GRIDFORGE   /   MOTORSPORT",27,13,WHITE,-1);tag("SEASON 2026    •    WEEKEND OPERATIONS",30,53);
+        rect(0,0,W,H,BG);rect(0,0,W,78,BG);rect(0,76,W,2,LINE);
+        rect(15,13,7,42,ACCENT);txt(big,"GRIDFORGE",31,8,WHITE,-1);txt(tiny,"PITWALL  /  FORMULA RACING",34,51,GRAY,-1);
+        txt(bold,"SEASON 2026",312,15,WHITE,-1);txt(small,"WEEKEND MANAGEMENT",314,45,GRAY,-1);
+        for(int i=0;i<4;i++){float xx=680+i*158;rect(xx,21,143,7,i<=homeTab?ACCENT:LINE);txt(tiny,new String[]{"EVENT","SETUP","QUALIFY","RACE PLAN"}[i],xx,38,i==homeTab?ACCENT:GRAY,-1);}
         btn("SETTINGS",1410,18,166,46,false,()->settings=true);
-        rect(20,96,260,683,PANEL);tag("RACE WEEKEND",37,114);
+        rect(20,96,260,683,PANEL);rect(20,96,260,4,ACCENT);tag("RACE WEEKEND",37,114);
         String[] descriptions={"Choose event","Practice & balance","Set the grid","Plan the race"};
-        for(int i=0;i<4;i++){int j=i;float y=151+i*88;rect(30,y,240,78,homeTab==i?CARD:PANEL);if(homeTab==i)rect(30,y,5,78,ACCENT);txt(small,String.format(Locale.ROOT,"%02d",i+1),46,y+11,homeTab==i?ACCENT:GRAY,-1);txt(bold,PREP[i],80,y+9,WHITE,-1);txt(small,descriptions[i],46,y+43,GRAY,-1);click(30,y,240,78,()->homeTab=j);}
-        separator(38,513,222);tag("YOUR TEAM",37,528);rect(36,550,228,37,CARD);rect(36,550,4,37,team[3]);fit(bold,small,RaceSim.TEAM_NAMES[3],47,556,177,WHITE);txt(body,">",253,557,ACCENT,1);click(36,550,228,37,()->teamPicker=true);txt(body,RaceSim.NAMES[6],37,596,WHITE,-1);txt(body,RaceSim.NAMES[7],37,625,WHITE,-1);tag("SEASON RESULTS",37,655);txt(big,savedPoints+" PTS",37,678,ACCENT,-1);txt(body,savedRaces+" races completed",37,728,GRAY,-1);
+        for(int i=0;i<4;i++){int j=i;float y=151+i*88;rect(30,y,240,78,homeTab==i?c("473221"):CARD);if(homeTab==i)rect(30,y,5,78,ACCENT);txt(big,String.format(Locale.ROOT,"%02d",i+1),42,y+7,homeTab==i?ACCENT:DIM,-1);txt(bold,PREP[i],92,y+10,WHITE,-1);txt(tiny,descriptions[i],92,y+45,GRAY,-1);click(30,y,240,78,()->homeTab=j);}
+        separator(38,513,222);tag("YOUR TEAM",37,528);rect(36,550,228,37,CARD);rect(36,550,4,37,team[3]);mark(3,47,557,23);fit(bold,small,RaceSim.TEAM_NAMES[3],80,556,160,WHITE);txt(body,">",253,557,ACCENT,1);click(36,550,228,37,()->teamPicker=true);txt(body,RaceSim.NAMES[6],37,596,WHITE,-1);txt(body,RaceSim.NAMES[7],37,625,WHITE,-1);tag("SEASON RESULTS",37,655);txt(big,savedPoints+" PTS",37,678,ACCENT,-1);txt(body,savedRaces+" races completed",37,728,GRAY,-1);
         if(homeTab==0)calendarScreen();else if(homeTab==1)setupScreen();else if(homeTab==2)qualifyingScreen();else planScreen(false);
     }
     private void calendarScreen(){
         rect(294,96,1285,683,PANEL);tag("ROUND "+String.format(Locale.ROOT,"%02d",course+1)+" / "+calendar.size,320,117);
         fit(hero,big,track.name,320,146,1115,WHITE);txt(body,track.location.toUpperCase(Locale.ROOT)+"  •  "+track.country.toUpperCase(Locale.ROOT),322,213,GRAY,-1);
-        rect(321,247,493,265,CARD);tag("CIRCUIT PROFILE",337,264);drawMap(track,null,348,299,440,187);
+        rect(321,247,493,265,BG);outline(321,247,493,265,LINE);rect(321,247,493,4,ACCENT);tag("CIRCUIT PROFILE",337,264);drawMap(track,null,348,299,440,187);
         rect(826,247,727,265,CARD);metric("DISTANCE",f(track.length/1000)+" km",849,266,210,WHITE);metric("RACE LAPS",""+weekend.laps,1082,266,200,WHITE);metric("PIT LOSS EST.",f(weekend.pitLoss)+"s",1309,266,200,ACCENT);
         separator(846,339,685);tag("RACE DISTANCE",849,356);String[] formats={"12 LAPS","FULL GP","HALF GP"};for(int i=0;i<3;i++){int j=i;btn(formats[i],849+227*i,382,214,45,format==i,()->changeFormat(j));}
         tag("WEATHER",849,449);btn(weather?"VARIABLE":"DRY",1000,440,188,50,weather,()->{weather=!weather;prepare();});txt(small,track.surveyed?"Telemetry / terrain dataset":"GPS / estimated terrain",1529,457,GRAY,1);
@@ -180,8 +186,7 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         txt(big,live?"Review and revise stint plans":"Build your race strategy",x+23,y+44,WHITE,-1);
         driverSwitch(x+24,y+94,w-48,preDriver,j->preDriver=j);
         Weekend.Driver a=weekend.drivers[preDriver];RaceSim.Car car=live?race.cars[6+preDriver]:null;int current=live?car.lap+1:0;float timelineX=x+28,timelineW=w-56;
-        rect(x+24,y+153,w-48,120,CARD);tag("RACE STINTS    /    "+a.stops+" PLANNED STOPS",x+39,y+166);
-        timeline(preDriver,timelineX+12,y+208,timelineW-24,34,live);if(weekend.weather){float wx=timelineX+12+(timelineW-24)*weekend.forecastLap/weekend.laps,ww=(timelineW-24)*.42f;rect(wx,y+191,ww,6,BLUE);txt(tiny,"RAIN RISK",wx+ww/2,y+188,WHITE,0);}
+        compareStints(x+24,y+147,w-48,126,live);
         float l=x+24,top=y+284;rect(l,top,w-48,220,CARD);
         String[] cols={"STINT","COMPOUND","START LAP","BOX LAP","WEAR AT END"};float[] px={l+15,l+121,l+345,l+550,l+853};for(int i=0;i<cols.length;i++)tag(cols[i],px[i],top+14);
         for(int j=0;j<=a.stops;j++){int k=j;float yy=top+47+j*40;rect(l+11,yy,w-70,36,j%2==0?PANEL:CARD);txt(body,"0"+(j+1),px[0],yy+6,WHITE,-1);
@@ -201,24 +206,99 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         if(live){txt(small,"Edit future stops. Auto Box follows your plan.",x+28,footer+24,GRAY,-1);btn(speed==0?"RESUME":"PAUSE",x+w-430,footer+4,138,46,false,()->speed=speed==0?1:0);primary("RETURN TO RACE",x+w-280,footer+4,252,46,()->{tab=0;});}
         else{txt(small,"EST. RACE TIME   "+time(weekend.projectedTime(preDriver))+"   •   "+(!weekend.stockValid(preDriver)?"TYRE SET LIMIT EXCEEDED":weekend.dryRule(preDriver)?"COMPOUND PLAN VALID":"CHANGE DRY COMPOUND"),x+28,footer+24,weekend.dryRule(preDriver)&&weekend.stockValid(preDriver)?GRAY:ORANGE,-1);primary("ENTER GRAND PRIX",x+w-300,footer+4,272,46,this::start);}
     }
-    private void timeline(int d,float x,float y,float w,float h,boolean live){
-        Weekend.Driver a=weekend.drivers[d];int nn=weekend.laps;
-        for(int j=0;j<=a.stops;j++){int start=a.boxLap[j],end=j==a.stops?nn:a.boxLap[j+1];float xx=x+w*start/nn,ww=w*(end-start)/nn;rect(xx,y,ww-2,h,tc[a.compound[j]]);if(ww>80)txt(body,RaceSim.TYRES[a.compound[j]],xx+ww/2,y+(h-20)/2,BG,0);}
-        for(int n=0;n<=nn;n+=Math.max(1,nn/12)){float px=x+w*n/nn;rect(px,y+h+2,1,5,GRAY);txt(tiny,"L"+n,px,y+h+8,GRAY,0);}
-        if(live){float lap=Math.min(nn,Math.max(0,race.cars[d+6].d/track.length));float xx=x+w*lap/nn;rect(xx-1,y-6,3,h+10,WHITE);}
+    private void compareStints(float x,float y,float w,float h,boolean live){
+        rect(x,y,w,h,CARD);rect(x,y,w,3,ORANGE);tag("STRATEGY COMPARISON",x+13,y+10);
+        if(weekend.weather)txt(tiny,"RAIN WINDOW",x+w-162,y+11,BLUE,-1);
+        float gx=x+151,gw=w-323,gy=y+35;
+        if(weekend.weather){float sx=gx+gw*weekend.forecastLap/weekend.laps,ew=Math.min(gw*.42f,gx+gw-sx);rect(sx,gy-7,ew,5,BLUE);}
+        for(int d=0;d<2;d++){
+            Weekend.Driver a=weekend.drivers[d];float yy=gy+d*36;
+            rect(x+10,yy-1,137,30,d==preDriver?c("513722"):PANEL);if(d==preDriver)rect(x+10,yy,3,29,ACCENT);
+            txt(body,driverCode(d+6),x+18,yy+4,WHITE,-1);txt(tiny,"#"+RaceSim.NUMBERS[d+6],x+130,yy+9,GRAY,1);
+            int nn=weekend.laps;
+            for(int j=0;j<=a.stops;j++){
+                int start=a.boxLap[j],end=j==a.stops?nn:a.boxLap[j+1];float sx=gx+gw*start/nn,sw=gw*(end-start)/nn;
+                rect(sx,yy,sw-3,27,tc[a.compound[j]]);
+                if(sw>68)txt(small,RaceSim.TYRES[a.compound[j]],sx+sw/2,yy+5,BG,0);
+                else if(sw>25)txt(tiny,RaceSim.TYRE_LETTERS[a.compound[j]],sx+sw/2,yy+7,BG,0);
+                if(j>0)rect(sx-1,yy,2,27,WHITE);
+            }
+            if(live){float xx=gx+gw*RaceSim.clamp(race.cars[d+6].d/track.length/nn,0,1);rect(xx-1,yy-1,3,29,WHITE);}
+            txt(small,time(weekend.projectedTime(d)),x+w-13,yy+4,WHITE,1);click(x+10,yy-2,w-20,30,()->preDriver=a==weekend.drivers[0]?0:1);
+        }
+        for(int n=0;n<=weekend.laps;n+=Math.max(1,weekend.laps/12)){float xx=gx+gw*n/weekend.laps;rect(xx,gy+66,1,4,GRAY);txt(tiny,"L"+n,xx,gy+71,GRAY,0);}
+        txt(tiny,"EST. TIME",x+w-13,gy+71,GRAY,1);
     }
     private void raceScreen(){
-        rect(0,0,W,78,PANEL);rect(0,0,8,78,ACCENT);txt(big,"PITWALL",22,11,WHITE,-1);tag("RACE CONTROL",24,52);
+        if(tab==0)worldImage();
+        rect(0,0,W,78,BG);rect(0,76,W,2,LINE);
+        rect(15,13,7,42,ACCENT);txt(big,"PITWALL",31,8,WHITE,-1);txt(tiny,"GRIDFORGE  /  LIVE",34,51,GRAY,-1);
         int lap=Math.min(race.laps,Math.max(1,(int)race.leaderLap()+1));
-        fit(bold,body,track.location.toUpperCase(Locale.ROOT)+"  /  GRAND PRIX",236,11,361,WHITE);
-        txt(body,"LAP "+lap+" / "+race.laps+"   •   "+elapsed(race.time),236,45,GRAY,-1);
-        for(int i=0;i<NAV.length;i++){int j=i;float x=608+i*105;rect(x,14,101,48,tab==i?CARD:PANEL);if(tab==i)rect(x,61,101,3,ACCENT);txt(small,NAV[i],x+50.5f,31,tab==i?ACCENT:WHITE,0);click(x,14,101,51,()->{tab=j;if(j==1||j==3)preDriver=controlDriver-6;});}
-        btn("SETTINGS",1136,16,135,44,false,()->{speed=0;settings=true;});btn("EXIT",1280,16,85,44,false,()->{speed=0;confirmLeave=true;});
-        pill(race.complete?"FINISHED":speed==0?"PAUSED":"LIVE",1376,21,95,race.complete?WHITE:speed==0?YELLOW:GREEN);
-        if(showFPS)txt(small,Math.round(fps)+" FPS",1578,17,GRAY,1);
-        txt(tiny,QUAL[quality]+" / "+actualScale+"%",1578,45,GRAY,1);
-        tower();if(tab==0){raceView();engineer();commands();}else if(tab==1)planScreen(true);else if(tab==2)timing();else if(tab==3)telemetry();else director();
+        float x=218;rect(x,13,3,48,team[3]);fit(bold,body,track.location.toUpperCase(Locale.ROOT)+" GRAND PRIX",x+14,10,345,WHITE);
+        txt(body,"LAP "+lap+" / "+race.laps,x+14,42,WHITE,-1);txt(small,elapsed(race.time),x+182,46,GRAY,-1);
+        String[] nav={"LIVE","STRATEGY","TIMING","TELEMETRY","DIRECTOR"};
+        for(int i=0;i<nav.length;i++){int j=i;float xx=590+i*108;rect(xx,14,104,49,tab==i?CARD:BG);if(tab==i){rect(xx,60,104,3,ACCENT);rect(xx,14,3,49,ACCENT);}txt(small,nav[i],xx+52,31,tab==i?ACCENT:WHITE,0);click(xx,14,104,51,()->{tab=j;if(j==1||j==3)preDriver=controlDriver-6;});}
+        btn("SETTINGS",1136,15,130,46,false,()->{speed=0;settings=true;});
+        btn("EXIT",1272,15,78,46,false,()->{speed=0;confirmLeave=true;});
+        pill(race.complete?"FINISHED":speed==0?"PAUSED":"LIVE",1361,23,102,race.complete?WHITE:speed==0?YELLOW:GREEN);
+        if(showFPS)txt(small,Math.round(fps)+" FPS",1582,18,GRAY,1);
+        txt(tiny,QUAL[quality]+" / "+actualScale+"%",1582,45,GRAY,1);
+        if(tab==0){raceView();if(!hideRaceHud){hudTower();hudIntel();}driverDeck();}
+        else{tower();if(tab==1)planScreen(true);else if(tab==2)timing();else if(tab==3)telemetry();else director();}
         rect(0,783,W,17,race.complete?WHITE:flagColor());txt(tiny,race.complete?"CHEQUERED FLAG  /  SESSION COMPLETE":race.control.label()+"  •  "+race.radio,18,785,BG,-1);click(0,783,W,17,()->tab=4);
+    }
+    private void worldImage(){
+        if(worldFbo!=null){Texture t=worldFbo.getColorBufferTexture();batch.setColor(Color.WHITE);batch.draw(t,VX,H-VY-VH,VW,VH,0,0,t.getWidth(),t.getHeight(),false,true);}else rect(VX,VY,VW,VH,BG);
+    }
+    private String driverCode(int id){String n=RaceSim.NAMES[id].substring(RaceSim.NAMES[id].lastIndexOf(" ")+1).toUpperCase(Locale.ROOT);return n.substring(0,Math.min(n.length(),3));}
+    private String timingValue(RaceSim.Car car,int pos){
+        return car.finish>0?"FIN":car.pit>=2?"PIT":timingMetric==0?(pos==0?"LEADER":gap(car.gapLeader)):timingMetric==1?(pos==0?"—":gap(car.interval)):timingMetric==2?Math.round(car.wear)+"%":car.best>0?f(car.best):"—";
+    }
+    private void hudTower(){
+        float x=14,y=89,w=239;rect(x,y,w,427,GLASS);rect(x,y,4,427,WHITE);txt(bold,"TIMING",x+11,y+8,WHITE,-1);
+        btn(new String[]{"GAP","INT","TYRE","BEST"}[timingMetric],x+160,y+6,72,34,false,()->timingMetric=(timingMetric+1)%4);
+        txt(tiny,"POS",x+11,y+49,GRAY,-1);txt(tiny,"DRIVER",x+69,y+49,GRAY,-1);txt(tiny,"TYRE",x+148,y+49,GRAY,-1);txt(tiny,"DATA",x+w-11,y+49,GRAY,1);
+        for(int i=0;i<11;i++){
+            int rank=timingPage*11+i,id=race.order[rank];RaceSim.Car a=race.cars[id];float yy=y+69+i*29;
+            rect(x+6,yy,w-12,27,id==cameraDriver?c("684027"):RaceSim.player(id)?c("24443e"):i%2==0?c("292d32"):c("1b2025"));
+            rect(x+6,yy,4,27,team[id/2]);txt(body,""+(rank+1),x+14,yy+2,WHITE,-1);
+            mark(id/2,x+50,yy+3,21);txt(body,driverCode(id),x+77,yy+2,WHITE,-1);tyre(a.tyre,x+146,yy+3,21);
+            txt(small,timingValue(a,rank),x+w-12,yy+5,a.pit>=2?ORANGE:WHITE,1);
+            click(x+6,yy,w-12,27,()->{cameraDriver=id;if(RaceSim.player(id))controlDriver=id;});
+        }
+        btn(timingPage==0?"P1–11  /  NEXT":"P12–22  /  BACK",x+8,y+391,w-16,29,false,()->timingPage=1-timingPage);
+    }
+    private void hudIntel(){
+        float x=1324,y=89,w=262;rect(x,y,w,427,GLASS);rect(x+w-4,y,4,427,WHITE);
+        tag("TRACK STATUS",x+13,y+9);txt(bold,race.complete?"FINISHED":race.control.label(),x+13,y+28,flagColor(),-1);
+        drawMap(track,race,x+19,y+67,w-38,137);
+        separator(x+12,y+212,w-24);
+        txt(small,"TRACK",x+13,y+225,GRAY,-1);txt(bold,Math.round(race.trackTemp)+"°C",x+w-14,y+221,WHITE,1);
+        txt(small,"SURFACE",x+13,y+254,GRAY,-1);txt(bold,race.wetness>.18?"WET":"DRY",x+w-14,y+250,race.wetness>.18?BLUE:WHITE,1);
+        bar(x+13,y+283,w-26,race.wetness,BLUE);txt(tiny,weather?"Rain risk L"+Math.round(race.weatherETA):"No rain forecast",x+13,y+296,weather?BLUE:GRAY,-1);
+        separator(x+12,y+320,w-24);
+        RaceSim.Car a=race.cars[controlDriver];txt(small,"PIT LOSS",x+13,y+332,GRAY,-1);txt(bold,f(race.pitLoss())+"s",x+w-14,y+326,ORANGE,1);
+        txt(small,"PIT REJOIN",x+13,y+365,GRAY,-1);txt(bold,"P"+rejoin(a),x+w-14,y+359,WHITE,1);
+        btn("RACE DIRECTOR",x+12,y+387,w-24,32,false,()->tab=4);
+    }
+    private void raceView(){
+        RaceSim.Car a=race.cars[cameraDriver];
+        float bx=hideRaceHud?16:268,by=91;
+        rect(bx,by,282,62,GLASS);rect(bx,by,5,62,team[a.id/2]);
+        txt(tiny,"ON CAMERA  /  #"+RaceSim.NUMBERS[a.id],bx+14,by+8,GRAY,-1);
+        txt(bold,RaceSim.NAMES[a.id],bx+14,by+28,WHITE,-1);
+        txt(big,"P"+race.rank(a.id),bx+267,by+15,WHITE,1);
+        float cx=hideRaceHud?1001:808;
+        rect(cx-7,by-1,hideRaceHud?580:500,47,GLASS);
+        String[] names={"CHASE","TV","ONBOARD","AERIAL"};for(int i=0;i<4;i++){int j=i;btn(names[i],cx+i*98,by+5,94,34,camera==i,()->camera=j);}
+        btn(hideRaceHud?"SHOW HUD":"HIDE",cx+392,by+5,hideRaceHud?166:94,34,hideRaceHud,()->hideRaceHud=!hideRaceHud);
+        if(race.control.flag!=RaceControl.GREEN){rect(630,by+61,340,38,YELLOW);txt(bold,race.control.label(),800,by+67,BG,0);}
+        float ly=417;rect(bx,ly,246,91,GLASS);rect(bx,ly,5,91,team[a.id/2]);
+        txt(hero,""+Math.round(a.speed*3.6f),bx+13,ly+4,WHITE,-1);txt(small,"KM/H",bx+117,ly+31,GRAY,-1);
+        txt(small,"S"+(a.sector+1)+"   /   "+time(a.last),bx+14,ly+64,GRAY,-1);
+        if(a.straight||a.boost){rect(bx+177,ly+14,57,34,a.boost?ORANGE:GREEN);txt(tiny,a.boost?"BOOST":"AERO",bx+205,ly+24,BG,0);}
+        float tx=553,ty=470;rect(tx,ty,494,48,GLASS);
+        for(int i=0;i<SPEEDS.length;i++){int j=i;btn(i==0?"PAUSE":SPEEDS[i]+"×",tx+5+i*81,ty+5,77,38,speed==i,()->speed=j);}
     }
     private void tower(){
         rect(13,92,211,687,PANEL);tag("LIVE TIMING",25,105);btn(new String[]{"GAP","INT","TYRE","BEST"}[timingMetric],139,99,73,34,false,()->timingMetric=(timingMetric+1)%4);
@@ -230,33 +310,6 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         }
         txt(tiny,"TAP A DRIVER TO FOLLOW",118,766,DIM,0);
     }
-    private void raceView(){
-        if(worldFbo!=null){Texture t=worldFbo.getColorBufferTexture();batch.setColor(Color.WHITE);batch.draw(t,VX,H-VY-VH,VW,VH,0,0,t.getWidth(),t.getHeight(),false,true);}else rect(VX,VY,VW,VH,BG);
-        RaceSim.Car a=race.cars[cameraDriver];rect(VX,VY,VW,51,OVER);rect(VX,VY,4,51,team[a.id/2]);txt(small,"CAMERA",VX+14,VY+8,GRAY,-1);txt(bold,RaceSim.NAMES[a.id],VX+14,VY+24,WHITE,-1);
-        String[] cameras={"CHASE","TRACK","ONBOARD","AERIAL"};for(int i=0;i<4;i++){int j=i;btn(cameras[i],VX+505+i*101,VY+8,96,35,camera==i,()->camera=j);}
-        if(race.control.flag!=RaceControl.GREEN){rect(VX+204,VY+61,300,34,YELLOW);txt(small,race.control.label(),VX+354,VY+70,BG,0);}
-        rect(VX+13,VY+68,178,118,OVER);txt(small,"P"+race.rank(a.id)+"   •   "+RaceSim.TEAMS[a.id/2],VX+25,VY+79,WHITE,-1);
-        txt(big,Math.round(a.speed*3.6f)+"",VX+25,VY+105,WHITE,-1);txt(small,"KM/H",VX+107,VY+123,GRAY,-1);
-        txt(small,a.straight?"STRAIGHT MODE":"CORNER MODE",VX+25,VY+153,a.straight?ACCENT:GRAY,-1);
-        if(a.boost)pill("BOOST",VX+13,VY+195,93,ORANGE);
-        rect(VX,VY+VH-45,VW,45,OVER);
-        txt(body,"S"+(a.sector+1)+"  /  LAST "+time(a.last),VX+13,VY+VH-31,WHITE,-1);
-        txt(small,"SESSION SPEED",VX+390,VY+VH-28,GRAY,-1);for(int i=0;i<SPEEDS.length;i++){int j=i;btn(i==0?"II":SPEEDS[i]+"×",VX+521+i*64,VY+VH-40,60,35,speed==i,()->speed=j);}
-    }
-    private void engineer(){
-        float y=568;rect(VX,y,VW,211,PANEL);
-        rect(VX+10,y+10,258,190,CARD);tag("TRACK MAP  /  LIVE",VX+22,y+22);drawMap(track,race,VX+19,y+45,240,138);
-        rect(VX+278,y+10,310,190,CARD);tag("TRACK CONDITIONS",VX+292,y+22);
-        RaceSim.Car a=race.cars[controlDriver];labelValue("Track temp",Math.round(race.trackTemp)+"°C",VX+292,y+54,282,WHITE);
-        labelValue("Surface",race.wetness>.18f?"Wet":"Dry",VX+292,y+82,282,race.wetness>.18f?BLUE:WHITE);
-        labelValue("Water level",Math.round(race.wetness*100)+"%",VX+292,y+110,282,WHITE);
-        txt(tiny,weather?"RAIN RISK AT LAP "+Math.round(race.weatherETA):"CLEAR FOR THE SESSION",VX+292,y+148,weather?BLUE:GRAY,-1);
-        bar(VX+292,y+170,282,race.wetness,BLUE);
-        rect(VX+598,y+10,312,190,CARD);tag("ENGINEER  /  "+RaceSim.NAMES[a.id],VX+612,y+22);labelValue("Interval ahead",a.gapAhead>100?"Clear":f(a.gapAhead)+" s",VX+612,y+54,284,WHITE);
-        labelValue("Pit loss estimate",f(race.pitLoss())+" s",VX+612,y+82,284,ACCENT);labelValue("Rejoin forecast","P"+rejoin(a),VX+612,y+110,284,WHITE);
-        labelValue("Pit entry",f(track.wrap(track.pitEntry-a.d)/1000)+" km",VX+612,y+138,284,WHITE);
-        fit(small,tiny,advice(a),VX+612,y+172,284,ACCENT);
-    }
     private void drawMap(Track t,RaceSim sim,float x,float y,float w,float h){
         float minX=Float.MAX_VALUE,maxX=-minX,minZ=minX,maxZ=-minX;
         for(Vector3 p:t.path){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z);}
@@ -266,44 +319,62 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         if(sim!=null){Vector3 out=new Vector3();for(RaceSim.Car car:sim.cars){t.point(car.d,out);float px=ox+(out.x-minX)*scale,py=oy+(out.z-minZ)*scale,sz=RaceSim.player(car.id)?9:4.5f;rect(px-sz/2,py-sz/2,sz,sz,team[car.id/2]);if(car.id==cameraDriver)outline(px-sz/2-2,py-sz/2-2,sz+4,sz+4,WHITE);}}
     }
     private int rejoin(RaceSim.Car a){float d=a.d-race.pitLoss()*Math.max(45,a.speed);int r=1;for(RaceSim.Car car:race.cars)if(car.id!=a.id&&car.d>d)r++;return r;}
-    private void commands(){
-        float x=1168,y=92,w=411;rect(x,y,w,687,PANEL);tag("DRIVER COMMAND STATION",x+15,y+15);
-        for(int i=0;i<2;i++){int id=i+6;RaceSim.Car a=race.cars[id];float xx=x+12+i*194,yy=y+44;rect(xx,yy,188,97,id==controlDriver?c("244c54"):CARD);rect(xx,yy,188,3,id==controlDriver?ACCENT:LINE);
-            txt(big,"P"+race.rank(id),xx+11,yy+12,WHITE,-1);tyre(a.tyre,xx+146,yy+15,30);txt(bold,RaceSim.NAMES[id],xx+12,yy+51,WHITE,-1);txt(tiny,Math.round(a.wear)+"% TYRE   /   "+Math.round(a.energy)+"% ERS",xx+12,yy+78,GRAY,-1);click(xx,yy,188,97,()->{controlDriver=id;cameraDriver=id;});}
-        RaceSim.Car a=race.cars[controlDriver];rect(x+12,y+151,w-24,74,CARD);
-        float[] mp={x+23,x+153,x+282};String[] labs={"TYRE","FUEL Δ","BATTERY"};String[] vals={Math.round(a.wear)+"%",(race.fuelDelta(a)>=0?"+":"")+f(race.fuelDelta(a)),Math.round(a.energy)+"%"};
-        float[] vs={a.wear/100,a.fuel/Math.max(1,a.startFuel),a.energy/100};Color[] colors={tc[a.tyre],race.fuelDelta(a)<0?RED:GREEN,ACCENT};
-        for(int j=0;j<3;j++){tag(labs[j],mp[j],y+162);txt(bold,vals[j],mp[j],y+184,WHITE,-1);bar(mp[j],y+211,104,vs[j],colors[j]);}
-        for(int i=0;i<4;i++){int j=i;btn(new String[]{"PACE","TACTICS","PIT","BOTH"}[i],x+12+i*98,y+237,94,43,i==commandTab,()->commandTab=j);}
-        separator(x+12,y+290,w-24);float z=y+302;
-        if(commandTab==0){
-            tag("TYRE PACE",x+15,z);for(int i=0;i<5;i++){int j=i;float xx=x+13+i*77;rect(xx,z+25,73,51,a.pace==i?ACCENT:CARD);txt(tiny,PACE[i],xx+36.5f,z+45,a.pace==i?BG:WHITE,0);click(xx,z+25,73,51,()->a.pace=j);}
-            tag("FUEL USE",x+15,z+87);for(int i=0;i<3;i++){int j=i;btn(FUEL[i],x+13+i*130,z+111,125,48,a.fuelMode==i,()->a.fuelMode=j);}
-            tag("ELECTRIC ENERGY",x+15,z+174);for(int i=0;i<3;i++){int j=i;btn(ENERGY[i],x+13+i*130,z+198,125,48,a.energyMode==i,()->a.energyMode=j);}
-            txt(small,"Tyre temp "+Math.round(a.temp)+"°C    Driver confidence "+Math.round(a.confidence*100)+"%",x+15,z+267,GRAY,-1);
-            btn("PIT OPTIONS",x+13,z+297,383,45,a.pit==1,()->commandTab=2);
-        }else if(commandTab==1){
-            tag("OVERTAKE AGGRESSION",x+15,z);for(int i=0;i<3;i++){int j=i;btn(new String[]{"LOW","NORMAL","HIGH"}[i],x+13+i*130,z+25,125,49,a.attackMode==i,()->a.attackMode=j);}
-            tag("DEFENDING",x+15,z+87);for(int i=0;i<3;i++){int j=i;btn(new String[]{"RARE","NORMAL","HARD"}[i],x+13+i*130,z+111,125,49,a.defendMode==i,()->a.defendMode=j);}
-            tag("CAR MANAGEMENT",x+15,z+177);btn(a.avoidKerbs?"KERBS: AVOID":"KERBS: NORMAL",x+13,z+201,383,49,a.avoidKerbs,()->a.avoidKerbs=!a.avoidKerbs);
-            btn(a.cleanAir?"CLEAN AIR: ON":"CLEAN AIR: OFF",x+13,z+257,383,49,a.cleanAir,()->a.cleanAir=!a.cleanAir);
-            txt(tiny,"Conservative commands reduce tyre load but may cost pace.",x+15,z+319,GRAY,-1);
-        }else if(commandTab==2){
-            tag("TYRE COMPOUND",x+15,z);
-            for(int i=0;i<5;i++){int j=i;float xx=x+13+i*77;rect(xx,z+26,73,57,a.nextTyre==i?tc[i]:CARD);outline(xx,z+26,73,57,tc[i]);txt(bold,RaceSim.TYRE_LETTERS[i],xx+36.5f,z+32,a.nextTyre==i?BG:tc[i],0);txt(tiny,a.tyreStock[i]+" SETS",xx+36.5f,z+61,a.nextTyre==i?BG:GRAY,0);click(xx,z+26,73,57,()->{if(a.pit<2&&a.tyreStock[j]>0){a.nextTyre=j;weekend.drivers[a.id-6].autoBox=false;}});}
-            labelValue("Current compound",RaceSim.TYRES[a.tyre],x+15,z+97,380,WHITE);labelValue("Next compound",RaceSim.TYRES[a.nextTyre],x+15,z+125,380,tc[a.nextTyre]);labelValue("Estimated total loss",f(race.pitLoss())+"s",x+15,z+153,380,WHITE);labelValue("Estimated rejoin","P"+rejoin(a),x+15,z+181,380,ACCENT);
-            String b=a.pit==1?"CANCEL PIT CALL":a.pit>=2?"PIT STOP IN PROGRESS":"BOX THIS LAP";primary(b,x+13,z+221,383,55,()->{weekend.drivers[a.id-6].autoBox=false;race.callPit(a.id);});
-            btn("EDIT STRATEGY",x+13,z+284,383,49,false,()->{tab=1;preDriver=a.id-6;});
+    private void commandButton(String label,float x,float y,float w,float h,boolean active,Color tone,Runnable action){
+        rect(x,y,w,h,active?tone:CARD);if(!active){outline(x,y,w,h,LINE);rect(x+3,y+h-4,w-6,2,tone);}
+        txt(w<66?tiny:small,label,x+w/2,y+(h-(w<66?13:16))/2,active?BG:WHITE,0);click(x,y,w,h,action);
+    }
+    private void driverDeck(){
+        rect(0,532,W,251,BG);rect(0,532,W,2,LINE);
+        for(int i=0;i<2;i++)driverCard(i,12+i*792,541,784,234);
+    }
+    private void driverCard(int slot,float x,float y,float w,float h){
+        final int id=6+slot;RaceSim.Car a=race.cars[id];
+        Color tint=team[id/2];boolean selected=controlDriver==id;rect(x,y,w,h,PANEL);
+        outline(x,y,w,h,selected?ACCENT:LINE);rect(x,y,w,3,tint);rect(x+1,y+3,77,72,selected?c("503a2b"):CARD);
+        txt(big,"P"+race.rank(id),x+39,y+13,WHITE,0);txt(tiny,"#"+RaceSim.NUMBERS[id],x+39,y+51,GRAY,0);
+        mark(id/2,x+90,y+14,31);fit(bold,body,RaceSim.NAMES[id],x+131,y+12,190,WHITE);
+        txt(tiny,RaceSim.TEAM_NAMES[id/2].toUpperCase(Locale.ROOT),x+131,y+43,GRAY,-1);
+        float[] mp={x+335,x+483,x+631};
+        String[] labs={"TYRE LIFE","FUEL DELTA","ERS CHARGE"};String[] vals={Math.round(a.wear)+"%",(race.fuelDelta(a)>=0?"+":"")+f(race.fuelDelta(a))+" LAP",Math.round(a.energy)+"%"};
+        float[] vs={a.wear/100,a.fuel/Math.max(1,a.startFuel),a.energy/100};Color[] tones={tc[a.tyre],race.fuelDelta(a)<0?RED:GREEN,BLUE};
+        for(int j=0;j<3;j++){
+            rect(mp[j],y+8,139,61,CARD);txt(tiny,labs[j],mp[j]+9,y+14,GRAY,-1);txt(bold,vals[j],mp[j]+9,y+30,WHITE,-1);
+            bar(mp[j]+9,y+58,121,vs[j],tones[j]);
+        }
+        tyre(a.tyre,x+440,y+30,27);
+        click(x+1,y+3,w-2,72,()->{controlDriver=id;cameraDriver=id;});
+        String[] modes={"PACE","TACTICS","PIT STOP"};
+        for(int j=0;j<3;j++){final int k=j;btn(modes[j],x+12+j*121,y+79,116,35,driverMode[slot]==j,()->{driverMode[slot]=k;controlDriver=id;});}
+        btn("RACE PLAN",x+381,y+79,137,35,false,()->{tab=1;preDriver=slot;controlDriver=id;});
+        btn(cameraDriver==id?"ON CAMERA":"FOLLOW",x+529,y+79,128,35,cameraDriver==id,()->{cameraDriver=id;controlDriver=id;});
+        String state=a.finish>0?"FINISHED":a.pit>=2?"IN PIT":a.pit==1?"BOX CALL":a.boost?"BOOST":a.straight?"AERO":"RACING";
+        rect(x+669,y+79,103,35,a.pit>0?ORANGE:a.finish>0?WHITE:GLASS);txt(tiny,state,x+720.5f,y+90,a.pit>0||a.finish>0?BG:GREEN,0);
+        separator(x+12,y+120,w-24);
+        if(driverMode[slot]==0){
+            txt(tiny,"TYRE PACE",x+15,y+128,GRAY,-1);txt(tiny,"FUEL",x+354,y+128,GRAY,-1);txt(tiny,"ELECTRIC ENERGY",x+552,y+128,GRAY,-1);
+            String[] pace={"SAVE","LIGHT","NORM","PUSH","MAX"};Color[] pc={BLUE,GREEN,WHITE,ORANGE,RED};
+            for(int j=0;j<5;j++){final int k=j;commandButton(pace[j],x+15+j*65,y+147,61,44,a.pace==j,pc[j],()->a.pace=k);}
+            for(int j=0;j<3;j++){final int k=j;commandButton(new String[]{"SAVE","BAL","PUSH"}[j],x+354+j*64,y+147,60,44,a.fuelMode==j,new Color[]{GREEN,WHITE,ORANGE}[j],()->a.fuelMode=k);}
+            for(int j=0;j<3;j++){final int k=j;commandButton(new String[]{"CHG","BAL","GO"}[j],x+552+j*73,y+147,69,44,a.energyMode==j,new Color[]{BLUE,WHITE,GREEN}[j],()->a.energyMode=k);}
+            txt(tiny,"TEMP "+Math.round(a.temp)+"°C   •   CONFIDENCE "+Math.round(a.confidence*100)+"%   •   CAR "+Math.round(a.condition)+"%",x+15,y+207,GRAY,-1);
+            txt(tiny,advice(a),x+w-12,y+207,ORANGE,1);
+        }else if(driverMode[slot]==1){
+            txt(tiny,"OVERTAKE",x+15,y+128,GRAY,-1);txt(tiny,"DEFENCE",x+275,y+128,GRAY,-1);txt(tiny,"CAR CARE",x+530,y+128,GRAY,-1);
+            for(int j=0;j<3;j++){final int k=j;commandButton(new String[]{"LOW","NORM","HIGH"}[j],x+15+j*83,y+147,79,44,a.attackMode==j,new Color[]{BLUE,WHITE,ORANGE}[j],()->a.attackMode=k);}
+            for(int j=0;j<3;j++){final int k=j;commandButton(new String[]{"RARE","NORM","HARD"}[j],x+275+j*83,y+147,79,44,a.defendMode==j,new Color[]{BLUE,WHITE,ORANGE}[j],()->a.defendMode=k);}
+            commandButton(a.avoidKerbs?"AVOID KERBS":"KERBS",x+530,y+147,118,44,a.avoidKerbs,GREEN,()->a.avoidKerbs=!a.avoidKerbs);
+            commandButton(a.cleanAir?"CLEAN AIR ON":"CLEAN AIR",x+654,y+147,118,44,a.cleanAir,GREEN,()->a.cleanAir=!a.cleanAir);
+            txt(tiny,"Conservative instructions reduce tyre load; aggression can increase wear.",x+15,y+207,GRAY,-1);
         }else{
-            for(int i=0;i<2;i++){final int id=6+i;RaceSim.Car b=race.cars[id];float yy=z+i*167;
-                mark(id/2,x+13,yy+3,28);txt(bold,RaceSim.NAMES[id],x+51,yy+1,WHITE,-1);txt(small,"P"+race.rank(id)+"  /  "+Math.round(b.wear)+"%",x+w-15,yy+9,tc[b.tyre],1);
-                txt(tiny,"PACE",x+14,yy+39,GRAY,-1);
-                for(int j=0;j<5;j++){final int k=j;btn(new String[]{"-2","-1","0","+1","+2"}[j],x+77+j*64,yy+34,60,34,b.pace==j,()->b.pace=k);}
-                txt(tiny,"FUEL",x+14,yy+80,GRAY,-1);
-                for(int j=0;j<3;j++){final int k=j;btn(new String[]{"SAVE","BAL","PUSH"}[j],x+77+j*106,yy+75,101,34,b.fuelMode==j,()->b.fuelMode=k);}
-                txt(tiny,"ERS",x+14,yy+121,GRAY,-1);
-                for(int j=0;j<3;j++){final int k=j;btn(new String[]{"CHG","BAL","BOOST"}[j],x+77+j*106,yy+116,101,34,b.energyMode==j,()->b.energyMode=k);}
-            }
+            txt(tiny,"NEXT COMPOUND / AVAILABLE SETS",x+15,y+128,GRAY,-1);
+            for(int j=0;j<5;j++){final int k=j;float bx=x+15+j*65;rect(bx,y+147,61,44,a.nextTyre==j?tc[j]:CARD);outline(bx,y+147,61,44,tc[j]);txt(body,RaceSim.TYRE_LETTERS[j],bx+14,y+152,a.nextTyre==j?BG:tc[j],-1);txt(tiny,"×"+a.tyreStock[j],bx+54,y+173,a.nextTyre==j?BG:GRAY,1);
+                click(bx,y+147,61,44,()->{if(a.pit<2&&a.tyreStock[k]>0){a.nextTyre=k;weekend.drivers[slot].autoBox=false;}});}
+            txt(tiny,"EST. LOSS",x+352,y+128,GRAY,-1);txt(bold,f(race.pitLoss())+"s",x+352,y+155,ORANGE,-1);
+            txt(tiny,"REJOIN",x+469,y+128,GRAY,-1);txt(bold,"P"+rejoin(a),x+469,y+155,WHITE,-1);
+            String call=a.pit==1?"CANCEL BOX":a.pit>=2?"PIT ACTIVE":"BOX THIS LAP";
+            commandButton(call,x+574,y+147,198,44,a.pit>0,ORANGE,()->{if(a.pit<2){weekend.drivers[slot].autoBox=false;race.callPit(a.id);}});
+            txt(tiny,"CURRENT: "+RaceSim.TYRES[a.tyre]+"   •   NEXT: "+RaceSim.TYRES[a.nextTyre],x+15,y+207,GRAY,-1);
+            txt(tiny,weekend.drivers[slot].autoBox?"AUTO BOX ENABLED":"MANUAL PIT CONTROL",x+w-12,y+207,ORANGE,1);
         }
     }
     private void timing(){
