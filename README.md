@@ -1,5 +1,11 @@
 # Gridforge: Pitwall
 
+**Active development: Unity 6 + C# for Android**. See [Unity migration](unity/README.md) and [migration scope](docs/UNITY_MIGRATION_0.md). The previous verified [native LibGDX 0.5.3](native/README.md) remains available as a fallback, and the original Godot project remains untouched at root. Unity APK is only produced after a successful licensed build. [GitHub Actions](https://github.com/dikadwi1005-ai/formula-team-manager/actions).
+
+Independent offline formula race management simulation, not affiliated with F1, FIA, Frontier or teams. Actual geographic data and licensed independent models are credited in [ASSETS.md](ASSETS.md). Do not claim identity with or use extracted commercial game assets.
+
+## Legacy notes
+
 An original offline, native Android formula racing team management game built with Godot 4.7.2. Independent and not affiliated with Formula 1, FIA, EA, Frontier or teams.
 
 ## Alpha 0.3.1 — 2026 chassis & world calendar

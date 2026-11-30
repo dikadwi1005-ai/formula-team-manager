@@ -1,0 +1,11 @@
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Ll]ogs/
+UserSettings/
+[Bb]uild*/
+Assets/Resources/Gridforge/
+Assets/Resources/Gridforge.meta
+Assets/Generated/
+Assets/Generated.meta
+*.csproj.user

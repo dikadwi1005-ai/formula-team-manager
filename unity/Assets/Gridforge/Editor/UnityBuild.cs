@@ -1,0 +1,62 @@
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using System;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+
+namespace Gridforge.Editor {
+public static class UnityBuild {
+    const string ScenePath="Assets/Generated/Pitwall.unity";
+    const string ResourceRoot="Assets/Resources/Gridforge";
+    [MenuItem("Gridforge/Prepare Project and Open Pitwall")]
+    public static void Prepare(){
+        string source=Path.GetFullPath(Path.Combine(Application.dataPath,"../../assets"));
+        if(!Directory.Exists(source))throw new DirectoryNotFoundException(source);
+        Directory.CreateDirectory(ResourceRoot+"/Tracks");Directory.CreateDirectory("Assets/Generated");
+        foreach(var path in Directory.GetFiles(Path.Combine(source,"tracks"),"*.venue.track")){
+            string key=Path.GetFileName(path).Replace(".venue.track","");
+            using var input=File.OpenRead(path);using var zip=new GZipStream(input,CompressionMode.Decompress);using var output=File.Create(ResourceRoot+"/Tracks/"+key+".json");zip.CopyTo(output);
+        }
+        File.WriteAllText(ResourceRoot+"/calendar.json","{\"venues\":"+File.ReadAllText(source+"/tracks/calendar.track")+"}");
+        foreach(string n in new[]{"season-2026.json","grid-tuning.json"})File.Copy(source+"/data/"+n,ResourceRoot+"/"+n,true);
+        foreach(string n in new[]{"f226_active.glb","rb22_active.glb"})File.Copy(source+"/native/"+n,ResourceRoot+"/"+n,true);
+        foreach(var path in Directory.GetFiles(source+"/fonts","*.ttf"))File.Copy(path,ResourceRoot+"/"+Path.GetFileName(path),true);
+        foreach(var path in Directory.GetFiles(source+"/surfaces","*-color.jpg"))File.Copy(path,ResourceRoot+"/"+Path.GetFileName(path),true);
+        File.Copy(Path.GetFullPath(source+"/../ASSETS.md"),ResourceRoot+"/credits.txt",true);
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        foreach(string name in new[]{"f226_active","rb22_active"}){
+            var p=AssetDatabase.LoadAssetAtPath<GameObject>(ResourceRoot+"/"+name+".glb");
+            if(!p||p.GetComponentsInChildren<MeshRenderer>(true).Length==0)throw new InvalidOperationException("glTF import failed: "+name);
+        }
+        var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+        var go=new GameObject("Gridforge • Pitwall");
+        go.AddComponent<Gridforge.UnityApp.Pitwall>();
+        EditorSceneManager.SaveScene(scene,ScenePath);
+        EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
+        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.0";
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.gridforge.pitwall.unity");
+        PlayerSettings.defaultInterfaceOrientation=UIOrientation.LandscapeLeft;PlayerSettings.allowedAutorotateToLandscapeLeft=true;PlayerSettings.allowedAutorotateToLandscapeRight=true;PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
+        PlayerSettings.colorSpace=ColorSpace.Linear;
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
+        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=60;
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3,GraphicsDeviceType.Vulkan});
+        var standard=Shader.Find("Standard");if(!standard)throw new InvalidOperationException("Standard shader missing");
+        var material=new Material(standard);
+        string materialPath=ResourceRoot+"/RoadMaterial.mat";
+        if(!AssetDatabase.LoadAssetAtPath<Material>(materialPath))AssetDatabase.CreateAsset(material,materialPath);else UnityEngine.Object.DestroyImmediate(material);
+        AssetDatabase.SaveAssets();
+    }
+    public static void BuildAndroid(){
+        Prepare();EditorUserBuildSettings.buildAppBundle=false;
+        string path="build/Android/Gridforge-Pitwall-Unity-0.6.0.apk";
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{ScenePath},locationPathName=path,target=BuildTarget.Android,options=BuildOptions.None});
+        if(result.summary.result!=BuildResult.Succeeded)throw new Exception("Unity Android build failed: "+result.summary.result);
+    }
+}
+}

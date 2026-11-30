@@ -1,0 +1,71 @@
+using System;
+using System.Collections.Generic;
+using Gridforge.Core;
+using UnityEngine;
+using UnityEngine.Rendering;
+namespace Gridforge.UnityApp {
+public sealed class RaceWorld : MonoBehaviour {
+    RaceSim race;Track track;Camera cam;Light sun;Transform root;
+    Transform[] cars;Transform[,] wheels;Quaternion[,] wheelBase;Transform[] front,rear;Quaternion[] frontBase,rearBase;
+    Material road,grass,white,red,runoff,barrier;readonly List<Mesh> meshes=new List<Mesh>();readonly List<Material> materials=new List<Material>();
+    int focus,cameraMode;bool snap=true;
+    public void Setup(RaceSim r,Camera camera){
+        race=r;track=r.track;cam=camera;focus=r.roster.playerSlot(0);root=new GameObject("Circuit and cars").transform;root.SetParent(transform,false);
+        sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(root,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(42,-38,0);sun.intensity=1.35f;sun.color=new Color(1f,.94f,.84f);sun.shadows=LightShadows.Soft;
+        RenderSettings.ambientLight=new Color(.54f,.60f,.67f);RenderSettings.fog=true;RenderSettings.fogColor=new Color(.69f,.76f,.82f);RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogStartDistance=180;RenderSettings.fogEndDistance=900;
+        road=Mat("Asphalt",new Color(.23f,.25f,.27f),"asphalt-color");grass=Mat("Terrain",track.style=="desert"?new Color(.56f,.45f,.30f):new Color(.31f,.44f,.30f),"grass-color");
+        white=Mat("White markings",new Color(.86f,.87f,.82f));red=Mat("Kerb red",new Color(.71f,.13f,.13f));barrier=Mat("Barrier",new Color(.48f,.52f,.55f));runoff=Mat("Runoff",new Color(.38f,.39f,.37f));
+        BuildTerrain();float w=track.width*.5f;Strip("Track asphalt",0,track.length,-w,w,.04f,road,false);
+        for(int s=-1;s<=1;s+=2){
+            Strip("Run-off",0,track.length,s*w,s*(w+3.3f),-.03f,runoff,false);
+            Strip("Edge",0,track.length,s*(w-.20f),s*(w-.05f),.065f,white,false);
+            Strip("Kerb white",0,track.length,s*w,s*(w+.85f),.095f,white,false);
+            Strip("Kerb red",0,track.length,s*w,s*(w+.85f),.101f,red,false,true);
+            Strip("Guard rail",0,track.length,s*(w+3.3f),s*(w+3.45f),.55f,barrier,false);
+        }
+        Strip("Pit road",track.pitEntry,track.pitSpan,-3.2f,3.2f,.075f,road,true);
+        for(int i=0;i<r.cars.Length;i++){float d=GridGeometry.distance(r.roster.tuning,i),l=GridGeometry.lane(r.roster.tuning,i);Strip("Grid mark",d-2.8f,.26f,l-1.15f,l+1.15f,.09f,white,false);}
+        for(int i=0;i<r.roster.teamCount();i++){float d=track.pitEntry+GridGeometry.pitBox(r.roster.tuning,track.pitSpan,i,r.roster.teamCount());Strip("Pit box",d-2,.25f,-1.18f,1.18f,.09f,white,true);}
+        SpawnCars();cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.62f,.73f,.81f);cam.nearClipPlane=.15f;cam.farClipPlane=1400;cam.fieldOfView=48;UpdateWorld(1);
+    }
+    Material Mat(string name,Color color,string tex=null){var m=new Material(Resources.Load<Material>("Gridforge/RoadMaterial")){name=name,color=color};if(tex!=null){var t=Resources.Load<Texture2D>("Gridforge/"+tex);if(t)m.mainTexture=t;}m.SetFloat("_Glossiness",.18f);materials.Add(m);return m;}
+    static Vector3 V(Point3 p)=>new Vector3(p.x,p.y,p.z);
+    void MakeMesh(string name,Vector3[] v,int[] tri,Vector2[] uv,Material mat){
+        if(tri.Length==0)return;var mesh=new Mesh{name=name,indexFormat=IndexFormat.UInt32};mesh.vertices=v;mesh.triangles=tri;mesh.uv=uv;mesh.RecalculateNormals();mesh.RecalculateBounds();meshes.Add(mesh);var go=new GameObject(name);go.transform.SetParent(root,false);go.AddComponent<MeshFilter>().sharedMesh=mesh;go.AddComponent<MeshRenderer>().sharedMaterial=mat;go.isStatic=true;
+    }
+    void Strip(string name,float start,float span,float left,float right,float height,Material mat,bool pit,bool alternating=false){
+        if(right<left){float t=left;left=right;right=t;}
+        int count=Mathf.Max(1,Mathf.CeilToInt(span/(alternating?3f:6f)));var v=new Vector3[(count+1)*2];var uv=new Vector2[v.Length];var tris=new List<int>(count*6);
+        for(int i=0;i<=count;i++){float along=i*span/count,d=start+along,offset=pit?track.pitOffset(d):0;v[i*2]=V(track.lanePoint(d,left+offset))+Vector3.up*height;v[i*2+1]=V(track.lanePoint(d,right+offset))+Vector3.up*height;uv[i*2]=new Vector2(0,along*.15f);uv[i*2+1]=new Vector2(1,along*.15f);if(i<count&&(!alternating||i%2==0)){int k=2*i;tris.Add(k);tris.Add(k+2);tris.Add(k+1);tris.Add(k+1);tris.Add(k+2);tris.Add(k+3);}}
+        MakeMesh(name,v,tris.ToArray(),uv,mat);
+    }
+    void BuildTerrain(){
+        var t=track.data.terrain;if(t==null||t.nx<2||t.ny<2)throw new InvalidOperationException("Missing terrain");
+        byte[] b=Convert.FromBase64String(t.h);var v=new Vector3[t.nx*t.ny];var uv=new Vector2[v.Length];int[] tri=new int[(t.nx-1)*(t.ny-1)*6];int q=0;
+        for(int j=0;j<t.ny;j++)for(int i=0;i<t.nx;i++){int idx=j*t.nx+i;int h=(short)(b[idx*2]|b[idx*2+1]<<8);float x=t.x+i*t.step,z=-t.y-j*t.step;v[idx]=new Vector3(x,h*.1f-.45f,z);uv[idx]=new Vector2(x*.06f,z*.06f);if(i<t.nx-1&&j<t.ny-1){int a=idx,c=a+t.nx;tri[q++]=a;tri[q++]=a+1;tri[q++]=c;tri[q++]=a+1;tri[q++]=c+1;tri[q++]=c;}}
+        MakeMesh("Geographic elevation terrain",v,tri,uv,grass);
+    }
+    static Transform Find(Transform root,string name){foreach(var t in root.GetComponentsInChildren<Transform>(true))if(t.name==name)return t;return null;}
+    void SpawnCars(){
+        var medium=Resources.Load<GameObject>("Gridforge/f226_active");var detail=Resources.Load<GameObject>("Gridforge/rb22_active");if(!medium||!detail)throw new InvalidOperationException("Licensed glTF models not imported");
+        int n=race.cars.Length;cars=new Transform[n];wheels=new Transform[n,4];wheelBase=new Quaternion[n,4];front=new Transform[n];rear=new Transform[n];frontBase=new Quaternion[n];rearBase=new Quaternion[n];string[] names={"wheel_FL","wheel_FR","wheel_RL","wheel_RR"};
+        for(int i=0;i<n;i++){var car=Instantiate(race.isPlayer(i)?detail:medium,root);car.name=race.driverName(i);cars[i]=car.transform;ColorUtility.TryParseHtmlString("#"+race.roster.slotTeam(i/2).color,out var color);var block=new MaterialPropertyBlock();block.SetColor("_BaseColor",color);block.SetColor("_Color",color);
+            foreach(var renderer in car.GetComponentsInChildren<Renderer>(true)){var ms=renderer.sharedMaterials;for(int j=0;j<ms.Length;j++)if(ms[j]&&ms[j].name.ToLowerInvariant().Contains("paint_primary"))renderer.SetPropertyBlock(block,j);}
+            for(int k=0;k<4;k++){wheels[i,k]=Find(car.transform,names[k]);if(wheels[i,k])wheelBase[i,k]=wheels[i,k].localRotation;}
+            front[i]=Find(car.transform,"front_flap");rear[i]=Find(car.transform,"rear_flap");if(front[i])frontBase[i]=front[i].localRotation;if(rear[i])rearBase[i]=rear[i].localRotation;
+        }
+    }
+    public void Focus(int car){focus=car;snap=true;}
+    public void CycleCamera(){cameraMode=(cameraMode+1)%4;snap=true;}
+    static readonly string[] CameraNames={"TRACKSIDE","CHASE","ONBOARD","AERIAL"};public string CameraName=>CameraNames[cameraMode];
+    public void UpdateWorld(float alpha){
+        if(race==null)return;
+        float wet=race.wetness;road.color=Color.Lerp(new Color(.23f,.25f,.27f),new Color(.12f,.14f,.17f),wet);sun.intensity=Mathf.Lerp(1.35f,.65f,wet);
+        for(int i=0;i<cars.Length;i++){var c=race.cars[i];float d=Mathf.Lerp(c.prevD,c.d,alpha),l=Mathf.Lerp(c.prevLane,c.lane,alpha);cars[i].SetPositionAndRotation(V(track.lanePoint(d,l))+Vector3.up*.10f,Quaternion.Euler(0,track.yaw(d),0));for(int k=0;k<4;k++)if(wheels[i,k])wheels[i,k].localRotation=wheelBase[i,k]*Quaternion.Euler(c.spin,k<2?c.steer:0,0);if(front[i])front[i].localRotation=frontBase[i]*Quaternion.Euler(-16*c.wing,0,0);if(rear[i])rear[i].localRotation=rearBase[i]*Quaternion.Euler(-31*c.wing,0,0);}
+        var a=race.cars[focus];float distance=Mathf.Lerp(a.prevD,a.d,alpha);Vector3 target=cars[focus].position,forward=cars[focus].forward,right=cars[focus].right;
+        Vector3 p;switch(cameraMode){case 1:p=target-forward*10+Vector3.up*4;target+=forward*10;break;case 2:p=target+Vector3.up*1.5f-forward*.7f;target+=forward*35;break;case 3:p=target+Vector3.up*42-forward*15;break;default:float anchor=Mathf.Floor(distance/72)*72+35;p=V(track.lanePoint(anchor,track.width*.5f+7))+Vector3.up*5;target+=forward*5;break;}
+        cam.transform.position=snap||cameraMode==0?p:Vector3.Lerp(cam.transform.position,p,Mathf.Clamp01(Time.unscaledDeltaTime*12));cam.transform.LookAt(target);snap=false;
+    }
+    void OnDestroy(){foreach(var m in meshes)if(m)Destroy(m);foreach(var m in materials)if(m)Destroy(m);RenderSettings.fog=false;}
+}
+}

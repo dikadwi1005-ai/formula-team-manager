@@ -1,0 +1,61 @@
+name: Unity Android Migration
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'unity/**'
+      - 'assets/data/**'
+      - 'assets/tracks/**'
+      - 'assets/native/**'
+      - '.github/workflows/unity-android.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  core:
+    name: C# race regression
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet run --project unity/CoreTests/Gridforge.CoreTests.csproj -- assets
+  android:
+    name: Unity 6 Android ARM64
+    needs: core
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check configured license
+        id: gate
+        shell: bash
+        run: |
+          if [ -n "$UNITY_LICENSE" ] || [ -n "$UNITY_SERIAL" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Unity activation is required before producing an APK. Native LibGDX APK remains available."
+            echo "### APK not built: Unity license not configured" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: game-ci/unity-builder@v4
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          projectPath: unity
+          unityVersion: 6000.0.66f1
+          targetPlatform: Android
+          buildMethod: Gridforge.Editor.UnityBuild.BuildAndroid
+          androidExportType: androidPackage
+      - name: Publish Unity APK only after actual build
+        if: steps.gate.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gridforge-unity-android-0.6.0
+          path: '**/Gridforge-Pitwall-Unity-0.6.0.apk'
+          if-no-files-found: error
