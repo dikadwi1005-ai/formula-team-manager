@@ -16,7 +16,7 @@ import net.mgsx.gltf.scene3d.utils.IBLBuilder;
 public final class GaragePreview {
     private final SceneAsset asset;
     private final SceneManager manager=new SceneManager();
-    private final PerspectiveCamera camera=new PerspectiveCamera(31,740,245);
+    private final PerspectiveCamera camera=new PerspectiveCamera(21,740,245);
     private final Texture lut;
     private final Cubemap diffuse,specular;
     private final FrameBuffer buffer=new FrameBuffer(Pixmap.Format.RGBA8888,740,245,true);
@@ -29,7 +29,7 @@ public final class GaragePreview {
         manager.environment.set(new PBRTextureAttribute(PBRTextureAttribute.BRDFLUTTexture,lut));manager.environment.set(PBRCubemapAttribute.createSpecularEnv(specular));manager.environment.set(PBRCubemapAttribute.createDiffuseEnv(diffuse));manager.setAmbientLight(.85f);
         asset=new GLBLoader().load(Gdx.files.internal("native/rb22_active.glb"));car=new Scene(asset.scene);manager.addScene(car);
         BoundingBox bounds=car.modelInstance.calculateBoundingBox(new BoundingBox());Vector3 centre=bounds.getCenter(new Vector3());float span=Math.max(bounds.getWidth(),bounds.getDepth());
-        camera.position.set(centre).add(span*.95f,span*.46f,span*1.32f);camera.lookAt(centre);camera.near=.05f;camera.far=60;camera.update();manager.setCamera(camera);
+        camera.position.set(centre).add(span*.71f,span*.26f,span*.90f);camera.lookAt(centre);camera.near=.05f;camera.far=60;camera.update();manager.setCamera(camera);
         buffer.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
     }
     public void render(int team){
@@ -37,6 +37,7 @@ public final class GaragePreview {
         for(Material m:car.modelInstance.materials)if(m.id!=null&&m.id.toLowerCase(java.util.Locale.ROOT).contains("paint_primary"))m.set(PBRColorAttribute.createBaseColorFactor(color));
         buffer.begin();Gdx.gl.glDepthMask(true);Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);Gdx.gl.glClearColor(.06f,.074f,.09f,1);Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT);manager.update(0);manager.render();buffer.end();
     }
+    public void invalidate(){last=-1;}
     public Texture image(){return buffer.getColorBufferTexture();}
     public void dispose(){manager.dispose();asset.dispose();lut.dispose();diffuse.dispose();specular.dispose();buffer.dispose();}
 }

@@ -1,4 +1,4 @@
-# Gridforge Pitwall — v0.5.1
+# Gridforge Pitwall — v0.5.2
 Native Android / Java 17 / LibGDX 1.13.1, OpenGL ES 3 and glTF/PBR (gdx-gltf 2.2.1). No Godot runtime in the new APK.
 
 The previous Godot project remains at the repository root as a fallback, separate from the new app. Landscape, offline, local preferences and race results. 25 event layouts, 22 drivers, 5 tyre compounds, AI pit decisions, independent pace/fuel/battery commands, dynamic rain, live timing and sectors, pit strategy chart, and four cameras. Choose 12-lap, half or full GP. Both 2026 models support independent front/rear flap hinges, rolling wheels and front steering. Physical regulation-inspired simplifications and estimates, not FIA software. Circuit geography and source details in ASSETS.md; telemetry/terrain coverage differs by venue, buildings are generalized geometry. 
@@ -34,3 +34,6 @@ Independent original mobile race interface, selectable practice setup feedback a
 
 ## 0.5.1 Presentation pass
 - Cached 3D portrait of the chosen team's car in headquarters; closer trackside camera anchors to prevent mapped buildings obstructing the view.
+
+## 0.5.2 Presentation refinement
+- Closer car showroom framing and cache invalidation on app resume.
