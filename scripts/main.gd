@@ -41,6 +41,7 @@ var audio_on:=true
 var screen_font: Font
 var bold_font: Font
 var result_saved:=false
+var save_path: String="user://career.json"
 var engine_sound=preload("res://assets/engine.ogg")
 
 func _ready() -> void:
@@ -473,7 +474,7 @@ func _confirm_exit() -> void:
 	_button(p,Rect2(640,383,240,60),"RETURN TO TEAM",func(): p.queue_free(); _show_home())
 
 func _load_game() -> void:
-	var file:=FileAccess.open("user://career.json",FileAccess.READ)
+	var file:=FileAccess.open(save_path,FileAccess.READ)
 	if file==null: return
 	var data=JSON.parse_string(file.get_as_text())
 	if data is Dictionary:
@@ -483,5 +484,5 @@ func _load_game() -> void:
 		race_number=maxi(1,int(data.get("round",1)))
 
 func _save_game() -> void:
-	var file:=FileAccess.open("user://career.json",FileAccess.WRITE)
+	var file:=FileAccess.open(save_path,FileAccess.WRITE)
 	if file: file.store_string(JSON.stringify({"budget":budget,"aero":aero,"points":championship,"round":race_number}))

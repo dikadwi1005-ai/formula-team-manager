@@ -48,6 +48,7 @@ func run() -> void:
 		upgraded.tick(0.05)
 	check(upgraded.cars[6].d>base.cars[6].d,"development affects pace")
 	var scene=load("res://main.tscn").instantiate()
+	scene.save_path="user://test-career-%d.json" % Time.get_ticks_usec()
 	root.add_child(scene)
 	await process_frame
 	check(scene.world.world_ready and scene.world.cars.size()==20,"real 3D world loads")
@@ -76,4 +77,8 @@ func run() -> void:
 	scene._upgrade_car()
 	check(scene.aero==prev_aero+1,"career spend upgrades car")
 	print("TEST RESULT: %d passed, %d failed" % [checks-errors,errors])
+	await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(scene.save_path))
+	scene.queue_free()
+	await process_frame
 	quit(1 if errors else 0)
