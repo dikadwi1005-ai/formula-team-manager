@@ -2,10 +2,10 @@
 
 An original offline, native Android formula racing team management game built with Godot 4.7.2. Independent and not affiliated with Formula 1, FIA, EA, Frontier or teams.
 
-## Alpha 0.3.0 — 2026 chassis & world calendar
+## Alpha 0.3.1 — 2026 chassis & world calendar
 
-- **Two actual independent 2026-style models:** Tyler_Dave's RB22 fan model and CarlosCG31's Formula F226. Rigged wheels, fresh original fictional team paint and two optimized meshes for mobile. No assets extracted from commercial games.
-- **24 venues from the 2024/25 calendar + Sepang**. Bahrain, Shanghai, Monza, Monaco, Spa and 13 more have telemetry heights, actual terrain grids and mapped surroundings, with original 3D reconstruction. The remaining 7 including Sepang have real GPS geometry and approximate scenery. See ASSETS.md.
+- **Two actual independent 2026-style models:** Tyler_Dave's RB22 fan model and CarlosCG31's Formula F226. Rigged wheels, original fictional team paint, restored unbranded detail textures and two optimized meshes for mobile. No assets extracted from commercial games.
+- **24 venues from the 2024/25 calendar + Sepang**. Bahrain, Shanghai, Monza, Monaco, Spa and 13 more have telemetry heights, actual terrain grids, mapped roads, landcover, building footprints and surroundings, with original 3D reconstruction. The remaining 7 including Sepang have real GPS geometry and approximate scenery. See ASSETS.md.
 - Redesigned landscape race-control HUD: wider race broadcast, 20-car timing tower, four cameras, GPS minimap, two drivers, battery/fuel/tyre gauges, live team radio, pace and energy controls, pit calls and estimated pit loss/stint length.
 - Calendar browser, team HQ, 3-lap sprint, 6-lap short race or real scheduled lap count. Pit entry and exit positions use mapped side/distance where available, including non-wrapping pits.
 - Simulated rivals independently consider tyre life, estimated degradation cost, pit loss, compounds, undercut, and adjust pace and battery with traffic, fuel and temperature. Passing, defense, slipstream and energy-assisted overtakes use an independent race model.
@@ -13,7 +13,7 @@ An original offline, native Android formula racing team management game built wi
 
 ## Android playtest
 
-[Actions → Android playtest](https://github.com/dikadwi1005-ai/formula-team-manager/actions) → successful run → Artifacts → **gridforge-android-0.3.0**. Download and extract the APK; install the ARM64 debug build on an Android phone. A fresh signing key may require uninstalling the older APK, which also removes its local career data. This is not a Play Store release. Visual test output is available as **gridforge-preview-0.3.0** on the same run.
+[Actions → Android playtest](https://github.com/dikadwi1005-ai/formula-team-manager/actions) → successful run → Artifacts → **gridforge-android-0.3.1**. Download and extract the APK; install the ARM64 debug build on an Android phone. A fresh signing key may require uninstalling the older APK, which also removes its local career data. This is not a Play Store release. Visual test output is available as **gridforge-preview-0.3.1** on the same run.
 
 The source and runtime assets are in this repository, including all 25 venue datasets; the APK does not fetch models or maps over the network.
 

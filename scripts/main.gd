@@ -10,6 +10,7 @@ const SIM_STEP=0.05
 var sim:=RaceSim.new()
 var world: RaceWorld
 var stage: SubViewport
+var viewport_container: SubViewportContainer
 var ui: Control
 var race_panel: Control
 var home_panel: Control
@@ -53,7 +54,7 @@ func _ready() -> void:
 	bg.color=BG
 	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(bg)
-	var viewport_container:=SubViewportContainer.new()
+	viewport_container=SubViewportContainer.new()
 	viewport_container.stretch=true
 	viewport_container.stretch_shrink=1
 	viewport_container.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -62,6 +63,7 @@ func _ready() -> void:
 	add_child(viewport_container)
 	stage=SubViewport.new()
 	stage.size=Vector2i(1075,428)
+	stage.msaa_3d=Viewport.MSAA_2X
 	stage.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	viewport_container.add_child(stage)
 	world=RaceWorld.new()
@@ -373,12 +375,15 @@ func _upgrade_car() -> void:
 func _show_home() -> void:
 	if result_panel and is_instance_valid(result_panel): result_panel.queue_free()
 	state="home"
+	viewport_container.position=Vector2(300,57)
+	viewport_container.size=Vector2(611,428)
 	paused=true
 	if engine: engine.stop()
 	race_panel.hide()
 	home_panel.show()
 	world.target_car=6
-	world.camera_mode=3
+	world.camera_mode=4
+	for i in range(world.cars.size()): world.cars[i].visible=i==6
 	_update_home()
 	sim.reset(world.track_length,lap_count,start_tyres,aero,race_number)
 	sim.bind_track(world)
@@ -388,6 +393,8 @@ func _start_race() -> void:
 	sim.reset(world.track_length,lap_count,start_tyres,aero,race_number*348)
 	sim.bind_track(world)
 	state="race"
+	viewport_container.position=Vector2(205,57)
+	viewport_container.size=Vector2(1075,428)
 	result_saved=false
 	paused=true
 	speed_scale=1
@@ -397,6 +404,7 @@ func _start_race() -> void:
 	home_panel.hide()
 	race_panel.show()
 	world.camera_mode=0
+	for car in world.cars: car.show()
 	world.target_car=6
 	_set_speed(1)
 	_update_controls()

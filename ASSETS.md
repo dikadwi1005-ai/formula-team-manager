@@ -1,4 +1,4 @@
-# Asset and data register — 0.3.0
+# Asset and data register — 0.3.1
 
 The game is an independent formula racing team management simulation. The cars are licensed fan/engineering models, **not** official manufacturer CAD or assets extracted from any commercial game.
 
@@ -6,7 +6,7 @@ The game is an independent formula racing team management simulation. The cars a
 
 | In-game file | Creator and source | License | Changes |
 | --- | --- | --- | --- |
-| `assets/formula_2026_rb22.glb` | **Tyler_Dave**, "2026 Redbull RB22", Sketchfab; [distributed GLB and credits](https://github.com/AgentiLoop/F1/blob/main/models/CREDITS.md) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Kept the independently authored geometry, decoded Meshopt, removed trademark decals and numbers and all branded textures, normalized width to 1.90 m, reduced mesh density to approximately 27k triangles, split wheels into four pivot meshes, new independent paint and material values. |
+| `assets/formula_2026_rb22.glb` | **Tyler_Dave**, "2026 Redbull RB22", Sketchfab; [distributed GLB and credits](https://github.com/AgentiLoop/F1/blob/main/models/CREDITS.md) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Kept the independently authored geometry, decoded Meshopt, removed trademark decals, numbers and branded paint; retained non-branded carbon, component and normal maps, normalized width to 1.90 m, reduced mesh density to approximately 58k triangles, split wheels into four pivot meshes, new independent paint and material values. |
 | `assets/formula_2026_f226.glb` | **CarlosCG31**, [Formula F226](https://sketchfab.com/3d-models/formula-f226-a4dd03155ab64a6a9b7c677af189c1a1); [BadCodesGG adaptation & credits](https://github.com/BadCodesGG/interactive-f1#credits) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Upstream grouped and neutral-painted model; decoded Meshopt, normalized orientation and width, reduced mesh density to approximately 17k triangles, four wheel pivots, replaced paint finishes with independent fictional team colours. |
 
 Car material and shape are adaptations; no official liveries, logos, game models, or licensed game UI are included. The real-world 2026 concept styling is not a claim of exact technical homologation.
@@ -20,7 +20,11 @@ Car material and shape are adaptations; no official liveries, logos, game models
 - Ground elevation from Mapzen/AWS Terrain Tiles (SRTM, NED, EU-DEM, ETOPO1 and others), [source attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Terrain resampled at 12 m and blended near roads.
 - 6 calendar locations without telemetry terrain (Melbourne, Suzuka, Baku, Singapore, Las Vegas, Lusail) plus Sepang have GPS layouts and approximated terrain and scenery; Suzuka grade-separated crossover is estimated. Track widths, pit geometry between known entrance and exit, facades, race-specific temporary structures, kerbs, runoffs and barriers are independent estimates. These are not laser-scanned venue meshes.
 
+The additional `assets/tracks/mapdetail.track` contains mapped OSM landcover classes and surrounding roads, filtered and resampled under the same ODbL 1.0 license.
+
 The earlier TUMFTM files `assets/tracks/Sepang.track` and `Monza.track` remain historical resources (LGPL-3.0, OSM attribution); they are not used by the new race world. No source code from the other simulators is reused.
+
+The older unused `assets/formula.glb`, `assets/formula_high.glb` and related materials are historical assets from [tevy.dev Formula Car v1](https://tevy.dev/models/formula-car), CC0 1.0. The race world no longer uses them.
 
 ## Other assets
 
