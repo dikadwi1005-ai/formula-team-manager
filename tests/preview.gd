@@ -18,19 +18,26 @@ func run() -> void:
 	root.size=Vector2i(1280,720)
 	var scene=load("res://main.tscn").instantiate()
 	scene.save_path="user://preview-career.json"
+	scene.audio_on=false
 	root.add_child(scene)
 	await process_frame
 	scene._start_race()
 	scene.world.camera_mode=0
-	for i in range(168): scene.sim.tick(0.05)
+	for i in range(900):
+		scene.sim.tick(0.05)
+		if scene.sim.clock>10.0 and scene.world.corner_speed(scene.sim.cars[6].d+28.0)<0.70: break
+	scene.paused=false
 	scene.world.render_race(scene.sim,0.5)
 	scene._update_race()
 	await capture("preview-sepang")
 	scene._show_home()
 	scene._choose_track(1)
 	scene._start_race()
-	scene.world.camera_mode=3
-	for i in range(200): scene.sim.tick(0.05)
+	scene.world.camera_mode=0
+	for i in range(900):
+		scene.sim.tick(0.05)
+		if scene.sim.clock>10.0 and scene.world.corner_speed(scene.sim.cars[6].d+28.0)<0.72: break
+	scene.paused=false
 	scene.world.render_race(scene.sim,0.5)
 	scene._update_race()
 	await capture("preview-monza")

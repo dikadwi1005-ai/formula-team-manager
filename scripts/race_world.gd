@@ -156,29 +156,42 @@ func _make_environment() -> void:
 	var e := Environment.new()
 	e.background_mode=Environment.BG_SKY
 	var sky:=Sky.new()
-	var s:=ProceduralSkyMaterial.new()
-	s.sky_top_color=Color("#6f9fc6")
-	s.sky_horizon_color=Color("#b7d0e2")
-	s.ground_bottom_color=Color("#65735a")
-	s.ground_horizon_color=Color("#a9b9a7")
+	var s:=PanoramaSkyMaterial.new()
+	s.panorama=preload("res://assets/surfaces/sky.hdr")
+	s.energy_multiplier=0.62
 	sky.sky_material=s
 	e.sky=sky
 	e.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color=Color("#d5e2ed")
-	e.ambient_light_energy=0.68
+	e.ambient_light_color=Color("#c0ccdb")
+	e.ambient_light_energy=0.40
+	e.ambient_light_sky_contribution=0.0
 	e.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 	sky_environment.environment=e
 	add_child(sky_environment)
 	var sun:=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-46,-37,0)
-	sun.light_color=Color("#fff2d6")
-	sun.light_energy=1.34
+	sun.light_color=Color("#fff5e8")
+	sun.light_energy=0.82
 	sun.shadow_enabled=true
-	sun.directional_shadow_max_distance=115.0
+	sun.directional_shadow_max_distance=175.0
 	sun.name="Sun"
 	add_child(sun)
-	grass=_grain_material(Color("#506b35"),Color("#72864b"),0.16,1.0)
-	asphalt=_grain_material(Color("#292e32"),Color("#474b4d"),0.72,0.93)
+	grass=_photo_material(Color(0.58,0.82,0.53),preload("res://assets/surfaces/grass-color.jpg"),preload("res://assets/surfaces/grass-normal.jpg"),0.31,1.0,0.26)
+	asphalt=_photo_material(Color(0.86,0.9,0.94),preload("res://assets/surfaces/asphalt-color.jpg"),preload("res://assets/surfaces/asphalt-normal.jpg"),0.48,0.96,0.36)
+	asphalt.roughness_texture=preload("res://assets/surfaces/asphalt-rough.jpg")
+	asphalt.roughness_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_RED
+
+func _photo_material(tint: Color,diffuse: Texture2D,normal: Texture2D,uv_scale: float,rough: float,normal_strength: float) -> StandardMaterial3D:
+	var m:=_material(tint,rough)
+	m.albedo_texture=diffuse
+	m.normal_enabled=true
+	m.normal_texture=normal
+	m.normal_scale=normal_strength
+	m.uv1_triplanar=true
+	m.uv1_world_triplanar=true
+	m.uv1_scale=Vector3.ONE*uv_scale
+	m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
 
 func _grain_material(low: Color,high: Color,scale_factor: float,rough: float) -> StandardMaterial3D:
 	var random:=RandomNumberGenerator.new()
@@ -221,7 +234,7 @@ func _strip(kind: String, material: StandardMaterial3D, start: float=0.0, finish
 		var r1:=_cross_section(kind,d1,side)
 		var col:=Color.WHITE
 		if kind=="curb": col=Color("#c53c37") if i%2==0 else Color("#f0eadd")
-		if kind=="rubber": col=Color(0.13,0.13,0.14,0.29)
+		if kind=="rubber": col=Color(0.13,0.13,0.14,0.16)
 		var a:=point(d0)
 		var b:=point(d1)
 		var x:=sideways(d0)
@@ -276,7 +289,7 @@ func _make_track() -> void:
 	rubber.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	var runoff:=_grain_material(Color("#93928b"),Color("#beb4a0"),0.25,1.0)
 	runoff.cull_mode=BaseMaterial3D.CULL_DISABLED
-	_strip("verge",_flat_material(Color("#79876d")))
+	_strip("verge",_flat_material(Color("#656b58")))
 	for side in [-1.0,1.0]:
 		# Paved/gravel escape surfaces at demanding braking zones.
 		for i in range(0,ceili(track_length/135.0)):
@@ -343,7 +356,7 @@ func _barrier_face(side: float,bottom: float,top: float,col: Color) -> void:
 	instance.material_override=_flat_material(col)
 	track_root.add_child(instance)
 
-func _batch(mesh: Mesh,transforms: Array[Transform3D],mat: StandardMaterial3D) -> void:
+func _batch(mesh: Mesh,transforms: Array[Transform3D],mat: Material) -> void:
 	if transforms.is_empty(): return
 	var multi:=MultiMesh.new()
 	multi.transform_format=MultiMesh.TRANSFORM_3D
@@ -389,6 +402,31 @@ func _make_venues() -> void:
 		_box(Vector3(-pit_side*5.0,10.6,0),Vector3(15.2,0.6,97),Color("#d8dcd6"),stand)
 		for z in [-44.0,-15.0,15.0,44.0]:
 			_box(Vector3(-pit_side*12,5.3,z),Vector3(0.35,10.6,0.35),Color("#737d80"),stand)
+		var spectators: Array[Transform3D]=[]
+		for row_index in range(7):
+			for seat in range(100):
+				if rng.randf()<0.16: continue
+				var lx:=-pit_side*row_index*1.25+0.2
+				var ly:=1.24+row_index*0.99
+				var lz:=-44.2+seat*0.88
+				spectators.append(Transform3D(Basis.IDENTITY,stand.to_global(Vector3(lx,ly,lz))))
+		var crowd_mesh:=BoxMesh.new()
+		crowd_mesh.size=Vector3(0.32,0.64,0.30)
+		var crowd:=MultiMesh.new()
+		crowd.transform_format=MultiMesh.TRANSFORM_3D
+		crowd.use_colors=true
+		crowd.mesh=crowd_mesh
+		crowd.instance_count=spectators.size()
+		var palette: Array[Color]=[Color("#a9a49b"),Color("#42546a"),Color("#ddd8ca"),Color("#7a403b"),Color("#2a3a44"),Color("#d9b18b")]
+		for k in range(spectators.size()):
+			crowd.set_instance_transform(k,spectators[k])
+			crowd.set_instance_color(k,palette[rng.randi_range(0,palette.size()-1)])
+		var inst:=MultiMeshInstance3D.new()
+		inst.multimesh=crowd
+		var cm:=_material(Color.WHITE)
+		cm.vertex_color_use_as_albedo=true
+		inst.material_override=cm
+		track_root.add_child(inst)
 	var arch:=Node3D.new()
 	track_root.add_child(arch)
 	arch.position=point(17)
@@ -411,42 +449,92 @@ func _make_venues() -> void:
 		var lamp:=_box(Vector3((i-2)*0.66,6.83,-0.55),Vector3(0.47,0.42,0.29),Color("#202428"),arch)
 		_box(Vector3(0,0,-0.155),Vector3(0.29,0.25,0.03),Color("#963e33"),lamp)
 
-	# Deciduous canopies in two muted tones and trunks, batched for mobile.
+	# Layered foliage: several canopy clusters + textured leaf cards on a mobile-friendly MultiMesh.
 	var crowns: Array[Transform3D]=[]
 	var crowns2: Array[Transform3D]=[]
 	var trunks: Array[Transform3D]=[]
-	for i in range(360):
+	var leaves: Array[Transform3D]=[]
+	var count:=550 if track_id==1 else 320
+	for i in range(count):
 		var d:=rng.randf_range(0,track_length)
-		if d<470 or d>pit_entry-60: continue
 		var side:float=1 if i%2==0 else -1
-		var p:=point(d)+sideways(d)*side*rng.randf_range(30,65)
-		# Reject trees immediately adjacent to any other section of track.
+		var dist:=rng.randf_range(36.0,110.0)
+		if d<480 or d>pit_entry-60: dist=rng.randf_range(68.0,130.0)
+		var p:=point(d)+sideways(d)*side*dist
 		var safe:=true
 		for mp in map_points:
-			if Vector2(p.x,p.z).distance_squared_to(mp)<22.0*22.0:
+			if Vector2(p.x,p.z).distance_squared_to(mp)<27.0*27.0:
 				safe=false
 				break
 		if not safe: continue
-		var sc:=rng.randf_range(0.7,1.3)
-		trunks.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*sc),p+Vector3.UP*2.0*sc))
-		var tr:=Transform3D(Basis.IDENTITY.scaled(Vector3(sc*1.1,sc*1.6,sc)),p+Vector3.UP*5.0*sc)
-		if i%2==0: crowns.append(tr)
-		else: crowns2.append(tr)
+		var sc:=rng.randf_range(0.75,1.6)
+		trunks.append(Transform3D(Basis.IDENTITY.scaled(Vector3(sc,sc*1.36,sc)),p+Vector3.UP*2.7*sc))
+		# Asymmetric crowns keep trees from looking like toy spheres.
+		for j in range(6):
+			var angle:=float(j)*TAU/6.0+rng.randf_range(-0.3,0.3)
+			var radius:=rng.randf_range(0.9,2.3)*sc
+			var q:=p+Vector3(cos(angle)*radius,rng.randf_range(4.5,6.5)*sc,sin(angle)*radius)
+			var tr:=Transform3D(Basis.IDENTITY.scaled(Vector3(sc*rng.randf_range(0.85,1.2),sc*1.0,sc*rng.randf_range(0.75,1.15))),q)
+			if (i+j)%3==0: crowns2.append(tr)
+			else: crowns.append(tr)
+		# Broadleaf photos are sampled from the original leaf atlas, not the website preview.
+		for j in range(20):
+			var angle:=rng.randf_range(0,TAU)
+			var r:=rng.randf_range(1.7,3.5)*sc
+			var q:=p+Vector3(cos(angle)*r,rng.randf_range(4.0,7.3)*sc,sin(angle)*r)
+			var bas:=Basis.from_euler(Vector3(rng.randf_range(-0.7,0.7),angle,rng.randf_range(-1.0,1.0))).scaled(Vector3.ONE*sc*rng.randf_range(0.65,1.05))
+			leaves.append(Transform3D(bas,q))
 	var crown:=SphereMesh.new()
-	crown.radius=3.0
-	crown.height=6.0
-	crown.radial_segments=10
+	crown.radius=1.6
+	crown.height=3.2
+	crown.radial_segments=9
 	crown.rings=5
-	_batch(crown,crowns,_material(Color("#3e6032")))
-	_batch(crown,crowns2,_material(Color("#506e3b")))
+	_batch(crown,crowns,_material(Color("#304b2f")))
+	_batch(crown,crowns2,_material(Color("#45633d")))
 	var trunk:=CylinderMesh.new()
-	trunk.top_radius=0.19
+	trunk.top_radius=0.17
 	trunk.bottom_radius=0.32
 	trunk.height=4.0
 	trunk.radial_segments=6
-	_batch(trunk,trunks,_material(Color("#82725a")))
+	_batch(trunk,trunks,_material(Color("#65523e")))
+	var leaf_mesh:=QuadMesh.new()
+	leaf_mesh.size=Vector2(1.5,2.7)
+	var leaf_shader:=Shader.new()
+	leaf_shader.code="""shader_type spatial;
+render_mode cull_disabled, depth_draw_opaque;
+uniform sampler2D leaf_color : source_color, filter_linear_mipmap;
+uniform sampler2D leaf_alpha : filter_linear_mipmap;
+void fragment(){
+vec2 uv = UV * vec2(0.33,0.61) + vec2(0.52,0.03);
+ALBEDO = texture(leaf_color,uv).rgb * vec3(0.65,0.77,0.66);
+ALPHA = texture(leaf_alpha,uv).r;
+ALPHA_SCISSOR_THRESHOLD = 0.64;
+ROUGHNESS = 0.96;
+SPECULAR = 0.12;
+}"""
+	var leaf_mat:=ShaderMaterial.new()
+	leaf_mat.shader=leaf_shader
+	leaf_mat.set_shader_parameter("leaf_color",preload("res://assets/surfaces/leaves-color.jpg"))
+	leaf_mat.set_shader_parameter("leaf_alpha",preload("res://assets/surfaces/leaves-alpha.jpg"))
+	_batch(leaf_mesh,leaves,leaf_mat)
+	# Distant rolling skyline lies beyond the independently surveyed track boundary.
+	for j in range(14):
+		var a2:=TAU*j/14.0
+		var radius_x:=bounds.size.x*0.5+200.0
+		var radius_z:=bounds.size.y*0.5+200.0
+		var hill:=MeshInstance3D.new()
+		var hm:=SphereMesh.new()
+		hm.radius=1.0
+		hm.height=2.0
+		hm.radial_segments=18
+		hm.rings=8
+		hill.mesh=hm
+		hill.material_override=_material(Color("#526855") if track_id==0 else Color("#4d5d50"))
+		hill.position=Vector3(cos(a2)*radius_x,-18.0,sin(a2)*radius_z)
+		hill.scale=Vector3(rng.randf_range(150,290),rng.randf_range(28,55) if track_id==0 else rng.randf_range(18,28),rng.randf_range(145,260))
+		track_root.add_child(hill)
 	# Paddock tents and marshal posts from the credited CC0 pack.
-	for d in [440.0,1800.0,3100.0]:
+	for d in [1620.0,1800.0,3100.0]:
 		var tent:=TENTS.instantiate() as Node3D
 		track_root.add_child(tent)
 		tent.position=point(d)-sideways(d)*24.0
@@ -458,6 +546,19 @@ func _make_cars() -> void:
 	ring_mesh.outer_radius=0.300
 	ring_mesh.rings=24
 	ring_mesh.ring_segments=6
+	var shadow_mesh:=PlaneMesh.new()
+	shadow_mesh.size=Vector2(2.7,5.7)
+	var shadow_shader:=Shader.new()
+	shadow_shader.code="""shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never;
+void fragment(){
+vec2 p = (UV-vec2(0.5))*2.0;
+float r = length(p*vec2(1.0,0.94));
+ALBEDO=vec3(0.025);
+ALPHA=0.42*(1.0-smoothstep(0.45,1.0,r));
+}"""
+	var shadow_material:=ShaderMaterial.new()
+	shadow_material.shader=shadow_shader
 	for colour in RaceSim.TYRE_COLOR:
 		tyre_materials.append(_material(Color(colour),0.74))
 	# Hero models are reserved for the managed cars; rivals get the detailed LOD1.
@@ -466,6 +567,12 @@ func _make_cars() -> void:
 		add_child(car)
 		_apply_livery(car,Color(RaceSim.COLORS[i]),i)
 		cars.append(car)
+		var contact_shadow:=MeshInstance3D.new()
+		contact_shadow.mesh=shadow_mesh
+		contact_shadow.material_override=shadow_material
+		contact_shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		contact_shadow.position.y=-0.008
+		car.add_child(contact_shadow)
 		var w: Array=[]
 		var rings: Array=[]
 		for wheel_name in ["wheel_FL","wheel_FR","wheel_RL","wheel_RR"]:

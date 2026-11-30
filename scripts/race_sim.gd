@@ -92,6 +92,7 @@ func _speed_fraction(d: float) -> float:
 func tick(dt: float) -> void:
 	if complete: return
 	clock += dt
+	if clock<=dt+0.00001: event="Green flag • race under way"
 	# Snapshot before calculating any car; no ID-based update advantage.
 	var old_d := PackedFloat32Array()
 	var old_lane := PackedFloat32Array()

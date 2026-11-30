@@ -2,11 +2,11 @@
 
 Original native Android formula racing team management game built in Godot 4.7.2. Not affiliated with Formula 1, FIA, or any real motorsport series. The teams, drivers and liveries are fictional. Course geometry is based on attributed real-world surveys.
 
-## Alpha 0.2: real-track racing & tactical AI
+## Alpha 0.2.1: real-track racing & tactical AI
 
 - Two real-world circuit geometries: **Sepang (5.538 km)** and **Monza (5.791 km)**, with survey-derived centerlines and variable road widths.
 - 20 open-wheel cars: highest-detail LOD0 cars for the two managed drivers, detailed LOD1 rivals; independent team colors, rotating wheels, tyre compound rings and animated DRS flaps.
-- Reconstructed pit lanes, starting grid, curbs, rubbered racing line, runoffs, textured asphalt, garages, grandstands, barriers and scenery. Environment layouts and elevation are approximations.
+- Reconstructed pit lanes, starting grid, curbs, rubbered racing line, runoffs, photographic asphalt, ground and sky materials, garages, grandstands, barriers and scenery. Environment layouts and elevation are approximations.
 - Curvature-derived speed profile with anticipated braking, acceleration limited by speed, tactical passing lanes, defense, slipstream, DRS eligibility, lane/longitudinal separation, tyre thermal/grip and degradation effects.
 - AI plans stops based on wear, remaining distance and compound; changes pace and ERS with traffic, temperature and fuel.
 - Choose circuit, starting tyres and 3, 6 or 12 laps. Short-format races use adapted wear rates.
@@ -17,7 +17,7 @@ Original native Android formula racing team management game built in Godot 4.7.2
 
 ## Android playtest
 
-Open **Actions → Android playtest → successful run → Artifacts → gridforge-android-0.2.0**. Download and extract the artifact, then install the APK. This is a debug build, not a Play Store release. Each Actions run generates a fresh debug signing key, so uninstall previous playtest APKs before installing a build if Android reports a signature conflict (this deletes its locally saved career).
+Open **Actions → Android playtest → successful run → Artifacts → gridforge-android-0.2.1**. Download and extract the artifact, then install the APK. This is a debug build, not a Play Store release. Each Actions run generates a fresh debug signing key, so uninstall previous playtest APKs before installing a build if Android reports a signature conflict (this deletes its locally saved career).
 
 ## Engine and tests
 
