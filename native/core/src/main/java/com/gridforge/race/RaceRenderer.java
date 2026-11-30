@@ -76,7 +76,11 @@ public final class RaceRenderer implements Disposable {
         float l0=left+(pit?track.pitOffset(a):0),r0=right+(pit?track.pitOffset(a):0),l1=left+(pit?track.pitOffset(b):0),r1=right+(pit?track.pitOffset(b):0);
         quad(m,at(a,l0,h),at(b,l1,h),at(b,r1,h),at(a,r0,h),5);
     }
-    private void add(ModelBuilder m){Model model=m.end();if(model.meshes.size>0)chunks.add(new Chunk(model));else model.dispose();}
+    private void add(ModelBuilder m){
+        Model model=m.end();boolean nonempty=false;
+        for(Node node:model.nodes){for(int i=node.parts.size-1;i>=0;i--)if(node.parts.get(i).meshPart.size==0)node.parts.removeIndex(i);if(node.parts.size>0)nonempty=true;}
+        if(nonempty)chunks.add(new Chunk(model));else model.dispose();
+    }
     private float safeHeight(float x,float z){
         float h=track.height(x,z),best=28*28,roadY=h;
         for(Vector3 p:track.path){float dx=p.x-x,dz=p.z-z,dd=dx*dx+dz*dz;if(dd<best){best=dd;roadY=p.y;}}

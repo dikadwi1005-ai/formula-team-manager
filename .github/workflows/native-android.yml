@@ -49,6 +49,8 @@ jobs:
           echo "ANDROID_SDK_ROOT=$HOME/android-sdk-native" >> "$GITHUB_ENV" 
       - name: Validate simulation and compile native Android
         run: gradle -p native --no-daemon :core:test :android:assembleDebug
+      - name: Render actual desktop playtest
+        run: LIBGL_ALWAYS_SOFTWARE=1 timeout 180s xvfb-run -a -s '-screen 0 1600x800x24' gradle -p native --no-daemon :desktop:run --args='--preview'
       - name: Verify APK
         run: |
           mkdir -p native/build
@@ -59,8 +61,6 @@ jobs:
           name: gridforge-pitwall-android-0.4.0
           path: native/build/gridforge-pitwall-0.4.0.apk
           if-no-files-found: error
-      - name: Render actual desktop playtest
-        run: LIBGL_ALWAYS_SOFTWARE=1 timeout 180s xvfb-run -a -s '-screen 0 1600x800x24' gradle -p native --no-daemon :desktop:run --args='--preview'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
