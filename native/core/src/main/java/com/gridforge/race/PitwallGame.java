@@ -19,7 +19,7 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
     private final boolean preview;private SpriteBatch batch;private Texture pixel;private BitmapFont tiny,small,body,bold,big,hero;private final GlyphLayout glyph=new GlyphLayout();
     private final Array<Hit> hits=new Array<>();private final Matrix4 projection=new Matrix4().setToOrtho2D(0,0,W,H);
     private final Color[] tc=new Color[5],team=new Color[11];private JsonValue calendar;private FileHandle root;
-    private RaceRenderer renderer;private Track track;private RaceSim race;private Weekend weekend;private Career career;private Track officeTrack;private int officeTrackIndex=-1;private boolean headquarters=true,careerRace=false,results=false;private int officeTab=0,careerRaceRound=0;private int renderedCamera=-1,renderedDriver=-1,renderedQuality=-1;private float renderedTime=-1;
+    private RaceRenderer renderer;private Track track;private RaceSim race;private Weekend weekend;private Career career;private GaragePreview garage;private Track officeTrack;private int officeTrackIndex=-1;private boolean headquarters=true,careerRace=false,results=false;private int officeTab=0,careerRaceRound=0;private int renderedCamera=-1,renderedDriver=-1,renderedQuality=-1;private float renderedTime=-1;
     private Preferences prefs;private FrameBuffer worldFbo;private int fboWidth,fboHeight;
     private int screen=0,homeTab=0,course=5,format=1,quality=2,tab=0,cameraDriver=6,controlDriver=6,camera=0,speed=0,preDriver=0,commandTab=0,timingMetric=0,timingPage=0;
     private int teamChoice=3,frameCap=60,renderScale=100,actualScale=100,savedRaces=0,savedPoints=0,previewStep=0,previewFrames=0;
@@ -74,6 +74,7 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
             if(worldFbo==null||targetW!=fboWidth||targetH!=fboHeight){renderedTime=-1;if(worldFbo!=null)worldFbo.dispose();worldFbo=new FrameBuffer(Pixmap.Format.RGBA8888,targetW,targetH,true);fboWidth=targetW;fboHeight=targetH;worldFbo.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);}
             if(speed!=0||renderedTime!=race.time||renderedCamera!=camera||renderedDriver!=cameraDriver||renderedQuality!=quality){worldFbo.begin();Gdx.gl.glDepthMask(true);renderer.render(race,cameraDriver,camera,quality,speed==0?1:MathUtils.clamp(accumulator/.1f,0,1),0,0,fboWidth,fboHeight,dt);worldFbo.end();renderedTime=race.time;renderedCamera=camera;renderedDriver=cameraDriver;renderedQuality=quality;}
         }
+        if(screen==0&&headquarters&&officeTab==0){if(garage==null)garage=new GaragePreview();garage.render(teamChoice);}
         Gdx.gl.glViewport(0,0,Gdx.graphics.getBackBufferWidth(),Gdx.graphics.getBackBufferHeight());Gdx.gl.glDepthMask(true);Gdx.gl.glClearColor(BG.r,BG.g,BG.b,1);Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT);
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);Gdx.gl.glDisable(GL20.GL_CULL_FACE);batch.setProjectionMatrix(projection);batch.begin();hits.clear();
         if(screen==0){if(headquarters)office();else home();}else{raceScreen();if(results)resultOverlay();}
@@ -175,13 +176,13 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
     private void officeOverview(){
         officeHeading("SEASON OPERATIONS","Team headquarters","Plan your programme before the next Grand Prix.");
         int next=Math.min(career.round,calendar.size-1);JsonValue event=calendar.get(next);
-        rect(318,257,711,328,BG);rect(318,257,711,4,team[3]);tag("NEXT EVENT",341,277);fit(big,bold,event.getString("location").toUpperCase(Locale.ROOT)+" GRAND PRIX",341,310,659,WHITE);
-        if(officeTrack==null||officeTrackIndex!=next){officeTrack=new Track(root,event.getString("key"));officeTrackIndex=next;}Track nextTrack=officeTrack;drawMap(nextTrack,null,353,369,290,190);
-        metric("RACE DISTANCE",event.getInt("laps")+" LAPS",686,379,300,WHITE);metric("CIRCUIT LENGTH",f(nextTrack.length/1000)+" KM",686,465,300,GRAY);
-        rect(1043,257,510,328,CARD);tag("CONSTRUCTORS' CHAMPIONSHIP",1065,278);txt(hero,"P"+career.constructorRank(teamChoice),1063,307,WHITE,-1);txt(big,career.constructorPoints(teamChoice)+" PTS",1529,326,GREEN,1);
-        separator(1065,388,466);labelValue("Completed rounds",career.round+" / "+career.rounds,1065,406,466,WHITE);
-        labelValue("Car development",career.job<0?"No active project":Career.PARTS[career.job],1065,448,466,ACCENT);
-        labelValue("Budget remaining",money(95-career.spent),1065,490,466,GREEN);
+        rect(318,257,711,328,BG);rect(318,257,711,4,team[3]);tag("YOUR 2026 RACE CAR",341,277);fit(big,bold,RaceSim.TEAM_NAMES[3].toUpperCase(Locale.ROOT),341,305,659,WHITE);
+        if(garage!=null){Texture t=garage.image();batch.setColor(Color.WHITE);batch.draw(t,335,H-345-218,677,218,0,0,t.getWidth(),t.getHeight(),false,true);}
+        rect(334,548,679,2,team[3]);txt(tiny,"CAR PROGRAMME  /  "+(career.job<0?"NO ACTIVE PROJECT":Career.PARTS[career.job].toUpperCase(Locale.ROOT)),341,560,GRAY,-1);
+        rect(1043,257,510,328,CARD);tag("NEXT EVENT",1065,278);fit(big,bold,event.getString("location").toUpperCase(Locale.ROOT)+" GP",1065,306,466,WHITE);
+        if(officeTrack==null||officeTrackIndex!=next){officeTrack=new Track(root,event.getString("key"));officeTrackIndex=next;}Track nextTrack=officeTrack;drawMap(nextTrack,null,1074,363,215,154);
+        txt(small,"DISTANCE",1321,368,GRAY,-1);txt(bold,f(nextTrack.length/1000)+" KM",1321,393,WHITE,-1);txt(small,"RACE LAPS",1321,447,GRAY,-1);txt(bold,event.getInt("laps")+"",1321,472,WHITE,-1);
+        separator(1066,527,465);txt(small,"CONSTRUCTORS",1066,546,GRAY,-1);txt(bold,(career.round==0?"—":"P"+career.constructorRank(teamChoice))+"  /  "+career.constructorPoints(teamChoice)+" PTS",1529,539,GREEN,1);
         rect(318,601,1235,87,CARD);txt(tiny,"TEAM BRIEFING",338,613,team[3],-1);fit(body,small,career.news,338,640,1190,WHITE);
         primary(career.seasonComplete()?"BEGIN NEXT SEASON":"CONTINUE TO RACE WEEKEND",1101,707,452,53,()->enterWeekend(true));
     }
@@ -567,5 +568,5 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
     @Override public boolean keyDown(int key){if(key==Input.Keys.BACK||key==Input.Keys.ESCAPE){if(teamPicker)teamPicker=false;else if(settings)settings=false;else if(confirmLeave)confirmLeave=false;else if(screen==1){speed=0;if(results)results=false;else if(race.complete)results=true;else confirmLeave=true;}else if(!headquarters){headquarters=true;officeTab=0;}else if(officeTab>0)officeTab=0;else Gdx.app.exit();return true;}if(screen==1&&key==Input.Keys.SPACE){speed=speed==0?1:0;return true;}return false;}
     @Override public boolean keyUp(int k){return false;}@Override public boolean keyTyped(char c){return false;}@Override public boolean touchUp(int x,int y,int ptr,int btn){return false;}@Override public boolean touchCancelled(int x,int y,int ptr,int btn){return false;}@Override public boolean touchDragged(int x,int y,int ptr){return false;}@Override public boolean mouseMoved(int x,int y){return false;}@Override public boolean scrolled(float x,float y){return false;}
     @Override public void pause(){speed=0;saveSettings();}
-    @Override public void dispose(){if(worldFbo!=null)worldFbo.dispose();if(renderer!=null)renderer.dispose();batch.dispose();pixel.dispose();tiny.dispose();small.dispose();body.dispose();bold.dispose();big.dispose();hero.dispose();}
+    @Override public void dispose(){if(worldFbo!=null)worldFbo.dispose();if(garage!=null)garage.dispose();if(renderer!=null)renderer.dispose();batch.dispose();pixel.dispose();tiny.dispose();small.dispose();body.dispose();bold.dispose();big.dispose();hero.dispose();}
 }

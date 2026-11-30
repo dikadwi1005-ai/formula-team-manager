@@ -190,7 +190,7 @@ public final class RaceRenderer implements Disposable {
         float height=cameraMode==0?2.65f:cameraMode==1?5.2f:cameraMode==2?1.05f:35;
         pos.set(target).add(-fx*dist+(cameraMode==1?fz*13:0),height,-fz*dist-(cameraMode==1?fx*13:0));
         focus.set(target).add(fx*(cameraMode==2?50:cameraMode==0?7:10),cameraMode==2?1.0f:0.6f,fz*(cameraMode==2?50:cameraMode==0?7:10));
-        if(cameraMode==1){float anchor=(float)Math.floor((d+38)/78)*78;float side=(int)Math.floor(anchor/78)%2==0?1:-1;track.lanePoint(anchor,side*(track.width*.5f+6.2f),pos);pos.add(0,3.8f,0);focus.set(target).add(0,.6f,0);}
+        if(cameraMode==1){float anchor=(float)Math.floor((d+38)/78)*78;float side=(int)Math.floor(anchor/78)%2==0?1:-1;track.lanePoint(anchor,side*(track.width*.5f+2.8f),pos);pos.add(0,4.2f,0);focus.set(target).add(0,.6f,0);}
         if(resetCamera||id!=lastCar||cameraMode!=lastCamera||(cameraMode==1&&camera.position.dst2(pos)>50*50)){camera.position.set(pos);resetCamera=false;}else camera.position.lerp(pos,Math.min(1,dt*7.5f));
         lastCamera=cameraMode;lastCar=id;camera.viewportWidth=w;camera.viewportHeight=h;camera.fieldOfView=cameraMode==2?68:cameraMode==1?42:51;camera.near=.12f;camera.far=quality==0?650:quality==1?1050:1800;camera.up.set(Vector3.Y);camera.lookAt(focus);camera.update();
         Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);

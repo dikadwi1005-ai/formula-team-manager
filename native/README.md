@@ -1,4 +1,4 @@
-# Gridforge Pitwall — v0.5.0
+# Gridforge Pitwall — v0.5.1
 Native Android / Java 17 / LibGDX 1.13.1, OpenGL ES 3 and glTF/PBR (gdx-gltf 2.2.1). No Godot runtime in the new APK.
 
 The previous Godot project remains at the repository root as a fallback, separate from the new app. Landscape, offline, local preferences and race results. 25 event layouts, 22 drivers, 5 tyre compounds, AI pit decisions, independent pace/fuel/battery commands, dynamic rain, live timing and sectors, pit strategy chart, and four cameras. Choose 12-lap, half or full GP. Both 2026 models support independent front/rear flap hinges, rolling wheels and front steering. Physical regulation-inspired simplifications and estimates, not FIA software. Circuit geography and source details in ASSETS.md; telemetry/terrain coverage differs by venue, buildings are generalized geometry. 
@@ -31,3 +31,6 @@ Independent original mobile race interface, selectable practice setup feedback a
 - A persistent per-team career across the existing 25-event alternate calendar, with 22-driver and 11-constructor standings, race payouts, spending cap, commercial agreements, driver morale/coaching, engineering staff, facility upgrades and component designs. These affect qualifying, race pace, thermal management and pit time; rival development evolves each third round. Season rollover preserves infrastructure. Quick races remain outside career standings.
 - Interactive headquarters and final classification; starts on TV camera, revised track furniture, detailed mapped facades, rubbered racing line, smaller kerb segments and guardrail detailing. Only the selected car gets the high-detail model; paused frames are reused when camera and scene are unchanged.
 - Power delivery faults can affect lap pace and be repaired during a pit stop. Original models and generalized track geography retained; no commercial-game assets. Physical-device performance is unverified.
+
+## 0.5.1 Presentation pass
+- Cached 3D portrait of the chosen team's car in headquarters; closer trackside camera anchors to prevent mapped buildings obstructing the view.
