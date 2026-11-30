@@ -17,11 +17,12 @@ func _draw() -> void:
 	if is_instance_valid(world):
 		var pit:=PackedVector2Array()
 		for i in range(40):
-			var d:=lerpf(world.pit_entry,world.track_length+world.pit_exit,float(i)/39.0)
+			var d:=lerpf(world.pit_entry,world.pit_entry+world.pit_span,float(i)/39.0)
 			var p:=world.point(d)+world.sideways(d)*world.pit_offset(d)
 			pit.append(Vector2(p.x,p.z)*s+offset)
 		draw_polyline(pit,Color("#5c747b"),1.0,true)
 	for i in range(sim.cars.size()):
 		var f:=fposmod(float(sim.cars[i].d),sim.length)/sim.length*(course.size()-1)
 		var p:=course[floori(f)].lerp(course[mini(floori(f)+1,course.size()-1)],f-floorf(f))*s+offset
-		draw_circle(p,4.0 if sim.is_player(i) else 2.2,Color(RaceSim.COLORS[i]))
+		if sim.is_player(i): draw_circle(p,5.2,Color("#e8ffff"))
+		draw_circle(p,3.7 if sim.is_player(i) else 2.3,Color(RaceSim.COLORS[i]))

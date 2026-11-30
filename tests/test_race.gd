@@ -82,11 +82,18 @@ func run() -> void:
 	await process_frame
 	check(scene.world.world_ready and scene.world.cars.size()==20,"real 3D world loads")
 	check(scene.home_panel.visible and not scene.race_panel.visible,"career home opens")
-	check(absf(scene.world.track_length-5537.35)<5.0,"Sepang actual survey length")
-	check(scene.world.half_left.size()>1000,"real variable-width circuit source")
+	check(absf(scene.world.track_length-5412.0)<30.0,"Bahrain telemetry circuit length")
+	check(scene.world.catalog.size()==25 and scene.world.venue.survey,"24 calendar circuits plus Sepang")
+	var surveyed:=0
+	for meta in scene.world.catalog:
+		var data:=FileAccess.get_file_as_bytes("res://assets/tracks/"+str(meta.key)+".venue.track")
+		var v:Dictionary=JSON.parse_string(data.decompress_dynamic(8388608,FileAccess.COMPRESSION_GZIP).get_string_from_utf8())
+		check(v.path.size()>1000 and v.terrain.nx>40 and v.terrain.ny>40,"Venue %s geometry packaged"%meta.key)
+		if meta.survey: surveyed+=1
+	check(surveyed==18,"18 elevation and OSM venues")
 	check(scene.world.speed_profile.size()>1000 and Array(scene.world.speed_profile).min()<40 and Array(scene.world.speed_profile).max()>90,"physics braking profile and straight speeds")
-	check(scene.world.wheels[6].size()==4 and scene.world.tyre_rings[6].size()==4 and is_instance_valid(scene.world.drs_flaps[6]),"detailed car rig, compound rings and DRS mesh")
-	check(scene.world.pit_offset(100.0)>9.0 and scene.world.pit_offset(500.0)==0.0,"Sepang pit route rejoins race track")
+	check(scene.world.wheels[6].size()==4 and scene.world.tyre_rings[6].size()==4 and scene.world.wheels[0].size()==4,"2026 RB22 and F226 rigs and compound rings")
+	check(scene.world.pit_offset(100.0)<-9.0 and scene.world.pit_offset(600.0)==0.0,"Bahrain mapped pit route rejoins race track")
 	scene._start_race()
 	check(scene.state=="race" and scene.paused and scene.race_panel.visible,"race opens at grid")
 	scene._select_driver(7)
@@ -108,9 +115,9 @@ func run() -> void:
 	scene._show_home()
 	check(scene.home_panel.visible and scene.state=="home","returns to career")
 	scene._choose_track(1)
-	check(scene.world.track_id==1 and absf(scene.world.track_length-5790.2)<5.0,"Monza survey loads and replaces Sepang")
+	check(scene.world.track_id==1 and absf(scene.world.track_length-5793.0)<30.0,"Monza telemetry circuit loads and replaces Bahrain")
 	check(scene.map.course==scene.world.map_points,"minimap switches with the circuit")
-	check(scene.world.pit_offset(100.0)<-7.5,"Monza pits on opposite side")
+	check(scene.world.pit_offset(100.0)<-7.5,"Monza mapped pit side")
 	scene.lap_count=3
 	scene._start_race()
 	check(scene.sim.pit_exit==scene.world.pit_exit and scene.sim.length==scene.world.track_length,"selected track binds to simulation")
@@ -122,6 +129,15 @@ func run() -> void:
 	check(scene.sim.cars[6].stops==1 and scene.sim.cars[6].tyre==2 and scene.sim.cars[6].pit==0,"Monza serviced and exited pit lane")
 	scene._show_home()
 
+	scene._choose_track(9)
+	check(scene.world.venue.buildings.size()>500 and scene.world.pit_entry<scene.world.pit_exit,"Monaco city geometry and non-wrapping pits")
+	scene._start_race()
+	scene.sim.queue_pit(6,2)
+	for i in range(16000):
+		scene.sim.tick(0.05)
+		if scene.sim.complete: break
+	check(scene.sim.complete and scene.sim.cars[6].stops==1,"Monaco non-wrapping pit stop and race finish")
+	scene._show_home()
 	var prev_aero:int=scene.aero
 	scene._upgrade_car()
 	check(scene.aero==prev_aero+1,"career spend upgrades car")

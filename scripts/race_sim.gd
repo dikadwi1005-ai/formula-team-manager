@@ -3,7 +3,7 @@ class_name RaceSim
 
 const NAMES = ["A. Vale","R. Mercer","L. Sato","N. Costa","M. Rinaldi","J. Frost","D. Arman","K. Ayala","S. Weiss","T. Rhodes","E. Mori","F. Novak","I. Silva","H. Park","G. Laurent","C. Rossi","B. Singh","M. Reed","P. Voss","Y. Tan"]
 const TEAMS = ["AUR","AUR","VEL","VEL","ORX","ORX","GFD","GFD","STR","STR","SBL","SBL","EON","EON","NVA","NVA","FLC","FLC","RGT","RGT"]
-const COLORS = ["#f6a623","#f6a623","#d34740","#d34740","#386df3","#386df3","#d6ff43","#d6ff43","#1bb9a4","#1bb9a4","#a793ff","#a793ff","#dedfe2","#dedfe2","#ec7aab","#ec7aab","#398340","#398340","#b4a58e","#b4a58e"]
+const COLORS = ["#f6a623","#f6a623","#d34740","#d34740","#386df3","#386df3","#38bccd","#38bccd","#1bb9a4","#1bb9a4","#a793ff","#a793ff","#dedfe2","#dedfe2","#ec7aab","#ec7aab","#398340","#398340","#b4a58e","#b4a58e"]
 const TYRES = ["Soft","Medium","Hard"]
 const TYRE_COLOR = ["#ff5554","#f5ce49","#f1f3ed"]
 const POINTS = [25,18,15,12,10,8,6,4,2,1]
@@ -25,6 +25,7 @@ var pit_line: Callable
 var drs_zone: Callable
 var pit_entry := 0.0
 var pit_exit := 0.0
+var pit_span := 480.0
 var fuel_start := 0.0
 var fuel_per_lap := 0.0
 var passes := 0
@@ -46,6 +47,7 @@ func reset(track_length: float, lap_count: int, start_tyres: Array, aero: int = 
 	upgrade = aero
 	pit_entry=length-180.0
 	pit_exit=300.0
+	pit_span=480.0
 	fuel_per_lap=length/1000.0*0.51
 	fuel_start=laps*fuel_per_lap*1.12+2.4
 	cars.clear()
@@ -63,6 +65,7 @@ func bind_track(world: RaceWorld) -> void:
 	drs_zone=world.drs_zone
 	pit_entry=world.pit_entry
 	pit_exit=world.pit_exit
+	pit_span=world.pit_span
 
 func is_player(i: int) -> bool:
 	return i == 6 or i == 7
@@ -84,7 +87,7 @@ func points_for(i: int) -> int:
 
 func _wear_rate(compound: int) -> float:
 	# Compress a full race's tyre strategy into short-format races.
-	return [20.0,13.1,8.4][compound]*clampf(6.0/float(laps),0.53,1.65)
+	return [20.0,13.1,8.4][compound]*clampf(6.0/float(laps),0.10,1.65)
 
 func _speed_fraction(d: float) -> float:
 	return float(curve.call(d)) if curve.is_valid() else 1.0
@@ -128,16 +131,35 @@ func tick(dt: float) -> void:
 		if not is_player(idx):
 			var remaining:int=laps-c.lap-1
 			var anticipated:float=c.wear-_wear_rate(c.tyre)*(1.0-pos/length)
-			if remaining>0 and c.pit==0:
-				var projected:float=anticipated-_wear_rate(c.tyre)*remaining
-				var stop_now:bool=anticipated<39.0+float(c.attack)*9.0 or (remaining<=2 and projected<18)
+			if remaining>0 and c.pit==0 and c.lap>0:
+				# Independent opponent strategy: compare expected remaining time for a stop
+				# against keeping the current tyres, including pit loss and traffic.
+				var wear_rate:=_wear_rate(c.tyre)
+				var projected:=anticipated-wear_rate*remaining
+				var worn_penalty:=maxf(0.0,48.0-(anticipated+projected)*0.5)*0.33*remaining
+				var pit_loss:=maxf(11.0,pit_span/22.22-pit_span/58.0+3.1)
+				var chosen_tyre:=2
+				var best_cost:=INF
+				for compound in range(3):
+					var ending:=100.0-_wear_rate(compound)*remaining
+					var fresh_penalty:=maxf(0.0,48.0-(100.0+ending)*0.5)*0.33*remaining
+					var performance_cost:=float(compound)*1.2*remaining
+					var cost:=fresh_penalty+performance_cost
+					if cost<best_cost:
+						best_cost=cost
+						chosen_tyre=compound
+				var undercut:bool=lead_idx>=0 and gap<65 and cars[lead_idx].wear>c.wear+8.0
+				var in_window:=fposmod(pos-pit_entry,length)>length-280.0
+				var stop_now:=anticipated<32.0 or (projected<18.0 and worn_penalty>pit_loss+best_cost*0.5)
+				if undercut and anticipated<55.0 and remaining>1 and in_window: stop_now=true
 				if stop_now:
 					c.pit=1
-					c.next_tyre=0 if remaining<=2 else (1 if remaining<=4 else 2)
+					c.next_tyre=chosen_tyre
 			var low_fuel:bool=c.fuel<fuel_per_lap*(laps-c.lap-pos/length)*1.01
 			c.mode=0 if low_fuel or c.temp>106 or c.wear<23 else (2 if (c.battle or c.defend or remaining==0) and c.wear>28 and c.temp<101 else 1)
 			c.ers_mode=2 if (gap<33 or rear_gap<20 or remaining==0) and speed_fraction>0.91 and c.ers>19 else (0 if c.ers<29 or speed_fraction<0.57 else 1)
-		if c.pit==1 and pos>=pit_entry and c.d>0 and c.lap<laps:
+		var pit_distance:=fposmod(pos-pit_entry,length)
+		if c.pit==1 and pit_distance<12.0 and c.d>0 and c.lap<laps:
 			c.pit=2
 		var c_temp:float=c.temp
 		var prior_wear:float=c.wear
@@ -192,8 +214,8 @@ func tick(dt: float) -> void:
 			c.status="PIT"
 			c.drs=false
 			# Actual garage stop at each team's designated stand, after the line.
-			var garage:=45.0+floori(idx/2.0)*14.0
-			if c.pit==2 and pos>=garage and pos<garage+24.0:
+			var garage:=pit_span*(0.28+floori(idx/2.0)*0.045)
+			if c.pit==2 and pit_distance>=garage and pit_distance<garage+24.0:
 				c.pit=3
 				c.pit_timer=2.25+rng.randf_range(0.0,0.8)
 				c.pit_duration=c.pit_timer
@@ -207,11 +229,11 @@ func tick(dt: float) -> void:
 					c.temp=76.0
 					c.stops+=1
 					if is_player(idx): event="%s: New %s tyres installed • %.1fs stop" % [NAMES[idx],TYRES[c.tyre],c.pit_duration]
-			if c.pit==4 and pos>=pit_exit and pos<pit_exit+40.0:
+			if c.pit==4 and pit_distance>=pit_span and pit_distance<pit_span+40.0:
 				c.pit=0
 				c.cooldown=0
 		else:
-			c.status="BOX" if c.pit==1 else ("DRS" if c.drs else ("ATTACK" if c.battle and c.mode==2 else ("PUSH" if c.mode==2 else "RACING")))
+			c.status="BOX" if c.pit==1 else ("BOOST" if c.drs else ("ATTACK" if c.battle and c.mode==2 else ("PUSH" if c.mode==2 else "RACING")))
 		var lateral:=move_toward(float(c.lane),chosen,dt*(2.7 if c.pit<2 else 6.0))
 		# Never merge into a car which is physically alongside at this snapshot.
 		for other in range(cars.size()):

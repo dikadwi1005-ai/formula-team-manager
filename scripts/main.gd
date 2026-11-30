@@ -1,11 +1,11 @@
 extends Control
 
-const BG=Color("#0c1419")
-const PANEL=Color("#121f25")
-const LINE=Color("#2b3c43")
-const ACCENT=Color("#d6ff43")
-const MUTED=Color("#8da1a8")
-const WHITE=Color("#eef4f4")
+const BG=Color("#10131c")
+const PANEL=Color("#1a1f2b")
+const LINE=Color("#363d50")
+const ACCENT=Color("#61e4d6")
+const MUTED=Color("#98a2b4")
+const WHITE=Color("#f2f4f5")
 const SIM_STEP=0.05
 var sim:=RaceSim.new()
 var world: RaceWorld
@@ -23,7 +23,7 @@ var ui_timer:=0.0
 var start_tyres: Array=[1,1]
 var next_tyre:=1
 var lap_count:=6
-var track_id:=0
+var track_id:=5
 var budget:=5000000
 var aero:=0
 var championship:=0
@@ -46,10 +46,8 @@ var save_path: String="user://career.json"
 var engine_sound=preload("res://assets/engine.ogg")
 
 func _ready() -> void:
-	screen_font=ThemeDB.fallback_font
-	bold_font=SystemFont.new()
-	bold_font.font_names=PackedStringArray(["Roboto","Open Sans","Noto Sans","Arial"])
-	bold_font.font_weight=700
+	screen_font=preload("res://assets/fonts/regular.ttf")
+	bold_font=preload("res://assets/fonts/condensed.ttf")
 	_load_game()
 	var bg:=ColorRect.new()
 	bg.color=BG
@@ -59,11 +57,11 @@ func _ready() -> void:
 	viewport_container.stretch=true
 	viewport_container.stretch_shrink=1
 	viewport_container.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	viewport_container.position=Vector2(210,68)
-	viewport_container.size=Vector2(770,594)
+	viewport_container.position=Vector2(205,57)
+	viewport_container.size=Vector2(1075,428)
 	add_child(viewport_container)
 	stage=SubViewport.new()
-	stage.size=Vector2i(770,594)
+	stage.size=Vector2i(1075,428)
 	stage.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	viewport_container.add_child(stage)
 	world=RaceWorld.new()
@@ -140,7 +138,7 @@ func _button(parent: Control,box: Rect2,txt: String,fn: Callable,active: bool=fa
 	return b
 
 func _set_active(b: Button,active: bool) -> void:
-	var color:=ACCENT if active else Color("#23363d")
+	var color:=ACCENT if active else Color("#2b3342")
 	var text_color:=BG if active else WHITE
 	b.add_theme_stylebox_override("normal",_style(color,LINE,3))
 	b.add_theme_stylebox_override("hover",_style(color.lightened(0.1),LINE,3))
@@ -159,143 +157,170 @@ func _panel() -> Control:
 func _bar(parent: Control,x: float,y: float,w: float,title: String,key: String,col: Color) -> void:
 	_label(parent,Rect2(x,y,w-68,22),title,13,MUTED,true)
 	labels[key]=_label(parent,Rect2(x+w-70,y,70,22),"100%",15,WHITE,true,HORIZONTAL_ALIGNMENT_RIGHT)
-	_rect(parent,Rect2(x,y+26,w,7),Color("#28383d"))
+	_rect(parent,Rect2(x,y+26,w,7),Color("#373e4c"))
 	gauges[key]={"rect":_rect(parent,Rect2(x,y+26,w,7),col),"w":w,"col":col}
 
 func _make_race_ui() -> void:
 	race_panel=_panel()
-	_rect(race_panel,Rect2(0,0,1280,68),BG)
-	_rect(race_panel,Rect2(0,0,8,68),ACCENT)
-	_label(race_panel,Rect2(20,8,235,24),"GRIDFORGE / LIVE",17,ACCENT,true)
-	labels["race_track"]=_label(race_panel,Rect2(20,33,299,24),"SEPANG / MALAYSIA",15,WHITE,true)
-	labels["lap"]=_label(race_panel,Rect2(330,10,180,43),"LAP 1 / 6",26,WHITE,true)
-	labels["flag"]=_label(race_panel,Rect2(530,15,170,38),"●  GRID READY",16,ACCENT,true)
-	labels["clock"]=_label(race_panel,Rect2(700,15,140,38),"00:00",21,WHITE,true)
-	labels["pause"]=_button(race_panel,Rect2(850,12,94,44),"START",func(): _toggle_pause(),true)
+	_rect(race_panel,Rect2(0,0,1280,57),BG)
+	_rect(race_panel,Rect2(0,0,7,57),ACCENT)
+	_label(race_panel,Rect2(18,2,202,25),"GRIDFORGE   /  RACE CONTROL",15,WHITE,true)
+	labels["race_track"]=_label(race_panel,Rect2(18,27,210,27),"BAHRAIN / SAKHIR",17,MUTED,true)
+	labels["lap"]=_label(race_panel,Rect2(235,5,142,47),"LAP 01 / 57",29,WHITE,true)
+	labels["flag"]=_label(race_panel,Rect2(391,6,155,44),"GRID READY",17,ACCENT,true)
+	labels["clock"]=_label(race_panel,Rect2(555,7,85,43),"00:00",23,WHITE,true)
+	labels["pause"]=_button(race_panel,Rect2(650,6,112,45),"START",_toggle_pause,true,20)
 	for i in range(4):
 		var value: int=[1,2,4,8][i]
-		timescale_buttons.append(_button(race_panel,Rect2(952+i*60,12,56,44),str(value)+"×",func(): _set_speed(value),value==1))
-	_button(race_panel,Rect2(1196,12,72,44),"QUIT",func(): _confirm_exit(),false,13)
-	# Timing column.
-	_rect(race_panel,Rect2(0,68,210,594),PANEL)
-	_label(race_panel,Rect2(11,73,188,30),"CLASSIFICATION",16,WHITE,true)
-	_label(race_panel,Rect2(12,104,184,20),"POS  DRIVER     TYRE      GAP",10,MUTED,true)
+		timescale_buttons.append(_button(race_panel,Rect2(774+i*65,6,60,45),str(value)+"×",func(): _set_speed(value),value==1,19))
+	labels["audio"]=_button(race_panel,Rect2(1040,6,120,45),"SOUND ON",_toggle_audio,false,16)
+	_button(race_panel,Rect2(1168,6,104,45),"EXIT",_confirm_exit,false,18)
+	# Timing tower, contrasting position block and team colours. Always visible.
+	_rect(race_panel,Rect2(0,57,205,663),PANEL)
+	_label(race_panel,Rect2(10,60,189,28),"LIVE CLASSIFICATION",19,WHITE,true)
+	_label(race_panel,Rect2(11,91,185,20),"POS     DRIVER           TYRE    GAP",12,MUTED,true)
 	for i in range(20):
-		var top:=128+i*25
-		var bg:=_rect(race_panel,Rect2(5,top,200,24),Color("#19282e") if i%2==0 else PANEL)
-		var stripe:=_rect(race_panel,Rect2(5,top,4,24),WHITE)
-		var pos:=_label(race_panel,Rect2(12,top,23,24),"%02d"%(i+1),13,WHITE,true)
-		var name:=_label(race_panel,Rect2(39,top,83,24),"DRIVER",13,WHITE,true)
-		var tyre:=_label(race_panel,Rect2(125,top,18,24),"M",13,WHITE,true)
-		var gap:=_label(race_panel,Rect2(146,top,54,24),"+0.00",12,MUTED,false,HORIZONTAL_ALIGNMENT_RIGHT)
+		var top:=115+i*28
+		var bg:=_rect(race_panel,Rect2(4,top,197,27),Color("#202631") if i%2==0 else PANEL)
+		var stripe:=_rect(race_panel,Rect2(33,top+5,4,17),WHITE)
+		var pos:=_label(race_panel,Rect2(7,top,25,27),"%02d"%(i+1),18,WHITE,true)
+		var name:=_label(race_panel,Rect2(43,top,83,27),"DRIVER",15,WHITE,true)
+		var tyre:=_label(race_panel,Rect2(126,top,20,27),"M",16,WHITE,true,HORIZONTAL_ALIGNMENT_CENTER)
+		var gap:=_label(race_panel,Rect2(149,top,48,27),"+0.00",15,MUTED,true,HORIZONTAL_ALIGNMENT_RIGHT)
 		rank_rows.append({"bg":bg,"stripe":stripe,"pos":pos,"name":name,"tyre":tyre,"gap":gap})
-	_label(race_panel,Rect2(10,630,190,28),"GFD = YOUR TEAM",11,ACCENT,true)
-	# Camera overlays, intentionally separate from projected racing scene.
-	var camera_bar:=_rect(race_panel,Rect2(222,80,408,36),Color("#091417dd"))
-	_label(camera_bar,Rect2(9,0,75,36),"CAMERA",11,MUTED,true)
+	_rect(race_panel,Rect2(10,686,185,2),LINE)
+	_label(race_panel,Rect2(11,690,186,24),"GFD  /  MANAGED DRIVERS",14,ACCENT,true)
+	# Broadcast camera occupies the full remaining width.
+	var camera_bar:=_rect(race_panel,Rect2(215,66,445,49),Color("#12151ee8"))
+	_label(camera_bar,Rect2(11,0,69,49),"CAM",17,MUTED,true)
 	for i in range(4):
 		var camera_id:=i
-		_button(camera_bar,Rect2(83+i*80,3,76,30),["CHASE","TV","AERIAL","FRONT"][i],func(): world.camera_mode=camera_id,false,11)
-	var info:=_rect(race_panel,Rect2(222,553,200,95),Color("#101c22e8"))
-	labels["track_speed"]=_label(info,Rect2(12,4,180,44),"0 km/h",30,WHITE,true)
-	labels["cam_driver"]=_label(info,Rect2(12,49,178,20),"#07  A. ARMAN",14,ACCENT,true)
-	labels["session_info"]=_label(info,Rect2(12,70,178,19),"DRY  |  TRACK 31°C",11,MUTED,true)
-	var map_bg:=_rect(race_panel,Rect2(801,500,167,148),Color("#101c22e8"))
-	_label(map_bg,Rect2(9,3,150,20),"TRACK MAP  /  © OSM",10,MUTED,true)
+		_button(camera_bar,Rect2(76+i*91,4,86,41),["CHASE","TV","TOP","NOSE"][i],func(): world.camera_mode=camera_id,false,16)
+	var map_bg:=_rect(race_panel,Rect2(1082,66,189,143),Color("#111722e8"))
+	_label(map_bg,Rect2(10,1,170,25),"CIRCUIT  /  LIVE GPS",15,WHITE,true)
 	map=TrackMap.new()
-	map.position=Vector2(3,24)
-	map.size=Vector2(161,120)
+	map.position=Vector2(4,26)
+	map.size=Vector2(181,113)
 	map.course=world.map_points
 	map.sim=sim
 	map.world=world
 	map_bg.add_child(map)
-	# Right pitwall.
-	_rect(race_panel,Rect2(980,68,300,594),PANEL)
-	_label(race_panel,Rect2(992,73,275,28),"PITWALL  /  GRIDFORGE",17,WHITE,true)
+	# On-camera status, deliberately compact.
+	var info:=_rect(race_panel,Rect2(217,393,224,83),Color("#111722e8"))
+	labels["track_speed"]=_label(info,Rect2(12,0,205,47),"000 km/h",38,WHITE,true)
+	labels["cam_driver"]=_label(info,Rect2(12,44,205,22),"#07  D. ARMAN",17,ACCENT,true)
+	labels["session_info"]=_label(info,Rect2(12,65,205,17),"DRY / TRACK 31°C",12,MUTED,true)
+	# Bottom strategy centre: four independent touch zones instead of a narrow sidebar.
+	_rect(race_panel,Rect2(205,485,1075,235),BG)
+	_rect(race_panel,Rect2(205,485,1075,3),ACCENT)
+	_rect(race_panel,Rect2(216,497,221,171),PANEL)
+	_rect(race_panel,Rect2(449,497,216,171),PANEL)
+	_rect(race_panel,Rect2(677,497,290,171),PANEL)
+	_rect(race_panel,Rect2(979,497,290,171),PANEL)
+	_label(race_panel,Rect2(225,500,197,22),"YOUR DRIVERS",13,MUTED,true)
 	for i in range(2):
 		var id:=i+6
-		driver_tabs.append(_button(race_panel,Rect2(992+i*139,105,135,46),["#07 ARMAN","#08 AYALA"][i],func(): _select_driver(id),i==0,14))
-	labels["driver_name"]=_label(race_panel,Rect2(992,158,275,35),"P07 • D. Arman",23,WHITE,true)
-	labels["driver_status"]=_label(race_panel,Rect2(992,192,275,22),"MEDIUM • RACING",14,ACCENT,true)
-	_bar(race_panel,992,221,276,"TYRE CONDITION","wear",Color("#f5ce49"))
-	_bar(race_panel,992,267,276,"FUEL REMAINING","fuel",Color("#69c9d8"))
-	_bar(race_panel,992,313,276,"BATTERY / ERS","ers",ACCENT)
-	_label(race_panel,Rect2(992,362,275,20),"RACE PACE",12,MUTED,true)
+		driver_tabs.append(_button(race_panel,Rect2(224+i*106,525,102,44),["07 ARMAN","08 AYALA"][i],func(): _select_driver(id),i==0,17))
+	labels["driver_name"]=_label(race_panel,Rect2(225,578,204,35),"P07 • D. Arman",26,WHITE,true)
+	labels["driver_status"]=_label(race_panel,Rect2(225,613,204,23),"MEDIUM • RACING",16,ACCENT,true)
+	labels["pit_count"]=_label(race_panel,Rect2(225,637,204,23),"0 stops • CLEAR AIR",14,MUTED,true)
+	_bar(race_panel,460,505,194,"TYRE HEALTH","wear",Color("#f5ce49"))
+	_bar(race_panel,460,554,194,"FUEL","fuel",Color("#78c8e7"))
+	_bar(race_panel,460,603,194,"BATTERY","ers",ACCENT)
+	_label(race_panel,Rect2(688,500,270,23),"TYRE / RACE PACE",15,MUTED,true)
 	for i in range(3):
 		var m:=i
-		pace_buttons.append(_button(race_panel,Rect2(992+i*93,385,89,42),["SAVE","NORMAL","PUSH"][i],func(): sim.cars[driver].mode=m; _update_controls(),i==1,12))
-	_label(race_panel,Rect2(992,435,275,20),"ENERGY DEPLOYMENT",12,MUTED,true)
+		pace_buttons.append(_button(race_panel,Rect2(688+i*90,525,85,46),["SAVE","BALANCE","PUSH"][i],func(): sim.cars[driver].mode=m; _update_controls(),i==1,17))
+	_label(race_panel,Rect2(688,578,270,21),"ENERGY DEPLOYMENT",15,MUTED,true)
 	for i in range(3):
 		var m:=i
-		ers_buttons.append(_button(race_panel,Rect2(992+i*93,458,89,42),["HARVEST","AUTO","DEPLOY"][i],func(): sim.cars[driver].ers_mode=m; _update_controls(),i==1,12))
-	_label(race_panel,Rect2(992,510,276,22),"PIT STOP  /  NEXT TYRE",12,MUTED,true)
+		ers_buttons.append(_button(race_panel,Rect2(688+i*90,602,85,46),["CHARGE","AUTO","BOOST"][i],func(): sim.cars[driver].ers_mode=m; _update_controls(),i==1,17))
+	_label(race_panel,Rect2(990,500,270,23),"PIT STRATEGY  /  NEXT SET",15,MUTED,true)
 	for i in range(3):
 		var m:=i
-		tyre_buttons.append(_button(race_panel,Rect2(992+i*93,533,89,39),RaceSim.TYRES[i].to_upper(),func(): next_tyre=m; _update_controls(),i==1,12))
-	labels["pit"]=_button(race_panel,Rect2(992,580,276,49),"BOX THIS LAP",func(): sim.queue_pit(driver,next_tyre); _update_controls(),true,16)
-	labels["pit_count"]=_label(race_panel,Rect2(992,631,275,26),"0 pit stops",12,MUTED)
-	# Radio footer.
-	_rect(race_panel,Rect2(0,662,1280,58),BG)
-	_rect(race_panel,Rect2(0,662,1280,1),LINE)
-	_label(race_panel,Rect2(15,667,100,45),"TEAM RADIO",13,ACCENT,true)
-	labels["radio"]=_label(race_panel,Rect2(118,667,995,45),"The grid is ready.",15,WHITE)
-	labels["audio"]=_button(race_panel,Rect2(1160,670,108,42),"SOUND ON",_toggle_audio,false,12)
+		tyre_buttons.append(_button(race_panel,Rect2(990+i*90,525,85,46),RaceSim.TYRES[i].to_upper(),func(): next_tyre=m; _update_controls(),i==1,17))
+	labels["pit_window"]=_label(race_panel,Rect2(990,571,265,20),"PIT LOSS ~ 20s",13,MUTED,true)
+	labels["pit"]=_button(race_panel,Rect2(990,594,268,54),"BOX THIS LAP",func(): sim.queue_pit(driver,next_tyre); _update_controls(),true,23)
+	_rect(race_panel,Rect2(215,678,1054,32),PANEL)
+	_label(race_panel,Rect2(225,678,98,32),"TEAM RADIO",15,ACCENT,true)
+	labels["radio"]=_label(race_panel,Rect2(338,678,925,32),"The grid is ready.",17,WHITE)
 
 func _make_home_ui() -> void:
 	home_panel=_panel()
-	_rect(home_panel,Rect2(0,0,1280,68),BG)
-	_rect(home_panel,Rect2(0,0,8,68),ACCENT)
-	_label(home_panel,Rect2(26,9,340,50),"GRIDFORGE / PITWALL",25,WHITE,true)
-	_label(home_panel,Rect2(941,10,310,48),"CAREER • SEASON 01",18,ACCENT,true,HORIZONTAL_ALIGNMENT_RIGHT)
-	_rect(home_panel,Rect2(0,68,340,652),PANEL)
-	_label(home_panel,Rect2(22,89,304,28),"YOUR TEAM",13,MUTED,true)
-	_label(home_panel,Rect2(22,116,301,50),"GRIDFORGE",34,ACCENT,true)
-	_label(home_panel,Rect2(22,168,301,30),"FORMULA RACING",19,WHITE,true)
-	_rect(home_panel,Rect2(22,211,296,1),LINE)
-	labels["budget"]=_label(home_panel,Rect2(22,223,296,36),"€5.00M",28,WHITE,true)
-	_label(home_panel,Rect2(22,256,296,25),"AVAILABLE BUDGET",12,MUTED,true)
-	labels["points"]=_label(home_panel,Rect2(22,294,296,36),"0 PTS",26,WHITE,true)
-	_label(home_panel,Rect2(22,330,296,25),"CONSTRUCTORS' POINTS",12,MUTED,true)
-	_rect(home_panel,Rect2(22,373,296,1),LINE)
-	_label(home_panel,Rect2(22,385,296,28),"CAR DEVELOPMENT",13,MUTED,true)
-	labels["upgrade"]=_label(home_panel,Rect2(22,419,296,34),"AERODYNAMICS • LV 0",18,WHITE,true)
-	_label(home_panel,Rect2(22,453,296,38),"+0.8% pace per upgrade",14,MUTED)
-	_button(home_panel,Rect2(22,499,296,50),"DEVELOP CAR • €750K",func(): _upgrade_car(),false)
-	labels["home_msg"]=_label(home_panel,Rect2(22,555,296,48),"",14,ACCENT)
-	_button(home_panel,Rect2(22,617,296,37),"ASSET CREDITS / LICENSES",_show_credits,false,12)
-	_label(home_panel,Rect2(22,666,296,32),"OFFLINE  /  ALPHA 0.2.1",12,MUTED,true)
-	_rect(home_panel,Rect2(340,68,580,64),Color("#0b1419dd"))
-	labels["round"]=_label(home_panel,Rect2(355,80,550,41),"ROUND 01   /   SAGARA GP",24,WHITE,true)
-	_rect(home_panel,Rect2(340,639,580,81),Color("#0b1419ee"))
-	labels["circuit_name"]=_label(home_panel,Rect2(357,650,546,29),"SEPANG INTERNATIONAL CIRCUIT",18,WHITE,true)
-	labels["track_home"]=_label(home_panel,Rect2(357,681,546,27),"3D CIRCUIT • DRY • 20 CARS",13,MUTED)
-	_rect(home_panel,Rect2(920,68,360,652),PANEL)
-	_label(home_panel,Rect2(940,89,320,25),"RACE PREPARATION",15,MUTED,true)
-	var circuit_buttons: Array[Button]=[]
-	for i in range(2):
-		var id:=i
-		circuit_buttons.append(_button(home_panel,Rect2(940+i*160,118,155,35),["SEPANG","MONZA"][i],func(): _choose_track(id),i==track_id,13))
-	labels["circuit_buttons"]=circuit_buttons
+	_rect(home_panel,Rect2(0,0,1280,57),BG)
+	_rect(home_panel,Rect2(0,0,7,57),ACCENT)
+	_label(home_panel,Rect2(22,4,380,48),"GRIDFORGE    /    TEAM HQ",28,WHITE,true)
+	_label(home_panel,Rect2(918,7,340,44),"2026 TECHNICAL GENERATION   /   CAREER",17,ACCENT,true,HORIZONTAL_ALIGNMENT_RIGHT)
+	_rect(home_panel,Rect2(0,57,300,663),PANEL)
+	_label(home_panel,Rect2(22,75,256,30),"TEAM OWNERSHIP",16,MUTED,true)
+	_label(home_panel,Rect2(22,113,256,51),"GRIDFORGE",47,WHITE,true)
+	_label(home_panel,Rect2(24,162,255,29),"MOTORSPORT  /  07 + 08",19,ACCENT,true)
+	_rect(home_panel,Rect2(22,215,256,1),LINE)
+	_label(home_panel,Rect2(22,228,256,24),"OPERATING BUDGET",15,MUTED,true)
+	labels["budget"]=_label(home_panel,Rect2(22,253,252,55),"€5.00M",43,WHITE,true)
+	_label(home_panel,Rect2(22,323,256,25),"CONSTRUCTORS' SCORE",15,MUTED,true)
+	labels["points"]=_label(home_panel,Rect2(22,348,256,52),"0 PTS",39,WHITE,true)
+	_rect(home_panel,Rect2(22,420,256,1),LINE)
+	_label(home_panel,Rect2(22,433,256,24),"CAR DEVELOPMENT",15,MUTED,true)
+	labels["upgrade"]=_label(home_panel,Rect2(22,460,256,35),"AERODYNAMICS • LV 0",23,WHITE,true)
+	_label(home_panel,Rect2(22,497,256,30),"+0.8% pace per upgrade",17,MUTED)
+	_button(home_panel,Rect2(22,538,256,53),"DEVELOP  /  €750K",_upgrade_car,false,19)
+	labels["home_msg"]=_label(home_panel,Rect2(22,595,256,30),"",15,ACCENT)
+	_button(home_panel,Rect2(22,642,256,45),"ASSET CREDITS & SOURCES",_show_credits,false,15)
+	# Vehicle presentation is a live view of the actual 2026-derived rig.
+	_rect(home_panel,Rect2(300,57,611,70),Color("#111722e8"))
+	_label(home_panel,Rect2(316,61,579,24),"2026 CHASSIS   /   ACTIVE AERO CONCEPT",16,ACCENT,true)
+	labels["round"]=_label(home_panel,Rect2(316,85,579,36),"ROUND 01 / SEPANG",31,WHITE,true)
+	_rect(home_panel,Rect2(300,485,611,235),BG)
+	_rect(home_panel,Rect2(300,485,611,3),ACCENT)
+	_label(home_panel,Rect2(318,497,577,25),"GRAND PRIX CALENDAR   /   2024–25",15,MUTED,true)
+	labels["circuit_name"]=_label(home_panel,Rect2(318,526,577,39),"CIRCUIT",26,WHITE,true)
+	labels["track_home"]=_label(home_panel,Rect2(318,565,577,26),"5.54 KM • TRACK",17,ACCENT,true)
+	_button(home_panel,Rect2(318,617,71,54),"‹",func(): _choose_track(posmod(track_id-1,RaceWorld.TRACKS.size())),false,30)
+	_button(home_panel,Rect2(398,617,394,54),"BROWSE 25 CIRCUITS",_show_calendar,false,21)
+	_button(home_panel,Rect2(801,617,94,54),"›",func(): _choose_track(posmod(track_id+1,RaceWorld.TRACKS.size())),false,30)
+	_label(home_panel,Rect2(318,681,577,24),"24 championship venues + Sepang   •   offline",14,MUTED)
+	# Race prep controls in their own card.
+	_rect(home_panel,Rect2(911,57,369,663),PANEL)
+	_label(home_panel,Rect2(931,76,329,34),"RACE PREPARATION",24,WHITE,true)
+	_label(home_panel,Rect2(931,111,329,26),"Starting compound",16,MUTED)
 	for i in range(2):
 		var d:=i
-		var y:=162+i*132
-		_rect(home_panel,Rect2(939,y,320,125),Color("#1a2b32"))
-		_label(home_panel,Rect2(951,y+8,296,28),["07   D. ARMAN","08   K. AYALA"][i],20,WHITE,true)
-		_label(home_panel,Rect2(951,y+40,296,20),"STARTING COMPOUND",12,MUTED,true)
+		var y:=145+i*129
+		_rect(home_panel,Rect2(929,y,332,119),Color("#252b38"))
+		_rect(home_panel,Rect2(929,y,4,119),ACCENT)
+		_label(home_panel,Rect2(943,y+4,308,32),["07   D. ARMAN","08   K. AYALA"][i],25,WHITE,true)
 		var btns: Array[Button]=[]
 		for j in range(3):
 			var compound:=j
-			var b:=_button(home_panel,Rect2(951+j*99,y+67,96,40),RaceSim.TYRES[j].to_upper(),func(): start_tyres[d]=compound; _home_tyres(d),j==1,12)
+			var b:=_button(home_panel,Rect2(943+j*103,y+53,98,49),RaceSim.TYRES[j].to_upper(),func(): start_tyres[d]=compound; _home_tyres(d),j==1,18)
 			btns.append(b)
 		labels["home_tyres"+str(i)]=btns
-	_label(home_panel,Rect2(940,446,320,25),"RACE DISTANCE",13,MUTED,true)
+	_label(home_panel,Rect2(931,415,329,27),"RACE DISTANCE",16,MUTED,true)
 	var distances: Array[Button]=[]
 	for i in range(3):
-		var laps_val: int=[3,6,12][i]
-		distances.append(_button(home_panel,Rect2(940+i*107,476,103,43),str(laps_val)+" LAPS",func(): lap_count=laps_val; _update_home(),laps_val==6,13))
+		var slot:=i
+		distances.append(_button(home_panel,Rect2(931+i*110,450,105,52),["SPRINT","SHORT","FULL GP"][i],func(): lap_count=[3,6,int(world.catalog[track_id].laps)][slot]; _update_home(),i==1,18))
 	labels["distances"]=distances
-	_button(home_panel,Rect2(940,581,320,70),"ENTER RACE  →",func(): _start_race(),true,23)
-	_label(home_panel,Rect2(940,661,320,34),"You control strategy. AI drives the cars.",12,MUTED)
+	labels["planned_laps"]=_label(home_panel,Rect2(931,511,329,30),"6 LAPS",22,WHITE,true)
+	_button(home_panel,Rect2(931,579,329,75),"GO TO GRID  ›",_start_race,true,29)
+	_label(home_panel,Rect2(931,663,329,34),"AI drives. You make the calls.",17,MUTED)
+
+func _show_calendar() -> void:
+	var p:=_panel()
+	p.mouse_filter=Control.MOUSE_FILTER_STOP
+	_rect(p,Rect2(0,0,1280,720),Color("#070a12f0"))
+	_label(p,Rect2(40,18,1050,46),"SELECT A GRAND PRIX   /   2024–25 CALENDAR",32,WHITE,true)
+	_label(p,Rect2(42,68,1100,30),"24 calendar tracks  +  Sepang heritage event",17,MUTED,true)
+	_button(p,Rect2(1153,22,87,53),"CLOSE",func(): p.queue_free(),false,18)
+	for i in range(world.catalog.size()):
+		var vi:int=i
+		var metadata:Dictionary=world.catalog[i]
+		var x:=40+(i%5)*242
+		var y:=114+floori(i/5.0)*112
+		var tile:=_rect(p,Rect2(x,y,231,102),Color("#263640") if i==track_id else PANEL)
+		_label(tile,Rect2(12,4,207,26),"%02d  /  %s"%[i,metadata.country.to_upper()],15,ACCENT,true)
+		_button(tile,Rect2(10,32,211,60),str(RaceWorld.TRACKS[i]).to_upper()+"   ›",func(): p.queue_free(); _choose_track(vi),i==track_id,21)
 
 func _show_credits() -> void:
 	var p:=_panel()
@@ -303,12 +328,12 @@ func _show_credits() -> void:
 	_rect(p,Rect2(0,0,1280,720),Color("#071014e7"))
 	_rect(p,Rect2(224,100,832,520),PANEL)
 	_label(p,Rect2(250,122,780,50),"ASSET CREDITS",28,WHITE,true)
-	_label(p,Rect2(250,184,780,36),"Formula car: tevy.dev • CC0 1.0",19,WHITE,true)
-	_label(p,Rect2(250,225,780,36),"Track geometry: TUMFTM/racetrack-database • LGPL-3.0",18,WHITE,true)
+	_label(p,Rect2(250,184,780,36),"2026 RB22: Tyler_Dave / Formula F226: CarlosCG31 • CC BY 4.0",19,WHITE,true)
+	_label(p,Rect2(250,225,780,36),"GeoJSON: Tomislav Bacinger • MIT  /  OpenF1 telemetry & AgentiLoop data",18,WHITE,true)
 	_label(p,Rect2(250,269,780,36),"© OpenStreetMap contributors • openstreetmap.org/copyright",17,MUTED)
-	_label(p,Rect2(250,310,780,36),"Tents / audio: Kenney • CC0     Sky / surfaces: Poly Haven • CC0",17,WHITE)
+	_label(p,Rect2(250,310,780,36),"Terrain: Mapzen / AWS  •  Audio: Kenney  •  Surfaces: Poly Haven",17,WHITE)
 	_label(p,Rect2(250,359,780,36),"Venue scenery and gameplay are independent; no official teams or game assets.",16,MUTED)
-	_label(p,Rect2(250,406,780,36),"Unmodified source geometry and license included with the project.",16,MUTED)
+	_label(p,Rect2(250,406,780,36),"Full attribution, derived data and license details: ASSETS.md in repository.",16,MUTED)
 	_button(p,Rect2(250,505,780,64),"CLOSE",func(): p.queue_free(),true,19)
 
 func _home_tyres(id: int) -> void:
@@ -318,17 +343,19 @@ func _update_home() -> void:
 	labels["budget"].text="€%.2fM" % (float(budget)/1000000)
 	labels["points"].text="%d PTS"%championship
 	labels["upgrade"].text="AERODYNAMICS • LV %d"%aero
-	labels["round"].text="ROUND %02d   /   %s" % [race_number,RaceWorld.TRACKS[track_id].to_upper()]
+	labels["round"].text="EVENT %02d   /   %s" % [race_number,RaceWorld.TRACKS[track_id].to_upper()]
 	labels["circuit_name"].text=world.track_name
-	labels["race_track"].text=["SEPANG / MALAYSIA","MONZA / ITALY"][track_id]
-	for i in range(2): _set_active(labels["circuit_buttons"][i],i==track_id)
-	labels["track_home"].text="%.2f KM  •  DRY  •  20 CARS" % (world.track_length/1000)
-	for j in range(3): _set_active(labels["distances"][j],lap_count==[3,6,12][j])
+	labels["race_track"].text=str(world.catalog[track_id].location).to_upper()+" / "+str(world.catalog[track_id].country).to_upper()
+	labels["track_home"].text="%.3f KM  •  %s  •  %d LAPS" % [world.track_length/1000,"TERRAIN + GPS" if world.catalog[track_id].survey else "GPS LAYOUT",world.catalog[track_id].laps]
+	labels["planned_laps"].text="%d LAPS"%lap_count
+	for j in range(3): _set_active(labels["distances"][j],lap_count==[3,6,int(world.catalog[track_id].laps)][j])
 
 func _choose_track(id: int) -> void:
 	if state!="home" or id==track_id: return
+	var full:=lap_count>12
 	track_id=id
 	world.select_track(id)
+	if full: lap_count=int(world.catalog[track_id].laps)
 	map.course=world.map_points
 	_show_home()
 	_save_game()
@@ -431,14 +458,15 @@ func _update_race() -> void:
 	_set_gauge("ers",c.ers/100.0,"%d%%"%roundi(c.ers))
 	labels["track_speed"].text="%d km/h"%roundi(c.speed*3.6)
 	labels["cam_driver"].text="#%02d  %s"%[driver+1,RaceSim.NAMES[driver]]
-	labels["pit_count"].text="%d stops  •  %s"%[c.stops,("BOX CONFIRMED" if c.pit==1 else ("DRS ACTIVE" if c.drs else ("IN TRAFFIC" if c.battle else "CLEAR AIR")))]
-	labels["session_info"].text="TRACK 31°C  |  "+("DRS OPEN" if c.drs else ("SLIPSTREAM" if c.slip>0.1 else "DRY"))
+	labels["pit_window"].text="EST. PIT LOSS  %d s   /   STINT %.1f L"%( [roundi(maxf(11.0,sim.pit_span/22.22-sim.pit_span/58.0+3.1)),maxf(0.0,(c.wear-30.0)/sim._wear_rate(c.tyre))] )
+	labels["pit_count"].text="%d stops  •  %s"%[c.stops,("BOX CONFIRMED" if c.pit==1 else ("BOOST ACTIVE" if c.drs else ("IN TRAFFIC" if c.battle else "CLEAR AIR")))]
+	labels["session_info"].text="TRACK 31°C  |  "+("BOOST ON" if c.drs else ("SLIPSTREAM" if c.slip>0.1 else "DRY"))
 	labels["radio"].text=sim.event
 	for i in range(20):
 		var id:int=sim.order[i]
 		var d:Dictionary=sim.cars[id]
 		var row:Dictionary=rank_rows[i]
-		row.bg.color=Color("#293c25") if sim.is_player(id) else (Color("#19282e") if i%2==0 else PANEL)
+		row.bg.color=Color("#254047") if sim.is_player(id) else (Color("#202631") if i%2==0 else PANEL)
 		row.stripe.color=Color(RaceSim.COLORS[id])
 		row.name.text=RaceSim.NAMES[id]
 		row.tyre.text=RaceSim.TYRES[d.tyre].substr(0,1)
@@ -486,7 +514,7 @@ func _show_results() -> void:
 		var x:=42+floori(i/10.0)*602
 		var y:=140+(i%10)*44
 		var id:int=sim.order[i]
-		_rect(result_panel,Rect2(x,y,575,40),Color("#263b23") if sim.is_player(id) else PANEL)
+		_rect(result_panel,Rect2(x,y,575,40),Color("#254047") if sim.is_player(id) else PANEL)
 		_rect(result_panel,Rect2(x,y,5,40),Color(RaceSim.COLORS[id]))
 		_label(result_panel,Rect2(x+13,y,48,40),"P%02d"%(i+1),15,WHITE,true)
 		_label(result_panel,Rect2(x+66,y,200,40),RaceSim.NAMES[id],18,WHITE,true)
@@ -517,7 +545,7 @@ func _load_game() -> void:
 		aero=clampi(int(data.get("aero",0)),0,10)
 		championship=maxi(0,int(data.get("points",0)))
 		race_number=maxi(1,int(data.get("round",1)))
-		track_id=clampi(int(data.get("track_id",0)),0,1)
+		track_id=clampi(int(data.get("track_id",5)),0,RaceWorld.TRACKS.size()-1)
 
 func _save_game() -> void:
 	var file:=FileAccess.open(save_path,FileAccess.WRITE)

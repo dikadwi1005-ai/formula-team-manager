@@ -21,25 +21,32 @@ func run() -> void:
 	scene.audio_on=false
 	root.add_child(scene)
 	await process_frame
+	scene._choose_track(5)
+	await capture("preview-team-hq")
+	scene._show_calendar()
+	await capture("preview-calendar")
+	for c in scene.ui.get_children():
+		if c!=scene.home_panel and c!=scene.race_panel: c.queue_free()
+	await process_frame
 	scene._start_race()
 	scene.world.camera_mode=0
 	for i in range(900):
 		scene.sim.tick(0.05)
 		if scene.sim.clock>10.0 and scene.world.corner_speed(scene.sim.cars[6].d+28.0)<0.70: break
-	scene.paused=false
+	scene.paused=true
 	scene.world.render_race(scene.sim,0.5)
 	scene._update_race()
-	await capture("preview-sepang")
+	await capture("preview-bahrain")
 	scene._show_home()
-	scene._choose_track(1)
+	scene._choose_track(9)
 	scene._start_race()
 	scene.world.camera_mode=0
 	for i in range(900):
 		scene.sim.tick(0.05)
 		if scene.sim.clock>10.0 and scene.world.corner_speed(scene.sim.cars[6].d+28.0)<0.72: break
-	scene.paused=false
+	scene.paused=true
 	scene.world.render_race(scene.sim,0.5)
 	scene._update_race()
-	await capture("preview-monza")
+	await capture("preview-monaco")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(scene.save_path))
 	quit()

@@ -1,14 +1,31 @@
-# Third-party asset register
+# Asset and data register — 0.3.0
 
-| File | Creator / original download | License | Modification |
+The game is an independent formula racing team management simulation. The cars are licensed fan/engineering models, **not** official manufacturer CAD or assets extracted from any commercial game.
+
+## Vehicles
+
+| In-game file | Creator and source | License | Changes |
 | --- | --- | --- | --- |
-| `assets/formula_high.glb` | tevy, [Open-Wheel Formula Car v1 LOD0](https://tevy.dev/models/formula-car/v1/lod0.glb) ([source page](https://tevy.dev/models/formula-car)) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 46,816 triangles, high-detail managed cars; decoded meshopt and dequantized for Godot; original team paint, tyre marking and moving DRS flap at runtime |
-| `assets/formula.glb` | tevy, [Open-Wheel Formula Car v1 LOD1](https://tevy.dev/models/formula-car/v1/lod1.glb) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 11,940 triangles, rival cars; same conversion and paint |
-| `assets/tracks/Sepang.track`, `assets/tracks/Monza.track` | [TUMFTM racetrack-database](https://github.com/TUMFTM/racetrack-database/tree/master/tracks) — original Sepang.csv and Monza.csv (unmodified bytes, renamed to .track so Godot doesn't import them as translations) | [LGPL-3.0](assets/tracks/LICENSE.txt); original centerlines derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL | Independent 3D road mesh, width interpolation, kerbs, racing line, simplified pit entry/exit and scenery |
-| `assets/tents.glb`, `assets/Textures/colormap.png`, `assets/engine.ogg` | Kenney, [Starter Kit Racing](https://github.com/KenneyNL/Starter-Kit-Racing), commit 2f2e5f2646dda89cb21d4e8539bab60c6e955dc8 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Trackside props and base engine audio |
-| `assets/surfaces/asphalt-*.jpg` | Dimitrios Savva / Poly Haven [Clean Asphalt](https://polyhaven.com/a/clean_asphalt) | CC0 | 1K source photo texture, scaled normal/roughness maps and compressed for Android |
-| `assets/surfaces/grass-*.jpg` | Charlotte Baglioni / Poly Haven [Leafy Grass](https://polyhaven.com/a/leafy_grass) | CC0 | Photo diffuse/normal, mobile-sized compression, runtime tint |
-| `assets/surfaces/sky.hdr` | Greg Zaal and Jarod Guest / Poly Haven [Kloppenheim 03 Pure Sky](https://polyhaven.com/a/kloppenheim_03_puresky) | CC0 | 1K HDR panorama |
-| `assets/surfaces/leaves-*.jpg` | Rico Cilliers / Poly Haven [Tree Small 02](https://polyhaven.com/a/tree_small_02) | CC0 | Source leaf photo atlas used in original batched canopy meshes (not preview renders) |
+| `assets/formula_2026_rb22.glb` | **Tyler_Dave**, "2026 Redbull RB22", Sketchfab; [distributed GLB and credits](https://github.com/AgentiLoop/F1/blob/main/models/CREDITS.md) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Kept the independently authored geometry, decoded Meshopt, removed trademark decals and numbers and all branded textures, normalized width to 1.90 m, reduced mesh density to approximately 27k triangles, split wheels into four pivot meshes, new independent paint and material values. |
+| `assets/formula_2026_f226.glb` | **CarlosCG31**, [Formula F226](https://sketchfab.com/3d-models/formula-f226-a4dd03155ab64a6a9b7c677af189c1a1); [BadCodesGG adaptation & credits](https://github.com/BadCodesGG/interactive-f1#credits) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Upstream grouped and neutral-painted model; decoded Meshopt, normalized orientation and width, reduced mesh density to approximately 17k triangles, four wheel pivots, replaced paint finishes with independent fictional team colours. |
 
-The course data contains independently surveyed centerlines and widths, not venue models or assets extracted from commercial games. Reconstructed venue scenery, elevation (flat in this alpha), pit-lane geometry and DRS zones are approximations, not laser-scanned reproductions. The source data is supplied separately and unmodified alongside its upstream license. Credits are displayed in the game. All UI, fictional team liveries, teams, drivers, procedural textures, structures and simulation source are independently made for this project. No official F1 team logos or commercial game assets are included.
+Car material and shape are adaptations; no official liveries, logos, game models, or licensed game UI are included. The real-world 2026 concept styling is not a claim of exact technical homologation.
+
+## Venue databases
+
+`assets/tracks/calendar.track` contains the real 24 shared 2024/2025 circuits and a heritage Sepang event. Individual gzip JSON `*.venue.track` files are ready to load in-game. They contain:
+- Real traced layout from [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits), copyright (c) 2019–2025 Tomislav Bacinger, [MIT](https://github.com/bacinger/f1-circuits/blob/master/LICENSE).
+- 18 centerlines, timing lines and vertical profiles derived from actual 2024 racing telemetry (2023 at Silverstone and Interlagos), [OpenF1](https://openf1.org), via published factual coordinate arrays [AgentiLoop/F1 src/circuits.mjs](https://github.com/AgentiLoop/F1/blob/main/src/circuits.mjs). Banking profiles at Zandvoort and Jeddah also derived from published angles. Resampled at ~6 m.
+- Mapped buildings and grandstand footprints, water/coast polygons, wooded areas, isolated tree locations and pit entry/exit/side data: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/); coordinates from public [AgentiLoop/F1 per-venue data](https://github.com/AgentiLoop/F1/tree/main/src/tracks) and [pit data](https://github.com/AgentiLoop/F1/blob/main/src/pits.mjs). These derived OSM database portions are available here under ODbL 1.0; compressed JSON is machine-readable and can be decompressed using standard gzip. Changed by filtering around the course, simplifying footprints and converting to game-space metres, sampling vegetation from wooded areas.
+- Ground elevation from Mapzen/AWS Terrain Tiles (SRTM, NED, EU-DEM, ETOPO1 and others), [source attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Terrain resampled at 12 m and blended near roads.
+- 6 calendar locations without telemetry terrain (Melbourne, Suzuka, Baku, Singapore, Las Vegas, Lusail) plus Sepang have GPS layouts and approximated terrain and scenery; Suzuka grade-separated crossover is estimated. Track widths, pit geometry between known entrance and exit, facades, race-specific temporary structures, kerbs, runoffs and barriers are independent estimates. These are not laser-scanned venue meshes.
+
+The earlier TUMFTM files `assets/tracks/Sepang.track` and `Monza.track` remain historical resources (LGPL-3.0, OSM attribution); they are not used by the new race world. No source code from the other simulators is reused.
+
+## Other assets
+
+- Barlow Regular and Barlow Condensed SemiBold: The Barlow Project Authors; [Google Fonts](https://github.com/google/fonts/tree/main/ofl/barlow), SIL OFL 1.1, full notice in `assets/fonts/OFL.txt`.
+- Kenney [Starter Kit Racing](https://github.com/KenneyNL/Starter-Kit-Racing) engine audio and older CC0 scene props.
+- Dimitrios Savva / Poly Haven [Clean Asphalt](https://polyhaven.com/a/clean_asphalt); Charlotte Baglioni / Poly Haven [Leafy Grass](https://polyhaven.com/a/leafy_grass); Greg Zaal and Jarod Guest [Kloppenheim 03 Pure Sky](https://polyhaven.com/a/kloppenheim_03_puresky); Rico Cilliers [Tree Small 02](https://polyhaven.com/a/tree_small_02), CC0. Photographic textures compressed for mobile.
+
+All UI, fictional team identities, track reconstruction meshes, race model, gameplay and tactical AI are independently implemented. Attribution also appears in game.
