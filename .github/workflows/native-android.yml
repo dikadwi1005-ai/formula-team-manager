@@ -54,16 +54,16 @@ jobs:
       - name: Verify APK
         run: |
           mkdir -p native/build
-          cp native/android/build/outputs/apk/debug/android-debug.apk native/build/gridforge-pitwall-0.4.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose native/build/gridforge-pitwall-0.4.0.apk
+          cp native/android/build/outputs/apk/debug/android-debug.apk native/build/gridforge-pitwall-0.4.1.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose native/build/gridforge-pitwall-0.4.1.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: gridforge-pitwall-android-0.4.0
-          path: native/build/gridforge-pitwall-0.4.0.apk
+          name: gridforge-pitwall-android-0.4.1
+          path: native/build/gridforge-pitwall-0.4.1.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: gridforge-pitwall-preview-0.4.0
+          name: gridforge-pitwall-preview-0.4.1
           path: native/native-*.png
           if-no-files-found: ignore

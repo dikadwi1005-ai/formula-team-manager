@@ -13,7 +13,10 @@ public final class RaceSim {
     public static final class Car {
         public final int id;
         public float d,prevD,lane,prevLane,speed,wear=100,temp=83,fuel,energy=80,quality,skill,aggression,lapStart,last,best,finish,wing,spin,steer,lock,targetLane,stopTime,sectorStart;
-        public float gapAhead=999, gapLeader, interval, pitDuration;
+        public float gapAhead=999, gapLeader, interval, pitDuration,startFuel,confidence=.72f,condition=100;
+        public int attackMode=1,defendMode=1;public boolean avoidKerbs=false,cleanAir=false;
+        public final int[] tyreStock={4,3,2,4,3};
+        public final float[] lapTimes=new float[100],lapWear=new float[100],lapFuel=new float[100];
         public boolean straight,boost,battle;
         public int tyre,nextTyre,pace=2,fuelMode=1,energyMode=1,pit,stops,lap,sector;
         public final float[] sectors=new float[3];
@@ -42,7 +45,7 @@ public final class RaceSim {
             c.d=c.prevD=-4-i*5.1f;c.lane=c.prevLane=i%2==0?-2.1f:2.1f;
             c.quality=1.018f-i*.0014f+random.nextFloat()*.009f;c.skill=.88f+random.nextFloat()*.22f;c.aggression=random.nextFloat();
             c.tyre=i==PLAYER1?compound1:i==PLAYER2?compound2:i%5==0?0:i%7==0?2:1;c.nextTyre=1;
-            c.fuel=laps*fuelPerLap*1.055f+1.4f;c.stintTyres[0]=c.tyre;
+            c.fuel=laps*fuelPerLap*1.055f+1.4f;c.startFuel=c.fuel;c.stintTyres[0]=c.tyre;c.tyreStock[c.tyre]--;
         }
     }
     public static boolean player(int i){return i==PLAYER1||i==PLAYER2;}
@@ -52,7 +55,7 @@ public final class RaceSim {
     public float estimatedLife(Car c){return Math.max(0,(c.wear-30)/rate(c.tyre)/(1+(c.pace-2)*.12f));}
     public float pitLoss(){return Math.max(12,track.pitSpan/22.22f-track.pitSpan/57+3);}
     public float fuelDelta(Car c){return c.fuel/fuelPerLap-Math.max(0,laps-c.d/track.length);}
-    public void callPit(int id){Car c=cars[id];if(!player(id)||c.finish>0||c.pit>=2)return;c.pit=c.pit==1?0:1;message(NAMES[id]+(c.pit==1?" / BOX THIS LAP - "+TYRES[c.nextTyre]:" / pit call cancelled"));}
+    public void callPit(int id){Car c=cars[id];if(!player(id)||c.finish>0||c.pit>=2)return;if(c.pit==0&&c.tyreStock[c.nextTyre]<=0){message(NAMES[id]+" / no fresh "+TYRES[c.nextTyre]+" sets available");return;}c.pit=c.pit==1?0:1;message(NAMES[id]+(c.pit==1?" / BOX THIS LAP - "+TYRES[c.nextTyre]:" / pit call cancelled"));}
     private void message(String s){radio=s;radioVersion++;}
     public static float clamp(float x,float lo,float hi){return Math.max(lo,Math.min(hi,x));}
     private static float move(float x,float target,float amount){return x+clamp(target-x,-amount,amount);}
@@ -71,7 +74,7 @@ public final class RaceSim {
             c.gapAhead=gap/Math.max(18,c.speed); c.battle=gap<24;
             float remaining=Math.max(0,laps-c.d/track.length), pp=track.wrap(p-track.pitEntry);
             if(!player(i)){
-                c.pace=c.temp>105||c.wear<29?1:remaining<2||gap<25?3:2;
+                c.attackMode=gap<25?2:1;c.defendMode=rear<15?2:1;c.pace=c.temp>105||c.wear<29?1:remaining<2||gap<25?3:2;
                 c.fuelMode=fuelDelta(c)<.15f?0:remaining<2?2:1;c.energyMode=c.energy<22?0:gap<60||remaining<1?2:1;
                 if(c.pit==0&&c.lap>0&&remaining>1.05f){
                     int bestTyre=wetness>.65?4:wetness>.19?3:2;float best=Float.POSITIVE_INFINITY;
@@ -80,7 +83,7 @@ public final class RaceSim {
                     boolean mismatch=(wetness>.28&&c.tyre<3)||(wetness<.10&&c.tyre>=3)||(wetness>.74&&c.tyre==3);
                     boolean undercut=ahead>=0&&gap<90&&cars[ahead].wear>c.wear+7&&predicted<52&&remaining>3;
                     boolean worthwhile=predicted-rate(c.tyre)*remaining<24&&Math.max(0,48-predicted)*remaining*.48f>pitLoss()+best*.35f;
-                    if(mismatch||predicted<29||worthwhile||undercut){c.pit=1;c.nextTyre=bestTyre;}
+                    if(mismatch||predicted<29||worthwhile||undercut){if(c.tyreStock[bestTyre]==0){for(int k=0;k<5;k++)if(c.tyreStock[k]>0&&(wetness>.19?k>=3:k<3)){bestTyre=k;break;}}if(c.tyreStock[bestTyre]>0){c.pit=1;c.nextTyre=bestTyre;}}
                 }
             }
             if(c.pit==1&&c.d>0&&pp<Math.max(12,c.speed*dt+1)){c.pit=2;if(player(i))message(NAMES[i]+" / entering pit lane");}
@@ -95,16 +98,18 @@ public final class RaceSim {
             float wearFactor=1-Math.max(0,52-c.wear)*.0047f-Math.max(0,18-c.wear)*.009f;
             float target=curve*c.quality*tyreFactor*thermal*wearFactor*waterGrip*(.952f+c.pace*.024f)*(1+.008f*(c.fuelMode-1));
             target*=1+(aero?.031f:0)+(boost?.032f:0)+(gap<60?(1-gap/60)*.028f:0);
+            target*=1+(c.attackMode-1)*.007f+(c.defendMode-1)*.003f-(c.avoidKerbs?.006f:0)-(c.cleanAir&&gap<18?.016f:0);
+            target*=.995f+.005f*c.confidence;
             if(c.fuel<.03f)target*=.48f;
             float maxLane=track.width*.5f-1.3f;
             float desired=clamp(track.curvature[(int)(p/track.length*track.n)]*145,-2.5f,2.5f);
             c.lock=Math.max(0,c.lock-dt);
             if(c.lock>0)desired=c.targetLane;
-            if(ahead>=0&&c.lock==0&&gap<Math.max(17,c.speed*.58)&&target>vel[ahead]+.35&&time>3.2){
+            if(ahead>=0&&c.lock==0&&gap<Math.max(17,c.speed*.58)&&target>vel[ahead]+(c.attackMode==0?2.4f:c.attackMode==2?.1f:.35f)&&time>3.2&&!(c.cleanAir&&gap<16)){
                 float choice=lane[ahead]>=0?-Math.min(3.2f,maxLane):Math.min(3.2f,maxLane);boolean clear=true;
                 for(Car o:cars)if(o.id!=i&&o.pit<2&&Math.abs(track.wrap(pos[o.id]-pos[i]+track.length/2)-track.length/2)<9&&Math.abs(lane[o.id]-choice)<2.2f)clear=false;
                 if(clear){c.lock=2.6f+c.aggression;c.targetLane=desired=choice;}
-            }else if(behind>=0&&rear<13&&!player(i)&&c.aggression>.74&&c.lock==0&&curve>79)desired=lane[behind];
+            }else if(behind>=0&&rear<13&&c.defendMode==2&&c.aggression>.55&&c.lock==0&&curve>79)desired=lane[behind];
             desired=clamp(desired,-maxLane,maxLane);
             if(time<3)desired=c.lane;
             if(c.pit>=2){
@@ -114,7 +119,7 @@ public final class RaceSim {
                     c.pit=3;c.stopTime=2.35f+random.nextFloat()*.86f;c.pitDuration=c.stopTime;
                 }
                 if(c.pit==3){target=0;c.stopTime-=dt;if(c.speed<.5f&&c.stopTime<=0){
-                    c.pit=4;c.tyre=c.nextTyre;c.wear=100;c.temp=77;c.stops++;
+                    c.pit=4;c.tyre=c.nextTyre;if(c.tyreStock[c.tyre]>0)c.tyreStock[c.tyre]--;c.wear=100;c.temp=77;c.stops++;
                     if(c.stints<16){c.stintLap[c.stints]=c.lap;c.stintTyres[c.stints++]=c.tyre;}
                     if(player(i))message(NAMES[i]+" / "+TYRES[c.tyre]+" fitted - "+String.format(java.util.Locale.ROOT,"%.1fs",c.pitDuration));
                 }}
@@ -122,19 +127,20 @@ public final class RaceSim {
             }
             float nextLane=move(c.lane,desired,dt*(c.pit>=2?5:2.6f));
             if(ahead>=0&&c.pit<2&&Math.abs(nextLane-lane[ahead])<1.97f&&gap<Math.max(13,c.speed*.32f))target=Math.min(target,Math.max(0,vel[ahead]+(gap-6)*1.0f));
+            if(c.avoidKerbs)nextLane=clamp(nextLane,-maxLane*.75f,maxLane*.75f);
             c.lane=nextLane;c.speed=move(c.speed,target,dt*(target>c.speed?(time<6?9:7.8f):19));
             c.d+=c.speed*dt;
             c.steer=move(c.steer,clamp(track.curvature[(int)(p/track.length*track.n)]*250,-24,24),dt*65);
             c.spin=(c.spin+c.speed*dt/0.34f*57.29578f)%360;
             float fraction=c.speed*dt/track.length;
             c.fuel=Math.max(0,c.fuel-fraction*fuelPerLap*(.91f+c.fuelMode*.09f)*(1+(c.pace-2)*.026f));
-            c.wear=Math.max(0,c.wear-rate(c.tyre)*fraction*(1+(c.pace-2)*.16f+Math.max(0,c.temp-100)*.012f+(wetness>.23&&c.tyre<3?.6f:0)));
-            c.temp=move(c.temp,82+c.pace*4+trackTemp*.15f-(c.tyre>=3?5:0)-(c.pit>=2?22:0),dt*.42f);
+            c.wear=Math.max(0,c.wear-rate(c.tyre)*fraction*(1+(c.pace-2)*.16f+(c.attackMode-1)*.06f-(c.avoidKerbs?.045f:0)+Math.max(0,c.temp-100)*.012f+(wetness>.23&&c.tyre<3?.6f:0)));
+            c.temp=move(c.temp,82+c.pace*4+trackTemp*.15f+(c.cleanAir?-4:0)-(c.tyre>=3?5:0)-(c.pit>=2?22:0),dt*.42f);
             c.energy=clamp(c.energy+dt*(boost?-2.45f:c.energyMode==0?.79f:curve<55?.42f:.12f),0,100);
             int newLap=(int)Math.floor(c.d/track.length), newSector=(int)(track.wrap(c.d)/track.length*3);
             if(c.prevD<0&&c.d>=0){c.lapStart=time;c.sectorStart=time;c.sector=0;}
             if(newSector!=c.sector&&c.d>=0&&c.prevD>=0){c.sectors[c.sector]=time-c.sectorStart;c.sectorStart=time;c.sector=newSector;}
-            if(newLap>c.lap){c.lap=newLap;c.last=time-c.lapStart;if(c.best==0||c.last<c.best)c.best=c.last;c.lapStart=time;
+            if(newLap>c.lap){c.lap=newLap;c.last=time-c.lapStart;if(newLap<100){c.lapTimes[newLap]=c.last;c.lapWear[newLap]=c.wear;c.lapFuel[newLap]=c.fuel;}c.confidence=clamp(c.confidence+(c.last>0&&c.best>0&&c.last<c.best?.025f:.004f),.25f,1);if(c.best==0||c.last<c.best)c.best=c.last;c.lapStart=time;
                 if(c.lap>=laps){c.finish=time;finished++;if(player(i))message(NAMES[i]+" / chequered flag");}}
         }
         Arrays.sort(order,(a,b)->{
