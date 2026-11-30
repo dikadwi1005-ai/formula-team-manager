@@ -26,7 +26,7 @@ public final class RaceControl {
         int leader=r.order[0];
         if(leadCandidate!=leader){leadCandidate=leader;leadSince=r.time;return;}
         if(r.time-leadSince>=8&&r.time-lastLeadNotice>=30&&lastReportedLeader!=leader){
-            lastLeadNotice=r.time;lastReportedLeader=leader;log(r,leader,"LEAD",RaceSim.NAMES[leader]+" has established the lead");
+            lastLeadNotice=r.time;lastReportedLeader=leader;log(r,leader,"LEAD",r.driverName(leader)+" has established the lead");
         }
     }
     public void update(RaceSim r){
@@ -34,8 +34,8 @@ public final class RaceControl {
         int wet=r.wetness>.68f?2:r.wetness>.21f?1:0;
         if(wet!=weatherBand){weatherBand=wet;log(r,-1,"WEATHER",wet==2?"Standing water - full wets advised":wet==1?"Crossover reached - evaluate intermediates":"Surface drying - evaluate slicks");}
         if(!enabled||flag!=GREEN||r.leaderLap()<next||r.leaderLap()>r.laps-2)return;
-        RaceSim.Car victim=r.cars[r.order[5+random.nextInt(16)]];
-        if(victim.finish>0||victim.pit>=2||RaceSim.player(victim.id)){next+=.3f;return;}
+        RaceSim.Car victim=r.cars[r.order[5+random.nextInt(r.cars.length-6)]];
+        if(victim.finish>0||victim.pit>=2||r.isPlayer(victim.id)){next+=.3f;return;}
         boolean serious=random.nextFloat()<.43f||r.wetness>.24f;
         deploy(r,victim.id,serious);
         next+=Math.max(2.3f,r.laps*(.25f+random.nextFloat()*.18f));
@@ -44,7 +44,7 @@ public final class RaceControl {
         if(flag!=GREEN||r.complete)return;
         RaceSim.Car a=r.cars[car];zone=r.track.wrap(a.d);flag=serious?VSC:YELLOW;until=r.time+(serious?42+random.nextFloat()*19:19+random.nextFloat()*11);incidents++;
         a.speed*=.44f;a.condition=Math.max(71,a.condition-(serious?7:3));a.wear=Math.max(0,a.wear-2.5f);
-        log(r,car,serious?"VSC":"YELLOW",RaceSim.NAMES[car]+(serious?" stopped briefly; virtual safety car deployed":" ran wide; local yellow flags"));
+        log(r,car,serious?"VSC":"YELLOW",r.driverName(car)+(serious?" stopped briefly; virtual safety car deployed":" ran wide; local yellow flags"));
     }
     public boolean restricted(RaceSim r,RaceSim.Car a){
         if(flag==VSC)return true;

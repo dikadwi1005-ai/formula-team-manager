@@ -1,6 +1,8 @@
 package com.gridforge.race;
 
 import java.util.*;
+import com.gridforge.race.data.*;
+import com.gridforge.race.sim.GridGeometry;
 public final class RaceSim {
     // 2026 opening-season factual roster, not visual assets from an existing game.
     // Sources are listed in native/README.md. Performance values remain simulated.
@@ -12,14 +14,26 @@ public final class RaceSim {
     public static final String[] NAMES=new String[22],TEAMS=new String[11],TEAM_NAMES=new String[11],COLORS=new String[11];
     public static final int[] NUMBERS=new int[22],TEAM_SOURCE=new int[11];
     private static final float[] TEAM_STRENGTH={1.021f,1.014f,1.017f,1.02f,1.001f,.992f,.997f,.989f,1.002f,.991f,.978f};
+    private static int legacySelected=3;
     static { selectTeam(3); }
     // A stable pair of simulation slots is reserved for the user's selected team.
     public static void selectTeam(int selected){
         if(selected<0||selected>=11)selected=3;
+        legacySelected=selected;
         for(int i=0;i<11;i++){int src=i==3?selected:i==selected?3:i;TEAM_SOURCE[i]=src;
             TEAM_NAMES[i]=ROSTER_TEAMS[src];TEAMS[i]=ROSTER_CODES[src];COLORS[i]=ROSTER_COLORS[src];
             for(int k=0;k<2;k++){NAMES[i*2+k]=ROSTER_DRIVERS[src*2+k];NUMBERS[i*2+k]=ROSTER_NUMBERS[src*2+k];}
         }
+    }
+    /** Compatibility path only. Production sessions receive a JSON-loaded immutable snapshot. */
+    public static SeasonRoster legacyRoster(){
+        SeasonRoster.Team[] teams=new SeasonRoster.Team[ROSTER_TEAMS.length];
+        for(int i=0;i<teams.length;i++){
+            SeasonRoster.Driver a=new SeasonRoster.Driver("driver-"+ROSTER_DRIVERS[i*2].toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+","-"),ROSTER_DRIVERS[i*2],ROSTER_NUMBERS[i*2]);
+            SeasonRoster.Driver b=new SeasonRoster.Driver("driver-"+ROSTER_DRIVERS[i*2+1].toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+","-"),ROSTER_DRIVERS[i*2+1],ROSTER_NUMBERS[i*2+1]);
+            teams[i]=new SeasonRoster.Team("team-"+ROSTER_TEAMS[i].toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+","-"),ROSTER_TEAMS[i],ROSTER_CODES[i],ROSTER_COLORS[i],TEAM_STRENGTH[i],a,b);
+        }
+        return new SeasonRoster(teams,legacySelected,GridTuning.legacy());
     }
     public static final String[] TYRES={"Soft","Medium","Hard","Intermediate","Wet"};
     public static final String[] TYRE_LETTERS={"S","M","H","I","W"};
@@ -42,9 +56,11 @@ public final class RaceSim {
     }
     public final Track track;
     public final RaceControl control;
-    public final Car[] cars=new Car[22];
-    public final Integer[] order=new Integer[22];
-    private final float[] pos=new float[22],lane=new float[22],vel=new float[22];
+    public final SeasonRoster roster;
+    public final Car[] cars;
+    public final Integer[] order;
+    private final float[] pos,lane,vel;
+    private static final float[] WEAR_RATE={4.3f,3.1f,2.15f,3.5f,2.7f}, TYRE_FACTOR={1.023f,1f,.981f,.94f,.89f};
     private final Random random;
     public final int laps;
     public final boolean changingWeather;
@@ -55,28 +71,37 @@ public final class RaceSim {
     public String radio="Grid ready / all systems nominal";
     public int radioVersion;
     public RaceSim(Track t,int lapCount,int compound1,int compound2,boolean weather,long seed){
+        this(t,lapCount,compound1,compound2,weather,seed,legacyRoster());
+    }
+    public RaceSim(Track t,int lapCount,int compound1,int compound2,boolean weather,long seed,SeasonRoster roster){
+        this.roster=Objects.requireNonNull(roster);int n=roster.carCount();cars=new Car[n];order=new Integer[n];pos=new float[n];lane=new float[n];vel=new float[n];
         track=t;laps=lapCount;changingWeather=weather;random=new Random(seed);control=new RaceControl(lapCount,seed);weatherETA=laps*.38f;
         fuelPerLap=t.length/1000f*.53f;
         for(int i=0;i<cars.length;i++){
             Car c=cars[i]=new Car(i);order[i]=i;
-            c.d=c.prevD=-4-i*5.1f;c.lane=c.prevLane=i%2==0?-2.1f:2.1f;
-            c.quality=TEAM_STRENGTH[TEAM_SOURCE[i/2]]+random.nextFloat()*.009f;c.skill=.88f+random.nextFloat()*.22f;c.aggression=random.nextFloat();
-            c.tyre=i==PLAYER1?compound1:i==PLAYER2?compound2:i%5==0?0:i%7==0?2:1;c.nextTyre=1;
+            c.d=c.prevD=GridGeometry.distance(roster.tuning,i);c.lane=c.prevLane=GridGeometry.lane(roster.tuning,i);
+            c.quality=roster.slotTeam(i/2).strength+random.nextFloat()*.009f;c.skill=.88f+random.nextFloat()*.22f;c.aggression=random.nextFloat();
+            c.tyre=i==roster.playerSlot(0)?compound1:i==roster.playerSlot(1)?compound2:i%5==0?0:i%7==0?2:1;c.nextTyre=1;
             c.fuel=laps*fuelPerLap*1.055f+1.4f;c.startFuel=c.fuel;c.stintTyres[0]=c.tyre;c.tyreStock[c.tyre]--;
         }
         control.log(this,-1,"GRID","Grid formed. Awaiting race start.");
     }
     public static boolean player(int i){return i==PLAYER1||i==PLAYER2;}
-    public int rank(int i){for(int j=0;j<order.length;j++)if(order[j]==i)return j+1;return 22;}
+    public boolean isPlayer(int i){return roster.isPlayer(i);}
+    public String driverName(int i){return roster.slotDriver(i).name;}
+    public int rank(int i){if(i<0||i>=cars.length)throw new IllegalArgumentException("Invalid car");for(int j=0;j<order.length;j++)if(order[j]==i)return j+1;throw new IllegalStateException("Car not on grid");}
     public float leaderLap(){return Math.max(0,cars[order[0]].d/track.length);}
-    public float rate(int tyre){return new float[]{4.3f,3.1f,2.15f,3.5f,2.7f}[tyre]*Math.max(.78f,track.length/5000);}
+    public float rate(int tyre){return WEAR_RATE[tyre]*Math.max(.78f,track.length/5000);}
     public float estimatedLife(Car c){return Math.max(0,(c.wear-30)/rate(c.tyre)/(1+(c.pace-2)*.12f));}
     public float pitLoss(){return Math.max(control.flag==RaceControl.VSC?6:12,track.pitSpan/22.22f-track.pitSpan/(control.flag==RaceControl.VSC?35.34f:57)+3);}
     public float fuelDelta(Car c){return c.fuel/fuelPerLap-Math.max(0,laps-c.d/track.length);}
-    public void callPit(int id){Car c=cars[id];if(!player(id)||c.finish>0||c.pit>=2)return;if(c.pit==0&&c.tyreStock[c.nextTyre]<=0){message(NAMES[id]+" / no fresh "+TYRES[c.nextTyre]+" sets available");return;}c.pit=c.pit==1?0:1;message(NAMES[id]+(c.pit==1?" / BOX THIS LAP - "+TYRES[c.nextTyre]:" / pit call cancelled"));}
+    public void callPit(int id){Car c=cars[id];if(!isPlayer(id)||c.finish>0||c.pit>=2)return;if(c.pit==0&&c.tyreStock[c.nextTyre]<=0){message(driverName(id)+" / no fresh "+TYRES[c.nextTyre]+" sets available");return;}c.pit=c.pit==1?0:1;message(driverName(id)+(c.pit==1?" / BOX THIS LAP - "+TYRES[c.nextTyre]:" / pit call cancelled"));}
     private void message(String s){radio=s;radioVersion++;}
     public static float clamp(float x,float lo,float hi){return Math.max(lo,Math.min(hi,x));}
     private static float move(float x,float target,float amount){return x+clamp(target-x,-amount,amount);}
+    private static int compare(Car x,Car y){
+        if(x.finish>0&&y.finish>0)return Float.compare(x.finish,y.finish);if(x.finish>0)return -1;if(y.finish>0)return 1;return Float.compare(y.d,x.d);
+    }
     public void tick(float dt){
         if(complete)return;
         time+=dt;
@@ -92,7 +117,7 @@ public final class RaceSim {
             for(Car o:cars){if(o.id==i||o.pit>=2||o.finish>0||c.pit>=2)continue;float f=track.wrap(pos[o.id]-pos[i]);if(f>.01f&&f<gap){gap=f;ahead=o.id;}float b=track.wrap(pos[i]-pos[o.id]);if(b>.01f&&b<rear){rear=b;behind=o.id;}}
             c.gapAhead=gap/Math.max(18,c.speed); c.battle=gap<24;
             float remaining=Math.max(0,laps-c.d/track.length), pp=track.wrap(p-track.pitEntry);
-            if(!player(i)){
+            if(!isPlayer(i)){
                 c.attackMode=gap<25?2:1;c.defendMode=rear<15?2:1;c.pace=c.temp>105||c.wear<29?1:remaining<2||gap<25?3:2;
                 c.fuelMode=fuelDelta(c)<.15f?0:remaining<2?2:1;c.energyMode=c.energy<22?0:gap<60||remaining<1?2:1;
                 if(c.pit==0&&c.lap>0&&remaining>1.05f){
@@ -108,7 +133,7 @@ public final class RaceSim {
                     if(c.fault>0||mismatch||predicted<29||worthwhile||undercut||mandatory||(control.flag==RaceControl.VSC&&predicted<62&&remaining>3)){if(c.tyreStock[bestTyre]==0){for(int k=0;k<5;k++)if(c.tyreStock[k]>0&&(wetness>.19?k>=3:k<3)){bestTyre=k;break;}}if(c.tyreStock[bestTyre]>0){c.pit=1;c.nextTyre=bestTyre;}}
                 }
             }
-            if(c.pit==1&&c.d>0&&pp<Math.max(12,c.speed*dt+1)){c.pit=2;control.log(this,i,"PIT IN",NAMES[i]+" enters pit lane");if(player(i))message(NAMES[i]+" / entering pit lane");}
+            if(c.pit==1&&c.d>0&&pp<Math.max(12,c.speed*dt+1)){c.pit=2;control.log(this,i,"PIT IN",driverName(i)+" enters pit lane");if(isPlayer(i))message(driverName(i)+" / entering pit lane");}
             float curve=track.speed(c.d);
             boolean restricted=control.restricted(this,c)&&c.pit<2;
             boolean aero=!restricted&&c.pit<2&&time>3&&c.speed>32&&track.straight(c.d)&&wetness<.7;
@@ -116,7 +141,7 @@ public final class RaceSim {
             if(boost&&!c.boost)boostUses++;c.straight=aero;c.boost=boost;
             c.wing=move(c.wing,aero?1:0,dt*3.6f);
             float thermal=1-Math.max(0,Math.abs(c.temp-91)-11)*.0028f;
-            float tyreFactor=new float[]{1.023f,1f,.981f,.94f,.89f}[c.tyre];
+            float tyreFactor=TYRE_FACTOR[c.tyre];
             float waterGrip=c.tyre<3?1-wetness*.51f:c.tyre==3?1-Math.abs(wetness-.42f)*.21f:1-Math.abs(wetness-.85f)*.24f;
             float wearFactor=1-Math.max(0,52-c.wear)*.0047f-Math.max(0,18-c.wear)*.009f;
             float target=curve*c.quality*tyreFactor*thermal*wearFactor*waterGrip*(.952f+c.pace*.024f)*(1+.008f*(c.fuelMode-1));
@@ -138,15 +163,15 @@ public final class RaceSim {
             if(time<3||restricted){desired=c.lane;c.lock=0;}
             if(c.pit>=2){
                 desired=track.pitOffset(c.d);target=Math.min(target,22.22f);
-                float garage=track.pitSpan*(.30f+(i/2)*.034f);
+                float garage=GridGeometry.pitBox(roster.tuning,track.pitSpan,i/2);
                 if(c.pit==2&&pp>=garage&&pp<garage+Math.max(18,c.speed*dt)){
                     c.pit=3;c.stopTime=(2.35f+random.nextFloat()*.86f)*c.pitCrewFactor+(c.fault>0?6:0);c.pitDuration=c.stopTime;
                 }
                 if(c.pit==3){target=0;c.stopTime-=dt;if(c.speed<.5f&&c.stopTime<=0){
-                    c.pit=4;if(c.fault>0){c.fault=0;control.log(this,i,"REPAIR",NAMES[i]+" power unit connection repaired");}c.tyre=c.nextTyre;if(c.tyreStock[c.tyre]>0)c.tyreStock[c.tyre]--;c.wear=100;c.temp=77;c.stops++;
+                    c.pit=4;if(c.fault>0){c.fault=0;control.log(this,i,"REPAIR",driverName(i)+" power unit connection repaired");}c.tyre=c.nextTyre;if(c.tyreStock[c.tyre]>0)c.tyreStock[c.tyre]--;c.wear=100;c.temp=77;c.stops++;
                     if(c.stints<16){c.stintLap[c.stints]=c.lap;c.stintTyres[c.stints++]=c.tyre;}
-                    control.log(this,i,"PIT STOP",NAMES[i]+" fitted "+TYRES[c.tyre]+" in "+String.format(java.util.Locale.ROOT,"%.1fs",c.pitDuration));
-                    if(player(i))message(NAMES[i]+" / "+TYRES[c.tyre]+" fitted - "+String.format(java.util.Locale.ROOT,"%.1fs",c.pitDuration));
+                    control.log(this,i,"PIT STOP",driverName(i)+" fitted "+TYRES[c.tyre]+" in "+String.format(java.util.Locale.ROOT,"%.1fs",c.pitDuration));
+                    if(isPlayer(i))message(driverName(i)+" / "+TYRES[c.tyre]+" fitted - "+String.format(java.util.Locale.ROOT,"%.1fs",c.pitDuration));
                 }}
                 if(c.pit==4&&pp>=track.pitSpan&&pp<track.pitSpan+45)c.pit=0;
             }
@@ -167,12 +192,11 @@ public final class RaceSim {
             int newLap=(int)Math.floor(c.d/track.length), newSector=(int)(track.wrap(c.d)/track.length*3);
             if(c.prevD<0&&c.d>=0){c.lapStart=time;c.sectorStart=time;c.sector=0;}
             if(newSector!=c.sector&&c.d>=0&&c.prevD>=0){c.sectors[c.sector]=time-c.sectorStart;c.sectorStart=time;c.sector=newSector;}
-            if(newLap>c.lap){c.lap=newLap;if(newLap<laps-1&&newLap>2&&c.fault==0&&c.pit==0&&random.nextFloat()<.0018f*(1+Math.max(0,100-c.condition)/12+Math.max(0,c.pace-2)*.6f)/(1+c.coolingBonus*.14f)){c.fault=1;control.log(this,i,"FAULT",NAMES[i]+" power delivery fault; reduce pace or repair in pit");if(player(i))message(NAMES[i]+" / POWER UNIT FAULT");}c.last=time-c.lapStart;if(newLap<100){c.lapTimes[newLap]=c.last;c.lapWear[newLap]=c.wear;c.lapFuel[newLap]=c.fuel;}c.confidence=clamp(c.confidence+(c.last>0&&c.best>0&&c.last<c.best?.025f:.004f),.25f,1);if(c.best==0||c.last<c.best)c.best=c.last;c.lapStart=time;
-                if(c.lap>=laps){c.finish=time;finished++;control.log(this,i,"FINISH",NAMES[i]+" takes the chequered flag");if(player(i))message(NAMES[i]+" / chequered flag");}}
+            if(newLap>c.lap){c.lap=newLap;if(newLap<laps-1&&newLap>2&&c.fault==0&&c.pit==0&&random.nextFloat()<.0018f*(1+Math.max(0,100-c.condition)/12+Math.max(0,c.pace-2)*.6f)/(1+c.coolingBonus*.14f)){c.fault=1;control.log(this,i,"FAULT",driverName(i)+" power delivery fault; reduce pace or repair in pit");if(isPlayer(i))message(driverName(i)+" / POWER UNIT FAULT");}c.last=time-c.lapStart;if(newLap<100){c.lapTimes[newLap]=c.last;c.lapWear[newLap]=c.wear;c.lapFuel[newLap]=c.fuel;}c.confidence=clamp(c.confidence+(c.last>0&&c.best>0&&c.last<c.best?.025f:.004f),.25f,1);if(c.best==0||c.last<c.best)c.best=c.last;c.lapStart=time;
+                if(c.lap>=laps){c.finish=time;finished++;control.log(this,i,"FINISH",driverName(i)+" takes the chequered flag");if(isPlayer(i))message(driverName(i)+" / chequered flag");}}
         }
-        Arrays.sort(order,(a,b)->{
-            Car x=cars[a],y=cars[b];if(x.finish>0&&y.finish>0)return Float.compare(x.finish,y.finish);if(x.finish>0)return -1;if(y.finish>0)return 1;return Float.compare(y.d,x.d);
-        });
+        // Stable insertion sort of existing boxed slots: no sort-buffer allocation.
+        for(int j=1;j<order.length;j++){Integer id=order[j];int k=j-1;while(k>=0&&compare(cars[id],cars[order[k]])<0){order[k+1]=order[k];k--;}order[k+1]=id;}
         Car leader=cars[order[0]];for(int r=0;r<order.length;r++){Car c=cars[order[r]];c.gapLeader=Math.max(0,(leader.d-c.d)/Math.max(35,leader.speed));c.interval=r==0?0:Math.max(0,(cars[order[r-1]].d-c.d)/Math.max(35,cars[order[r-1]].speed));}
         if(prevLeader!=order[0])passes++;control.observeLeader(this);
         complete=finished==cars.length;

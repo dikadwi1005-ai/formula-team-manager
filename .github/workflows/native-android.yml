@@ -6,6 +6,7 @@ on:
       - 'native/**'
       - 'assets/native/**'
       - 'assets/tracks/**'
+      - 'assets/data/**'
       - '.github/workflows/native-android.yml'
   workflow_dispatch:
 permissions:
@@ -50,20 +51,20 @@ jobs:
       - name: Validate simulation and compile native Android
         run: gradle -p native --no-daemon :core:test :android:assembleDebug
       - name: Render actual desktop playtest
-        run: LIBGL_ALWAYS_SOFTWARE=1 timeout 180s xvfb-run -a -s '-screen 0 1600x800x24' gradle -p native --no-daemon :desktop:run --args='--preview'
+        run: LIBGL_ALWAYS_SOFTWARE=1 timeout 300s xvfb-run -a -s '-screen 0 1600x800x24' gradle -p native --no-daemon :desktop:run --args='--preview'
       - name: Verify APK
         run: |
           mkdir -p native/build
-          cp native/android/build/outputs/apk/debug/android-debug.apk native/build/gridforge-pitwall-0.5.2.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose native/build/gridforge-pitwall-0.5.2.apk
+          cp native/android/build/outputs/apk/debug/android-debug.apk native/build/gridforge-pitwall-0.5.3.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose native/build/gridforge-pitwall-0.5.3.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: gridforge-pitwall-android-0.5.2
-          path: native/build/gridforge-pitwall-0.5.2.apk
+          name: gridforge-pitwall-android-0.5.3
+          path: native/build/gridforge-pitwall-0.5.3.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: gridforge-pitwall-preview-0.5.2
+          name: gridforge-pitwall-preview-0.5.3
           path: native/native-*.png
           if-no-files-found: ignore

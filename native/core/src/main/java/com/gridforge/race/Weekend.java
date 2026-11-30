@@ -1,5 +1,7 @@
 package com.gridforge.race;
 import java.util.*;
+import com.gridforge.race.data.SeasonRoster;
+import com.gridforge.race.sim.GridGeometry;
 
 /** Independent session preparation and actionable stint plans. */
 public final class Weekend {
@@ -9,8 +11,9 @@ public final class Weekend {
     public final int laps;
     public final boolean weather;
     public final Driver[] drivers={new Driver(),new Driver()};
-    public final float[] qualifying=new float[22];
-    public final Integer[] grid=new Integer[22];
+    public final SeasonRoster roster;
+    public final float[] qualifying;
+    public final Integer[] grid;
     public boolean practiceDone=false,qualified=false;
     public float baseline,pitLoss,forecastLap;
     public static class Driver{
@@ -23,10 +26,14 @@ public final class Weekend {
         Driver(){}
     }
     public Weekend(Track track,int laps,boolean weather){
+        this(track,laps,weather,RaceSim.legacyRoster());
+    }
+    public Weekend(Track track,int laps,boolean weather,SeasonRoster roster){
+        this.roster=roster;qualifying=new float[roster.carCount()];grid=new Integer[roster.carCount()];
         this.track=track;this.laps=laps;this.weather=weather;forecastLap=laps*.38f;
         float sum=0;for(float s:track.speed)sum+=track.length/track.n/Math.max(18,s);
         baseline=sum+2;pitLoss=Math.max(12,track.pitSpan/22.22f-track.pitSpan/57+3);
-        for(int i=0;i<22;i++)grid[i]=i;
+        for(int i=0;i<grid.length;i++)grid[i]=i;
         preset(0,0);preset(1,1);drivers[1].compound[0]=0;
     }
     public float rate(int tyre){return new float[]{4.3f,3.1f,2.15f,3.5f,2.7f}[tyre]*Math.max(.78f,track.length/5000);}
@@ -39,8 +46,8 @@ public final class Weekend {
     public String feedback(int d,int part){int diff=drivers[d].setup[part]-target(d,part);return diff==0?"In window":diff>0?"Reduce": "Increase";}
     public void practice(){practiceDone=true;for(int d=0;d<2;d++)drivers[d].confidence=confidence(d);}
     public void qualify(){if(!practiceDone)practice();Random random=new Random(2026L+track.key.hashCode());
-        for(int i=0;i<22;i++){float skill=(i-10)*.086f+random.nextFloat()*.85f;qualifying[i]=baseline+skill;}
-        for(int d=0;d<2;d++)qualifying[6+d]=baseline+(.94f-drivers[d].confidence)*2.8f+(d==0?.28f:.36f)+random.nextFloat()*.2f-baseline*drivers[d].performanceBonus;
+        for(int i=0;i<grid.length;i++){float skill=(i-(grid.length-2)/2)*.086f+random.nextFloat()*.85f;qualifying[i]=baseline+skill;}
+        for(int d=0;d<2;d++)qualifying[roster.playerSlot(d)]=baseline+(.94f-drivers[d].confidence)*2.8f+(d==0?.28f:.36f)+random.nextFloat()*.2f-baseline*drivers[d].performanceBonus;
         Arrays.sort(grid,Comparator.comparingDouble(i->qualifying[i]));qualified=true;
     }
     public void preset(int d,int kind){
@@ -65,11 +72,11 @@ public final class Weekend {
     public boolean stockValid(int d){int[] stock={4,3,2,4,3};Driver a=drivers[d];for(int j=0;j<=a.stops;j++)if(--stock[a.compound[j]]<0)return false;return true;}
     public boolean dryRule(int d){Driver a=drivers[d];int comp=-1;for(int j=0;j<=a.stops;j++){int b=a.compound[j];if(b>=3)return true;if(comp==-1)comp=b;else if(comp!=b)return true;}return false;}
     public void apply(RaceSim race){
-        if(!qualified)qualify();for(int pos=0;pos<22;pos++){int id=grid[pos];RaceSim.Car c=race.cars[id];c.d=c.prevD=-4-pos*5.1f;c.lane=c.prevLane=pos%2==0?-2.1f:2.1f;race.order[pos]=id;}
-        for(int i=0;i<2;i++){Driver a=drivers[i];a.planIndex=0;RaceSim.Car c=race.cars[6+i];c.quality*=.97f+.034f*a.confidence;c.confidence=a.confidence;c.fuel=race.fuelPerLap*(race.laps+a.fuelMargin);c.startFuel=c.fuel;c.tyreStock[c.tyre]++;c.tyre=a.compound[0];c.tyreStock[c.tyre]--;c.stintTyres[0]=c.tyre;c.nextTyre=a.compound[1];}
+        if(!qualified)qualify();for(int pos=0;pos<grid.length;pos++){int id=grid[pos];RaceSim.Car c=race.cars[id];c.d=c.prevD=GridGeometry.distance(roster.tuning,pos);c.lane=c.prevLane=GridGeometry.lane(roster.tuning,pos);race.order[pos]=id;}
+        for(int i=0;i<2;i++){Driver a=drivers[i];a.planIndex=0;RaceSim.Car c=race.cars[roster.playerSlot(i)];c.quality*=.97f+.034f*a.confidence;c.confidence=a.confidence;c.fuel=race.fuelPerLap*(race.laps+a.fuelMargin);c.startFuel=c.fuel;c.tyreStock[c.tyre]++;c.tyre=a.compound[0];c.tyreStock[c.tyre]--;c.stintTyres[0]=c.tyre;c.nextTyre=a.compound[1];}
     }
     public void update(RaceSim race){
-        for(int i=0;i<2;i++){Driver a=drivers[i];RaceSim.Car c=race.cars[6+i];
+        for(int i=0;i<2;i++){Driver a=drivers[i];RaceSim.Car c=race.cars[roster.playerSlot(i)];
             // Completed stops advance the actual plan; a manual stop also advances it.
             a.planIndex=Math.min(a.stops,c.stops);
             if(a.autoBox&&a.planIndex<a.stops&&c.pit==0&&c.finish==0&&c.lap+1>=a.boxLap[a.planIndex+1]&&c.lap<race.laps-1){

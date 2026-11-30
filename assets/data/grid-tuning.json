@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "gridStart": -4,
+  "gridSpacing": 5.1,
+  "gridLane": 2.1,
+  "pitStart": 0.3,
+  "pitSpacing": 0.034,
+  "newTeamStrength": 0.985,
+  "pageSize": 11,
+  "minName": 3,
+  "maxName": 32,
+  "minCode": 2,
+  "maxCode": 4,
+  "minNumber": 1,
+  "maxNumber": 99,
+  "startingBalance": 38,
+  "startingMorale": 75,
+  "startingStaff": 1,
+  "startingFacility": 1
+}

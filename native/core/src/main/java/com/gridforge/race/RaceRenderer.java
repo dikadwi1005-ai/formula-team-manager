@@ -1,6 +1,8 @@
 package com.gridforge.race;
 
 import com.badlogic.gdx.Gdx;
+import com.gridforge.race.data.SeasonRoster;
+import com.gridforge.race.sim.GridGeometry;
 import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.graphics.g3d.*;
 import com.badlogic.gdx.graphics.g3d.attributes.*;
@@ -23,7 +25,8 @@ public final class RaceRenderer implements Disposable {
     private final Environment worldLight=new Environment();
     private final SceneManager scenes=new SceneManager();
     private final SceneAsset activeModel,detailModel;
-    private final Scene[] active=new Scene[22],detailed=new Scene[22],shown=new Scene[22];
+    private final SeasonRoster roster;
+    private final Scene[] active,detailed,shown;
     private final Array<Chunk> chunks=new Array<>();
     private final Texture asphalt,grass,lut,shadowTexture;
     private final Cubemap environment,diffuse,specular;
@@ -31,7 +34,8 @@ public final class RaceRenderer implements Disposable {
     private final Model shadowModel;
     private final java.util.IdentityHashMap<ModelBuilder,Array<Surface>> pending=new java.util.IdentityHashMap<>();
     private static final class Surface {final String name; final Material mat; final MeshBuilder builder=new MeshBuilder(); Surface(String n,Material m){name=n;mat=m;builder.begin(ATTR,GL20.GL_TRIANGLES);}}
-    private final ModelInstance[] shadows=new ModelInstance[22];
+    private final ModelInstance[] shadows;
+    private final Quaternion spinRotation=new Quaternion();
     private final Material road,curbR,curbW,shoulder,barrier,house,roof,window,tree,branch,water,paint,grassGround,sand,gravel,urban,rubber,railTop,steel,garageDoor,trim,signal;
     private final Vector3 focus=new Vector3(),target=new Vector3(),pos=new Vector3(),tmp=new Vector3(),tmp2=new Vector3();
     private Track track;
@@ -40,7 +44,9 @@ public final class RaceRenderer implements Disposable {
     private static final String[] WHEELS={"wheel_FL","wheel_FR","wheel_RL","wheel_RR"};
     private static final class Chunk {Model model;ModelInstance instance;BoundingBox bounds;Chunk(Model m){model=m;instance=new ModelInstance(m);bounds=instance.calculateBoundingBox(new BoundingBox());}}
 
-    public RaceRenderer(){
+    public RaceRenderer(){this(RaceSim.legacyRoster());}
+    public RaceRenderer(SeasonRoster roster){
+        this.roster=roster;int n=roster.carCount();active=new Scene[n];detailed=new Scene[n];shown=new Scene[n];shadows=new ModelInstance[n];
         DirectionalLightEx light=new DirectionalLightEx();light.direction.set(-.55f,-.81f,.32f).nor();light.color.set(1.15f,1.10f,1.02f,1);scenes.environment.add(light);
         IBLBuilder ibl=IBLBuilder.createOutdoor(light);
         environment=ibl.buildEnvMap(128);diffuse=ibl.buildIrradianceMap(32);specular=ibl.buildRadianceMap(7);ibl.dispose();
@@ -58,18 +64,18 @@ public final class RaceRenderer implements Disposable {
         house=material("9f9b90");roof=material("5b666a");window=material("405660");tree=material("3e6543");branch=material("665540");water=material("557f91");paint=material("eff0ee");rubber=material("626568");rubber.set(TextureAttribute.createDiffuse(asphalt));railTop=material("a4adb2");steel=material("464e54");garageDoor=material("57616a");trim=material("53606a");signal=material("c34630");
         activeModel=new GLBLoader().load(Gdx.files.internal("native/f226_active.glb"));
         detailModel=new GLBLoader().load(Gdx.files.internal("native/rb22_active.glb"));
-        for(int i=0;i<22;i++){active[i]=new Scene(activeModel.scene);detailed[i]=new Scene(detailModel.scene);recolor(active[i],i);recolor(detailed[i],i);}
+        for(int i=0;i<roster.carCount();i++){active[i]=new Scene(activeModel.scene);detailed[i]=new Scene(detailModel.scene);recolor(active[i],i);recolor(detailed[i],i);}
         Pixmap pix=new Pixmap(64,128,Pixmap.Format.RGBA8888);for(int y=0;y<128;y++)for(int x=0;x<64;x++){
             float dx=(x-31.5f)/32,dy=(y-63.5f)/64;float dist=Math.max(Math.abs(dx),Math.abs(dy));float a=(1-MathUtils.clamp((dist-.64f)/.35f,0,1))*.48f;
             pix.setColor(.025f,.029f,.03f,a);pix.drawPixel(x,y);
         }shadowTexture=new Texture(pix);pix.dispose();shadowTexture.setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
         Material shadow=new Material(TextureAttribute.createDiffuse(shadowTexture),ColorAttribute.createDiffuse(Color.WHITE),new BlendingAttribute(GL20.GL_SRC_ALPHA,GL20.GL_ONE_MINUS_SRC_ALPHA,1f),new DepthTestAttribute(GL20.GL_LEQUAL,false));
         shadowModel=new ModelBuilder().createRect(-1.12f,0,-2.85f,-1.12f,0,2.85f,1.12f,0,2.85f,1.12f,0,-2.85f,0,1,0,shadow,ATTR);
-        for(int i=0;i<22;i++)shadows[i]=new ModelInstance(shadowModel);
+        for(int i=0;i<roster.carCount();i++)shadows[i]=new ModelInstance(shadowModel);
     }
     private Texture texture(String path){Texture t=new Texture(Gdx.files.internal(path),true);t.setWrap(Texture.TextureWrap.Repeat,Texture.TextureWrap.Repeat);t.setFilter(Texture.TextureFilter.MipMapLinearLinear,Texture.TextureFilter.Linear);return t;}
     private Material material(String c){return new Material(ColorAttribute.createDiffuse(Color.valueOf(c)),new FloatAttribute(FloatAttribute.Shininess,5),IntAttribute.createCullFace(GL20.GL_NONE));}
-    private void recolor(Scene s,int i){Color c=Color.valueOf(RaceSim.COLORS[i/2]);for(Material m:s.modelInstance.materials){if(m.id!=null&&m.id.toLowerCase().contains("paint_primary"))m.set(PBRColorAttribute.createBaseColorFactor(c));}}
+    private void recolor(Scene s,int i){Color c=Color.valueOf(roster.slotTeam(i/2).color);for(Material m:s.modelInstance.materials){if(m.id!=null&&m.id.toLowerCase().contains("paint_primary"))m.set(PBRColorAttribute.createBaseColorFactor(c));}}
     private MeshPartBuilder part(ModelBuilder m,String name,Material mat){
         // ModelBuilder.part can reuse the same mutable MeshBuilder. Persist one
         // dedicated builder per surface so subsequent geometry cannot change materials.
@@ -143,9 +149,9 @@ public final class RaceRenderer implements Disposable {
         ModelBuilder start=new ModelBuilder();start.begin();MeshPartBuilder grid=part(start,"grid",paint);
         for(int row=0;row<2;row++)for(int j=0;j<Math.round(t.width/.65f);j++)if((j+row)%2==0){float l=-half+t.width*j/Math.round(t.width/.65f);float rr=-half+t.width*(j+1)/Math.round(t.width/.65f);strip(grid,row*.55f,(row+1)*.55f,l,rr,.13f,false);}
         // Painted pit stall rectangles are part of the actual pit-side strip mesh.
-        for(int i=0;i<11;i++){float d=t.pitEntry+t.pitSpan*(.30f+i*.034f);strip(grid,d-2,d-1.85f,-1.17f,1.17f,.16f,true);strip(grid,d-2,d+2.7f,-1.17f,-1.03f,.16f,true);strip(grid,d-2,d+2.7f,1.03f,1.17f,.16f,true);}
+        for(int i=0;i<roster.teamCount();i++){float d=t.pitEntry+GridGeometry.pitBox(roster.tuning,t.pitSpan,i);strip(grid,d-2,d-1.85f,-1.17f,1.17f,.16f,true);strip(grid,d-2,d+2.7f,-1.17f,-1.03f,.16f,true);strip(grid,d-2,d+2.7f,1.03f,1.17f,.16f,true);}
         for(int k=1;k<=3;k++){float d=-k*50;for(int j=0;j<k;j++)strip(grid,d+j*.6f,d+j*.6f+.25f,half-1,half-.2f,.13f,false);}
-        for(int i=0;i<22;i++){float d=-4-i*5.1f,l=i%2==0?-2.1f:2.1f;strip(grid,d-2.8f,d-2.55f,l-1.25f,l+1.25f,.13f,false);strip(grid,d-2.8f,d+2.3f,l-1.22f,l-1.10f,.13f,false);strip(grid,d-2.8f,d+2.3f,l+1.10f,l+1.22f,.13f,false);}
+        for(int i=0;i<roster.carCount();i++){float d=GridGeometry.distance(roster.tuning,i),l=GridGeometry.lane(roster.tuning,i);strip(grid,d-2.8f,d-2.55f,l-1.25f,l+1.25f,.13f,false);strip(grid,d-2.8f,d+2.3f,l-1.22f,l-1.10f,.13f,false);strip(grid,d-2.8f,d+2.3f,l+1.10f,l+1.22f,.13f,false);}
         add(start);
         // Original track furniture: starting gantry, barrier boards and pit directional markers.
         ModelBuilder furniture=new ModelBuilder();furniture.begin();MeshPartBuilder gantry=part(furniture,"gantry steel",steel),gantryFace=part(furniture,"gantry fascia",trim),lights=part(furniture,"start signals",signal),boards=part(furniture,"braking boards",paint);
@@ -210,7 +216,7 @@ public final class RaceRenderer implements Disposable {
             if(s==null)continue;
             track.point(cd+3,tmp2);float tilt=(float)Math.atan2(tmp2.y-tmp.y,3)*MathUtils.radiansToDegrees;
             s.modelInstance.transform.setToTranslation(tmp.x,tmp.y+.095f,tmp.z).rotate(Vector3.Y,track.yaw(cd)).rotate(Vector3.X,-tilt);
-            for(int k=0;k<4;k++){Node node=s.modelInstance.getNode(WHEELS[k]);if(node!=null){node.rotation.idt();if(k<2)node.rotation.setFromAxis(Vector3.Y,c.steer);node.rotation.mul(new Quaternion(Vector3.X,c.spin));}}
+            for(int k=0;k<4;k++){Node node=s.modelInstance.getNode(WHEELS[k]);if(node!=null){node.rotation.idt();if(k<2)node.rotation.setFromAxis(Vector3.Y,c.steer);node.rotation.mul(spinRotation.setFromAxis(Vector3.X,c.spin));}}
             Node front=s.modelInstance.getNode("front_flap"),rear=s.modelInstance.getNode("rear_flap");
             if(front!=null)front.rotation.setFromAxis(Vector3.X,-16*c.wing);if(rear!=null)rear.rotation.setFromAxis(Vector3.X,-31*c.wing);
             s.modelInstance.calculateTransforms();

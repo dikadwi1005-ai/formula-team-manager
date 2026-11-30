@@ -9,6 +9,10 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.math.*;
 import com.badlogic.gdx.utils.*;
 import java.util.Locale;
+import com.gridforge.race.data.*;
+import com.gridforge.race.save.CareerSaveStore;
+import com.gridforge.race.ui.*;
+import com.badlogic.gdx.graphics.profiling.GLProfiler;
 
 public final class PitwallGame extends ApplicationAdapter implements InputProcessor {
     private static final int W=1600,H=800,VX=0,VY=78,VW=1600,VH=454;
@@ -18,10 +22,12 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
     private static Color c(String s){return Color.valueOf(s);}
     private final boolean preview;private SpriteBatch batch;private Texture pixel;private BitmapFont tiny,small,body,bold,big,hero;private final GlyphLayout glyph=new GlyphLayout();
     private final Array<Hit> hits=new Array<>();private final Matrix4 projection=new Matrix4().setToOrtho2D(0,0,W,H);
-    private final Color[] tc=new Color[5],team=new Color[11];private JsonValue calendar;private FileHandle root;
+    private final Color[] tc=new Color[5];private Color[] team;private JsonValue calendar;private FileHandle root;
+    private SeasonRoster standard,roster;private SeasonRoster.Team customTeam;private CareerSaveStore saves;private boolean saveBlocked;private String saveWarning="",profileError="";
+    private final TeamSelectionPanel teamPanel=new TeamSelectionPanel();private final FrameProfiler profiler=new FrameProfiler(600);private GLProfiler glProfiler;private boolean profilerOpen;
     private RaceRenderer renderer;private Track track;private RaceSim race;private Weekend weekend;private Career career;private GaragePreview garage;private Track officeTrack;private int officeTrackIndex=-1;private boolean headquarters=true,careerRace=false,results=false;private int officeTab=0,careerRaceRound=0;private int renderedCamera=-1,renderedDriver=-1,renderedQuality=-1;private float renderedTime=-1;
     private Preferences prefs;private FrameBuffer worldFbo;private int fboWidth,fboHeight;
-    private int screen=0,homeTab=0,course=5,format=1,quality=2,tab=0,cameraDriver=6,controlDriver=6,camera=0,speed=0,preDriver=0,commandTab=0,timingMetric=0,timingPage=0;
+    private int screen=0,homeTab=0,course=5,format=1,quality=2,tab=0,cameraDriver=0,controlDriver=0,camera=0,speed=0,preDriver=0,commandTab=0,timingMetric=0,timingPage=0;
     private int teamChoice=3,frameCap=60,renderScale=100,actualScale=100,savedRaces=0,savedPoints=0,previewStep=0,previewFrames=0;
     private boolean allEvents=false,teamPicker=false,weather=true,loading=false,recorded=false,settings=false,confirmLeave=false,adaptive=true,showFPS=true,autoPause=false,pausedOnBox=false;
     private float accumulator=0,fps=60,clock=0,scaleClock=0;private static final int[] SPEEDS={0,1,2,4,8,16};
@@ -39,48 +45,52 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         tiny=font(regular,13);small=font(regular,16);body=font(regular,20);bold=font(condensed,25);big=font(condensed,36);hero=font(condensed,54);regular.dispose();condensed.dispose();
         for(int i=0;i<5;i++)tc[i]=c(RaceSim.TYRE_COLORS[i]);
         root=Gdx.files.internal("tracks");calendar=Track.read(root.child("calendar.track"));prefs=Gdx.app.getPreferences("gridforge-pitwall-v1");
-        teamChoice=preview?3:MathUtils.clamp(prefs.getInteger("teamChoice",3),0,10);RaceSim.selectTeam(teamChoice);for(int i=0;i<11;i++)team[i]=c(RaceSim.COLORS[i]);
+        standard=RosterLoader.load(Gdx.files.internal("data"),3);saves=new CareerSaveStore(prefs,calendar.size);
+        if(!preview)try{customTeam=saves.readCustom();if(customTeam!=null)standard.withCustom(customTeam);}catch(RuntimeException e){customTeam=null;profileError="Custom identity is unreadable; stored data was preserved.";}
+        teamChoice=preview?3:MathUtils.clamp(prefs.getInteger("teamChoice",3),0,customTeam==null?10:11);
+        openCareer(teamChoice);glProfiler=new GLProfiler(Gdx.graphics);glProfiler.enable();
         quality=prefs.getInteger("quality",2);course=MathUtils.clamp(prefs.getInteger("course",5),0,calendar.size-1);
         frameCap=prefs.getInteger("frameCap",60);renderScale=prefs.getInteger("renderScale",100);actualScale=renderScale;adaptive=prefs.getBoolean("adaptive",true);showFPS=prefs.getBoolean("showFPS",true);autoPause=prefs.getBoolean("autoPause",false);
-        savedPoints=prefs.getInteger("points",0);savedRaces=prefs.getInteger("races",0);career=Career.decode(teamChoice,calendar.size,preview?"":prefs.getString("career-"+teamChoice,""));
+        savedPoints=prefs.getInteger("points",0);savedRaces=prefs.getInteger("races",0);
         Gdx.graphics.setForegroundFPS(frameCap);Gdx.input.setInputProcessor(this);Gdx.input.setCatchKey(Input.Keys.BACK,true);
         if(preview){course=5;quality=2;format=0;adaptive=false;actualScale=100;}
         prepare();
     }
     private BitmapFont font(FreeTypeFontGenerator gen,int size){FreeTypeFontGenerator.FreeTypeFontParameter p=new FreeTypeFontGenerator.FreeTypeFontParameter();p.size=size;p.minFilter=Texture.TextureFilter.Linear;p.magFilter=Texture.TextureFilter.Linear;p.characters=FreeTypeFontGenerator.DEFAULT_CHARS+"°•–—×";return gen.generateFont(p);}
     private int laps(){int n=calendar.get(course).getInt("laps");return format==0?Math.min(12,n):format==1?n:Math.max(15,n/2);}
-    private void prepare(){track=new Track(root,calendar.get(course).getString("key"));weekend=new Weekend(track,laps(),weather);if(careerRace&&career!=null){for(int i=0;i<2;i++){weekend.drivers[i].setupBonus=career.setupGain(i);weekend.drivers[i].performanceBonus=career.paceGain();}}}
+    private void prepare(){track=new Track(root,calendar.get(course).getString("key"));weekend=new Weekend(track,laps(),weather,roster);if(careerRace&&career!=null){for(int i=0;i<2;i++){weekend.drivers[i].setupBonus=career.setupGain(i);weekend.drivers[i].performanceBonus=career.paceGain();}}}
     private void chooseCourse(int n){if(careerRace||course==n)return;course=n;prepare();prefs.putInteger("course",course).flush();}
     private void changeFormat(int n){format=n;prepare();}
     private void start(){
         loading=true;Gdx.app.postRunnable(()->{
-            if(renderer==null)renderer=new RaceRenderer();renderer.load(track);
-            race=new RaceSim(track,weekend.laps,weekend.drivers[0].compound[0],weekend.drivers[1].compound[0],weather,27+course+(careerRace?career.year*31+career.round*11:0));weekend.apply(race);if(careerRace){careerRaceRound=career.round;for(RaceSim.Car a:race.cars){int source=RaceSim.TEAM_SOURCE[a.id/2];if(RaceSim.player(a.id)){a.quality+=career.paceGain();a.pitCrewFactor=1-.055f*(career.facilities[2]-1);a.coolingBonus=career.parts[3]*1.5f;}else a.quality+=career.rivalGain(source);}}
-            screen=1;tab=0;speed=0;cameraDriver=controlDriver=6;camera=1;commandTab=0;driverMode[0]=driverMode[1]=0;hideRaceHud=false;timingPage=0;accumulator=0;recorded=false;results=false;renderedTime=-1;loading=false;settings=false;pausedOnBox=false;
+            if(renderer==null)renderer=new RaceRenderer(roster);renderer.load(track);
+            race=new RaceSim(track,weekend.laps,weekend.drivers[0].compound[0],weekend.drivers[1].compound[0],weather,27+course+(careerRace?career.year*31+career.round*11:0),roster);weekend.apply(race);if(careerRace){careerRaceRound=career.round;for(RaceSim.Car a:race.cars){int source=roster.sourceTeamIndex(a.id/2);if(roster.isPlayer(a.id)){a.quality+=career.paceGain();a.pitCrewFactor=1-.055f*(career.facilities[2]-1);a.coolingBonus=career.parts[3]*1.5f;}else a.quality+=career.rivalGain(source);}}
+            screen=1;tab=0;speed=0;cameraDriver=controlDriver=roster.playerSlot(0);camera=1;commandTab=0;driverMode[0]=driverMode[1]=0;hideRaceHud=false;timingPage=0;accumulator=0;recorded=false;results=false;renderedTime=-1;loading=false;settings=false;pausedOnBox=false;
         });
     }
     @Override public void render(){
-        float measured=Gdx.graphics.getDeltaTime(),dt=Math.min(.2f,measured);clock+=dt;fps=MathUtils.lerp(fps,1/Math.max(.001f,measured),.04f);
+        long frameStart=System.nanoTime(),simDone;glProfiler.reset();float measured=Gdx.graphics.getDeltaTime(),dt=Math.min(.2f,measured);clock+=dt;fps=MathUtils.lerp(fps,1/Math.max(.001f,measured),.04f);
         if(screen==1&&race!=null){
             if(speed>0&&!race.complete&&!settings&&!confirmLeave){accumulator+=dt*SPEEDS[speed];int ticks=0;while(accumulator>=.1f&&ticks++<40){weekend.update(race);race.tick(.1f);accumulator-=.1f;
-                if(autoPause&&!pausedOnBox&&(race.cars[6].pit==1||race.cars[7].pit==1)){pausedOnBox=true;speed=0;accumulator=0;break;}}
+                if(autoPause&&!pausedOnBox&&(race.cars[roster.playerSlot(0)].pit==1||race.cars[roster.playerSlot(1)].pit==1)){pausedOnBox=true;speed=0;accumulator=0;break;}}
             }
-            if(race.cars[6].pit!=1&&race.cars[7].pit!=1)pausedOnBox=false;
-            if(race.complete&&!recorded){if(!preview){for(int i:new int[]{6,7})if(race.rank(i)<=10)savedPoints+=Career.POINTS[race.rank(i)-1];savedRaces++;prefs.putInteger("points",savedPoints).putInteger("races",savedRaces).flush();}if(careerRace){int[] order=new int[22];boolean[] classified=new boolean[22];for(int i=0;i<22;i++){int id=race.order[i];int source=RaceSim.TEAM_SOURCE[id/2]*2+id%2;order[i]=source;classified[source]=race.cars[id].finish>0;}if(career.record(careerRaceRound,order,classified))saveCareer();}recorded=true;speed=0;results=true;}
+            if(race.cars[roster.playerSlot(0)].pit!=1&&race.cars[roster.playerSlot(1)].pit!=1)pausedOnBox=false;
+            if(race.complete&&!recorded){if(!preview){for(int i=0;i<2;i++)if(race.rank(roster.playerSlot(i))<=10)savedPoints+=Career.POINTS[race.rank(roster.playerSlot(i))-1];savedRaces++;prefs.putInteger("points",savedPoints).putInteger("races",savedRaces).flush();}if(careerRace){int[] order=new int[roster.carCount()];boolean[] classified=new boolean[roster.carCount()];for(int i=0;i<order.length;i++){int id=race.order[i];int source=roster.sourceDriverIndex(id);order[i]=source;classified[source]=race.cars[id].finish>0;}if(career.record(careerRaceRound,order,classified))saveCareer();}recorded=true;speed=0;results=true;}
         }
+        simDone=System.nanoTime();
         if(screen==1&&tab==0&&!settings&&!confirmLeave&&renderer!=null){
             if(adaptive){scaleClock+=dt;if(scaleClock>3){scaleClock=0;if(fps<frameCap*.82f)actualScale=Math.max(55,actualScale-10);else if(fps>frameCap*.97f)actualScale=Math.min(renderScale,actualScale+5);}}else actualScale=renderScale;
             int targetW=Math.max(320,(int)(Gdx.graphics.getBackBufferWidth()*VW/(float)W*actualScale/100f)),targetH=Math.max(160,(int)(Gdx.graphics.getBackBufferHeight()*VH/(float)H*actualScale/100f));
             if(worldFbo==null||targetW!=fboWidth||targetH!=fboHeight){renderedTime=-1;if(worldFbo!=null)worldFbo.dispose();worldFbo=new FrameBuffer(Pixmap.Format.RGBA8888,targetW,targetH,true);fboWidth=targetW;fboHeight=targetH;worldFbo.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);}
             if(speed!=0||renderedTime!=race.time||renderedCamera!=camera||renderedDriver!=cameraDriver||renderedQuality!=quality){worldFbo.begin();Gdx.gl.glDepthMask(true);renderer.render(race,cameraDriver,camera,quality,speed==0?1:MathUtils.clamp(accumulator/.1f,0,1),0,0,fboWidth,fboHeight,dt);worldFbo.end();renderedTime=race.time;renderedCamera=camera;renderedDriver=cameraDriver;renderedQuality=quality;}
         }
-        if(screen==0&&headquarters&&officeTab==0){if(garage==null)garage=new GaragePreview();garage.render(teamChoice);}
+        if(screen==0&&headquarters&&officeTab==0){if(garage==null)garage=new GaragePreview();garage.render(roster.sourceTeam(teamChoice).color);}
         Gdx.gl.glViewport(0,0,Gdx.graphics.getBackBufferWidth(),Gdx.graphics.getBackBufferHeight());Gdx.gl.glDepthMask(true);Gdx.gl.glClearColor(BG.r,BG.g,BG.b,1);Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT);
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);Gdx.gl.glDisable(GL20.GL_CULL_FACE);batch.setProjectionMatrix(projection);batch.begin();hits.clear();
         if(screen==0){if(headquarters)office();else home();}else{raceScreen();if(results)resultOverlay();}
-        if(settings)settingsOverlay();if(confirmLeave)leaveOverlay();if(teamPicker)teamOverlay();
+        if(profilerOpen&&showFPS&&!preview)profilerOverlay();if(settings)settingsOverlay();if(confirmLeave)leaveOverlay();if(teamPicker)teamOverlay();
         if(loading){hits.clear();rect(0,0,W,H,OVER);txt(hero,"PREPARING THE GRID",800,340,WHITE,0);txt(body,"Loading circuit and 2026 car rigs",800,410,GRAY,0);}
-        batch.end();if(preview)previewFrame();
+        batch.end();profiler.sample(measured,(simDone-frameStart)*.000001f,(System.nanoTime()-simDone)*.000001f,glProfiler.getDrawCalls());if(preview)previewFrame();
     }
     private void previewFrame(){
         previewFrames++;
@@ -95,8 +105,8 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         else if(previewStep==2&&previewFrames>8){capture("native-qualifying.png");homeTab=3;previewStep=3;previewFrames=0;}
         else if(previewStep==3&&previewFrames>8){capture("native-preparation.png");settings=true;previewStep=4;previewFrames=0;}
         else if(previewStep==4&&previewFrames>8){capture("native-settings.png");settings=false;previewStep=5;previewFrames=0;start();}
-        else if(previewStep==5&&screen==1&&previewFrames>25){for(int i=0;i<10000&&race.cars[6].lap<3;i++){weekend.update(race);race.tick(.1f);}previewStep=6;previewFrames=0;}
-        else if(previewStep==6&&previewFrames>25){capture("native-race.png");previewTap(316,702);if(race.cars[6].pace!=4)throw new IllegalStateException("Left driver pace UI not bound");previewTap(1530,702);if(race.cars[7].energyMode!=2)throw new IllegalStateException("Right driver energy UI not bound");previewTap(201,637);previewTap(1115,637);if(driverMode[0]!=1||driverMode[1]!=2)throw new IllegalStateException("Independent driver menus not bound");previewStep=7;previewFrames=0;}
+        else if(previewStep==5&&screen==1&&previewFrames>25){for(int i=0;i<10000&&race.cars[roster.playerSlot(0)].lap<3;i++){weekend.update(race);race.tick(.1f);}previewStep=6;previewFrames=0;}
+        else if(previewStep==6&&previewFrames>25){capture("native-race.png");previewTap(316,702);if(race.cars[roster.playerSlot(0)].pace!=4)throw new IllegalStateException("Left driver pace UI not bound");previewTap(1530,702);if(race.cars[roster.playerSlot(1)].energyMode!=2)throw new IllegalStateException("Right driver energy UI not bound");previewTap(201,637);previewTap(1115,637);if(driverMode[0]!=1||driverMode[1]!=2)throw new IllegalStateException("Independent driver menus not bound");previewStep=7;previewFrames=0;}
         else if(previewStep==7&&previewFrames>5){capture("native-tactics.png");driverMode[0]=driverMode[1]=0;tab=1;previewStep=8;previewFrames=0;}
         else if(previewStep==8&&previewFrames>8){capture("native-strategy.png");tab=2;previewStep=9;previewFrames=0;}
         else if(previewStep==9&&previewFrames>8){capture("native-timing.png");tab=3;previewStep=10;previewFrames=0;}
@@ -104,7 +114,15 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         else if(previewStep==11&&previewFrames>8){capture("native-director.png");tab=0;driverMode[0]=driverMode[1]=0;previewStep=12;previewFrames=0;}
         else if(previewStep==12&&previewFrames>18){capture("native-dual.png");hideRaceHud=true;camera=0;previewStep=13;previewFrames=0;}
         else if(previewStep==13&&previewFrames>18){capture("native-cinematic.png");for(int i=0;i<50000&&!race.complete;i++){weekend.update(race);race.tick(.1f);}if(!race.complete)throw new IllegalStateException("Preview race did not finish");previewStep=14;previewFrames=0;}
-        else if(previewStep==14&&previewFrames>8){if(!results)throw new IllegalStateException("Results did not open");capture("native-results.png");previewTap(1180,690);if(screen!=0||!headquarters)throw new IllegalStateException("Results return failed");Gdx.app.exit();}
+        else if(previewStep==14&&previewFrames>8){if(!results)throw new IllegalStateException("Results did not open");capture("native-results.png");previewTap(1180,690);if(screen!=0||!headquarters)throw new IllegalStateException("Results return failed");teamPicker=true;previewStep=40;previewFrames=0;}
+        else if(previewStep==40&&previewFrames>8){previewTap(1090,610);if(!teamPanel.editing())throw new IllegalStateException("Create team tile not bound");previewStep=41;previewFrames=0;}
+        else if(previewStep==41&&previewFrames>8){capture("native-team-creator.png");teamPanel.cancelEditor();createCustomTeam(SeasonRoster.createCustom(standard.tuning,"Apex GP","APX","30b49a","A. Morgan",2,"R. Silva",4));if(roster.carCount()!=24)throw new IllegalStateException("Custom roster not selected");officeTab=4;previewStep=42;previewFrames=0;}
+        else if(previewStep==42&&previewFrames>8){capture("native-standings-24.png");enterWeekend(false);homeTab=2;weekend.qualify();previewStep=43;previewFrames=0;}
+        else if(previewStep==43&&previewFrames>8){capture("native-qualifying-24.png");start();previewStep=44;previewFrames=0;}
+        else if(previewStep==44&&screen==1&&previewFrames>10){if(race.cars.length!=24)throw new IllegalStateException("Custom race must contain 24 cars");tab=2;timingPage=2;previewStep=45;previewFrames=0;}
+        else if(previewStep==45&&previewFrames>8){capture("native-timing-24.png");cameraDriver=23;tab=0;previewStep=46;previewFrames=0;}
+        else if(previewStep==46&&previewFrames>15){capture("native-race-24.png");for(int i=0;i<50000&&!race.complete;i++){weekend.update(race);race.tick(.1f);}if(!race.complete||race.finished!=24)throw new IllegalStateException("24-car preview did not finish");previewStep=47;previewFrames=0;}
+        else if(previewStep==47&&previewFrames>8){if(!results)throw new IllegalStateException("Custom results did not open");capture("native-results-24.png");previewTap(1180,690);chooseTeam(3);if(roster.carCount()!=22)throw new IllegalStateException("Standard career damaged");Gdx.app.exit();}
     }
     private void previewTap(int x,int y){touchDown(Math.round(x*Gdx.graphics.getWidth()/(float)W),Math.round(y*Gdx.graphics.getHeight()/(float)H),0,0);}
     private void capture(String name){Pixmap p=Pixmap.createFromFrameBuffer(0,0,Gdx.graphics.getBackBufferWidth(),Gdx.graphics.getBackBufferHeight());PixmapIO.writePNG(Gdx.files.local("../native/"+name),p,6,true);p.dispose();}
@@ -146,28 +164,43 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
     private void metric(String label,String value,float x,float y,float w,Color col){tag(label,x,y);txt(big,value,x,y+24,col,-1);}
     private void bar(float x,float y,float w,float val,Color col){rect(x,y,w,7,LINE);rect(x,y,w*MathUtils.clamp(val,0,1),7,col);}
     private void labelValue(String a,String b,float x,float y,float w,Color col){txt(small,a,x,y,GRAY,-1);txt(body,b,x+w,y-2,col,1);}
-    private void driverSwitch(float x,float y,float w,int idx,java.util.function.IntConsumer action){for(int i=0;i<2;i++){int j=i;float bx=x+i*(w/2+4);float bw=w/2-4;rect(bx,y,bw,45,idx==i?ACCENT:CARD);rect(bx,y,5,45,team[3]);txt(bold,RaceSim.NAMES[6+i],bx+15,y+10,idx==i?BG:WHITE,-1);txt(small,"#"+RaceSim.NUMBERS[6+i],bx+bw-13,y+15,idx==i?BG:GRAY,1);click(bx,y,bw,45,()->action.accept(j));}}
+    private void driverSwitch(float x,float y,float w,int idx,java.util.function.IntConsumer action){for(int i=0;i<2;i++){int j=i;float bx=x+i*(w/2+4);float bw=w/2-4;rect(bx,y,bw,45,idx==i?ACCENT:CARD);rect(bx,y,5,45,team[roster.playerTeamSlot()]);txt(bold,roster.slotDriver(roster.playerSlot(i)).name,bx+15,y+10,idx==i?BG:WHITE,-1);txt(small,"#"+roster.slotDriver(roster.playerSlot(i)).number,bx+bw-13,y+15,idx==i?BG:GRAY,1);click(bx,y,bw,45,()->action.accept(j));}}
 
-    private void saveCareer(){if(!preview)prefs.putString("career-"+teamChoice,career.encode()).flush();}
+    private void saveCareer(){
+        if(preview||saveBlocked)return;
+        try{saves.save(career);}catch(RuntimeException ex){saveBlocked=true;saveWarning="Career write failed. Previous save preserved.";}
+    }
+    private void openCareer(int id){
+        teamChoice=id;roster=id==11?standard.withCustom(customTeam):standard.standard(id);
+        team=new Color[roster.teamCount()];for(int i=0;i<team.length;i++)team[i]=c(roster.slotTeam(i).color);
+        CareerSaveStore.Load loaded=preview?null:saves.load(roster);
+        career=preview?new Career(roster,calendar.size):loaded.career;saveBlocked=!preview&&loaded.blocked;saveWarning=preview?"":loaded.warning;
+    }
+    private void restoreCareerBackup(){
+        try{saves.restoreBackup(roster);openCareer(teamChoice);prepare();}
+        catch(RuntimeException ex){saveWarning="Backup recovery failed. Original preserved.";}
+    }
     private void enterWeekend(boolean official){
-        careerRace=official;if(official){if(career.seasonComplete()){career.nextSeason();saveCareer();}course=career.round;format=1;}
+        if(official&&saveBlocked)return;careerRace=official;if(official){if(career.seasonComplete()){career.nextSeason();saveCareer();}course=career.round;format=1;}
         headquarters=false;homeTab=0;prepare();
     }
     private String money(double n){return String.format(Locale.ROOT,"%.1f M",n);}
     private void office(){
         rect(0,0,W,H,BG);rect(0,0,W,86,c("171b21"));rect(0,84,W,2,LINE);
-        rect(20,16,6,49,team[3]);txt(big,"GRIDFORGE",36,12,WHITE,-1);txt(tiny,"TEAM PRINCIPAL  /  HEADQUARTERS",39,54,GRAY,-1);
+        rect(20,16,6,49,team[roster.playerTeamSlot()]);txt(big,"GRIDFORGE",36,12,WHITE,-1);txt(tiny,"TEAM PRINCIPAL  /  HEADQUARTERS",39,54,GRAY,-1);
         txt(bold,"SEASON "+career.year,385,19,WHITE,-1);txt(small,"ROUND "+Math.min(career.round+1,career.rounds)+" OF "+career.rounds,385,52,GRAY,-1);
         txt(tiny,"AVAILABLE FUNDS",1124,17,GRAY,-1);txt(big,money(career.balance),1124,33,GREEN,-1);
         btn("SETTINGS",1413,19,166,47,false,()->settings=true);
-        rect(20,102,258,675,PANEL);rect(20,102,258,4,team[3]);
-        mark(3,35,125,44);fit(bold,body,RaceSim.TEAM_NAMES[3],91,123,174,WHITE);txt(tiny,"TEAM OPERATIONS",91,154,GRAY,-1);
+        rect(20,102,258,675,PANEL);rect(20,102,258,4,team[roster.playerTeamSlot()]);
+        mark(roster.playerTeamSlot(),35,125,44);fit(bold,body,roster.slotTeam(roster.playerTeamSlot()).name,91,123,174,WHITE);txt(tiny,"TEAM OPERATIONS",91,154,GRAY,-1);
         String[] names={"Overview","Engineering","Personnel","Finance","Championship"};
         String[] desc={"Your next race","Parts & facilities","Drivers & staff","Budget & partners","Season standings"};
-        for(int i=0;i<5;i++){final int n=i;float y=191+i*82;rect(32,y,234,72,officeTab==i?c("313942"):BG);if(officeTab==i)rect(32,y,4,72,team[3]);txt(bold,names[i],47,y+12,officeTab==i?WHITE:GRAY,-1);txt(tiny,desc[i],47,y+45,GRAY,-1);click(32,y,234,72,()->officeTab=n);}
+        for(int i=0;i<5;i++){final int n=i;float y=191+i*82;rect(32,y,234,72,officeTab==i?c("313942"):BG);if(officeTab==i)rect(32,y,4,72,team[roster.playerTeamSlot()]);txt(bold,names[i],47,y+12,officeTab==i?WHITE:GRAY,-1);txt(tiny,desc[i],47,y+45,GRAY,-1);click(32,y,234,72,()->officeTab=n);}
         separator(36,613,226);btn("CHANGE TEAM",36,633,226,49,false,()->teamPicker=true);
         btn("QUICK RACE",36,701,226,52,false,()->enterWeekend(false));
-        rect(293,102,1286,675,PANEL);rect(293,102,1286,4,team[3]);
+        rect(293,102,1286,675,PANEL);rect(293,102,1286,4,team[roster.playerTeamSlot()]);
+        if(showFPS&&!preview){txt(small,Math.round(profiler.fps())+" FPS / PROFILER",850,51,GRAY,-1);click(830,17,240,58,()->profilerOpen=!profilerOpen);}
+        if(saveBlocked){officeHeading("SAVE RECOVERY","Career locked","Original data was preserved. No career writes will be made.");fit(body,small,saveWarning,320,300,1200,RED);if(saves.hasBackup(roster))primary("RESTORE VALID BACKUP",320,350,420,64,this::restoreCareerBackup);return;}
         if(officeTab==0)officeOverview();else if(officeTab==1)officeEngineering();else if(officeTab==2)officePersonnel();else if(officeTab==3)officeFinance();else officeStandings();
     }
     private void officeHeading(String tag,String heading,String sub){
@@ -176,57 +209,22 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
     private void officeOverview(){
         officeHeading("SEASON OPERATIONS","Team headquarters","Plan your programme before the next Grand Prix.");
         int next=Math.min(career.round,calendar.size-1);JsonValue event=calendar.get(next);
-        rect(318,257,711,328,BG);rect(318,257,711,4,team[3]);tag("YOUR 2026 RACE CAR",341,277);fit(big,bold,RaceSim.TEAM_NAMES[3].toUpperCase(Locale.ROOT),341,305,659,WHITE);
+        rect(318,257,711,328,BG);rect(318,257,711,4,team[roster.playerTeamSlot()]);tag("YOUR 2026 RACE CAR",341,277);fit(big,bold,roster.slotTeam(roster.playerTeamSlot()).name.toUpperCase(Locale.ROOT),341,305,659,WHITE);
         if(garage!=null){Texture t=garage.image();batch.setColor(Color.WHITE);batch.draw(t,335,H-345-218,677,218,0,0,t.getWidth(),t.getHeight(),false,true);}
-        rect(334,548,679,2,team[3]);txt(tiny,"CAR PROGRAMME  /  "+(career.job<0?"NO ACTIVE PROJECT":Career.PARTS[career.job].toUpperCase(Locale.ROOT)),341,560,GRAY,-1);
+        rect(334,548,679,2,team[roster.playerTeamSlot()]);txt(tiny,"CAR PROGRAMME  /  "+(career.job<0?"NO ACTIVE PROJECT":Career.PARTS[career.job].toUpperCase(Locale.ROOT)),341,560,GRAY,-1);
         rect(1043,257,510,328,CARD);tag("NEXT EVENT",1065,278);fit(big,bold,event.getString("location").toUpperCase(Locale.ROOT)+" GP",1065,306,466,WHITE);
         if(officeTrack==null||officeTrackIndex!=next){officeTrack=new Track(root,event.getString("key"));officeTrackIndex=next;}Track nextTrack=officeTrack;drawMap(nextTrack,null,1074,363,215,154);
         txt(small,"DISTANCE",1321,368,GRAY,-1);txt(bold,f(nextTrack.length/1000)+" KM",1321,393,WHITE,-1);txt(small,"RACE LAPS",1321,447,GRAY,-1);txt(bold,event.getInt("laps")+"",1321,472,WHITE,-1);
         separator(1066,527,465);txt(small,"CONSTRUCTORS",1066,546,GRAY,-1);txt(bold,(career.round==0?"—":"P"+career.constructorRank(teamChoice))+"  /  "+career.constructorPoints(teamChoice)+" PTS",1529,539,GREEN,1);
-        rect(318,601,1235,87,CARD);txt(tiny,"TEAM BRIEFING",338,613,team[3],-1);fit(body,small,career.news,338,640,1190,WHITE);
+        rect(318,601,1235,87,CARD);txt(tiny,"TEAM BRIEFING",338,613,team[roster.playerTeamSlot()],-1);fit(body,small,saveWarning.isEmpty()?career.news:saveWarning,338,640,1190,WHITE);
         primary(career.seasonComplete()?"BEGIN NEXT SEASON":"CONTINUE TO RACE WEEKEND",1101,707,452,53,()->enterWeekend(true));
     }
-    private void officeEngineering(){
-        officeHeading("TECHNICAL DEPARTMENT","Car development","Upgrade components over the season. Projects use your annual spending allowance.");
-        rect(318,258,760,425,BG);tag("DEVELOPMENT PROJECTS",338,274);
-        for(int i=0;i<4;i++){final int n=i;float y=308+i*89;rect(334,y,727,79,CARD);txt(bold,Career.PARTS[i],350,y+7,WHITE,-1);txt(tiny,"SPEC "+(career.parts[i]+1)+"   /   "+(career.job==i?"DUE ROUND "+(career.due+1):"COST "+money(career.cost(i))),351,y+39,career.job==i?GREEN:GRAY,-1);bar(350,y+63,280,career.parts[i]/5f,team[3]);
-            btn(career.job==i?"IN DESIGN":career.parts[i]>=5?"MAX SPEC":"COMMISSION",795,y+15,242,46,career.job==i,()->{if(career.design(n))saveCareer();});}
-        rect(1091,258,462,425,BG);tag("FACILITIES",1110,274);for(int i=0;i<3;i++){final int n=i;float y=308+i*116;rect(1107,y,430,106,CARD);txt(bold,Career.FACILITIES[i],1121,y+7,WHITE,-1);txt(small,"LEVEL "+career.facilities[i]+"   /   "+money(career.facilityCost(i)),1122,y+39,GRAY,-1);btn("UPGRADE",1328,y+59,194,38,false,()->{if(career.upgrade(n))saveCareer();});}
-        rect(318,698,1235,58,CARD);fit(small,tiny,career.news,338,716,1188,WHITE);
+    private void officeEngineering(){officeHeading("TECHNICAL DEPARTMENT","Car development","Upgrade components over the season. Projects use your annual spending allowance.");CareerPanels.officeEngineering(teamView,career,roster,team,this::saveCareer);}
+    private void officePersonnel(){officeHeading("PEOPLE & PERFORMANCE","Driver development","Invest in race engineers, driver coaching and motivation.");CareerPanels.officePersonnel(teamView,career,roster,team,this::saveCareer);}
+    private void officeFinance(){officeHeading("COMMERCIAL OPERATIONS","Finances & sponsors","Balance short-term performance with long-term investment.");CareerPanels.officeFinance(teamView,career,roster,team,this::saveCareer);}
+    private void officeStandings(){officeHeading("SEASON CLASSIFICATION","Championship standings","Scores and finishing positions accumulate after every career Grand Prix.");ClassificationPanels.standings(teamView,career,roster);
     }
-    private void officePersonnel(){
-        officeHeading("PEOPLE & PERFORMANCE","Driver development","Invest in race engineers, driver coaching and motivation.");
-        for(int i=0;i<2;i++){final int n=i;float x=318+i*623;rect(x,260,610,322,CARD);rect(x,260,610,4,team[3]);mark(3,x+21,284,48);
-            txt(big,RaceSim.NAMES[6+i],x+82,276,WHITE,-1);txt(small,"RACE DRIVER  /  #"+RaceSim.NUMBERS[6+i],x+83,325,GRAY,-1);
-            metric("MORALE",career.morale[i]+"%",x+22,375,220,career.morale[i]>=70?GREEN:ORANGE);metric("COACHING","LV "+career.training[i],x+305,375,240,WHITE);
-            bar(x+22,456,566,career.morale[i]/100f,GREEN);btn("COACH DRIVER  /  1.5 M",x+22,510,566,49,false,()->{if(career.coach(n))saveCareer();});}
-        rect(318,598,1235,158,BG);tag("ENGINEERING STAFF",339,617);txt(big,"Engineering group  /  LV "+career.staff,339,645,WHITE,-1);txt(small,"Benefits: faster setup confidence development.",339,702,GRAY,-1);
-        primary("RECRUIT   "+money(2+career.staff*1.5),1150,660,381,53,()->{if(career.hire())saveCareer();});
-    }
-    private void officeFinance(){
-        officeHeading("COMMERCIAL OPERATIONS","Finances & sponsors","Balance short-term performance with long-term investment.");
-        String[] names={"CASH BALANCE","SPENT / ANNUAL CAP","LAST EVENT REVENUE"};String[] vals={money(career.balance),money(career.spent)+" / 95 M",money(career.lastIncome)};
-        for(int i=0;i<3;i++){float x=318+i*415;rect(x,257,405,131,CARD);metric(names[i],vals[i],x+19,276,360,i==0?GREEN:WHITE);}
-        tag("SEASON PARTNER OFFERS",320,412);
-        for(int i=1;i<4;i++){final int n=i;float x=318+(i-1)*415;rect(x,446,405,247,CARD);rect(x,446,405,4,i==career.sponsor?GREEN:LINE);txt(bold,Career.SPONSORS[i],x+16,465,WHITE,-1);txt(big,"+"+new int[]{0,2,3,5}[i]+" M / EVENT",x+16,511,GREEN,-1);txt(small,i==3?"2 M penalty below 12 points":"Guaranteed per-race contribution",x+16,567,GRAY,-1);
-            btn(career.sponsor==i?"SIGNED":career.round>0||career.sponsor!=0?"UNAVAILABLE":"SIGN DEAL",x+16,629,373,46,career.sponsor==i,()->{if(career.sign(n))saveCareer();});}
-        fit(small,tiny,career.news,320,722,1232,GRAY);
-    }
-    private void officeStandings(){
-        officeHeading("SEASON CLASSIFICATION","Championship standings","Scores and finishing positions accumulate after every career Grand Prix.");
-        rect(318,257,569,499,BG);tag("CONSTRUCTORS",337,276);tag("PTS",855,276);
-        int[] teams=career.constructorOrder();for(int i=0;i<11;i++){int id=teams[i];float y=305+i*39;rect(330,y,545,35,id==teamChoice?c("2b4146"):CARD);rect(330,y,4,35,c(RaceSim.ROSTER_COLORS[id]));txt(body,""+(i+1),345,y+6,WHITE,-1);fit(body,small,RaceSim.ROSTER_TEAMS[id],392,y+6,360,WHITE);txt(bold,""+career.constructorPoints(id),860,y+4,WHITE,1);}
-        rect(899,257,654,499,BG);tag("DRIVERS",917,276);tag("PTS",1211,276);tag("DRIVERS",1231,276);tag("PTS",1530,276);
-        int[] drivers=career.driverOrder();for(int i=0;i<22;i++){int id=drivers[i];float x=911+(i/11)*315,y=305+(i%11)*39;rect(x,y,308,35,id/2==teamChoice?c("2b4146"):CARD);rect(x,y,3,35,c(RaceSim.ROSTER_COLORS[id/2]));txt(small,""+(i+1),x+10,y+9,GRAY,-1);fit(body,small,RaceSim.ROSTER_DRIVERS[id],x+45,y+6,205,WHITE);txt(body,""+career.driverPoints[id],x+293,y+6,WHITE,1);}
-    }
-    private void resultOverlay(){
-        hits.clear();rect(0,0,W,H,new Color(0,0,0,.88f));rect(190,55,1220,690,PANEL);rect(190,55,1220,5,GREEN);
-        tag("GRAND PRIX  /  FINAL CLASSIFICATION",216,80);txt(hero,"Race results",214,105,WHITE,-1);
-        btn("CLOSE",1281,83,105,42,false,()->results=false);
-        int points=0;for(int i=0;i<2;i++){int id=6+i,rank=race.rank(id);if(rank<=10)points+=Career.POINTS[rank-1];float x=216+i*590;rect(x,184,578,103,CARD);rect(x,184,5,103,team[3]);txt(big,"P"+rank,x+19,203,WHITE,-1);txt(bold,RaceSim.NAMES[id],x+112,200,WHITE,-1);txt(small,"BEST "+time(race.cars[id].best)+"   /   "+race.cars[id].stops+" STOPS",x+113,238,GRAY,-1);}
-        for(int i=0;i<22;i++){int id=race.order[i];float x=216+(i/11)*590,y=301+(i%11)*31;rect(x,y,578,28,RaceSim.player(id)?c("2b4146"):CARD);rect(x,y,3,28,team[id/2]);txt(small,""+(i+1),x+11,y+5,WHITE,-1);txt(small,RaceSim.NAMES[id],x+61,y+5,WHITE,-1);txt(small,RaceSim.TEAMS[id/2],x+269,y+5,GRAY,-1);txt(small,time(race.cars[id].finish),x+557,y+5,WHITE,1);}
-        txt(bold,points+" TEAM POINTS",216,666,GREEN,-1);if(careerRace)txt(small,"Career saved. Next round is ready.",216,696,GRAY,-1);
-        primary("RETURN TO HEADQUARTERS",1010,663,373,54,()->{results=false;screen=0;headquarters=true;officeTab=0;careerRace=false;prepare();});
+    private void resultOverlay(){ClassificationPanels.results(teamView,race,roster,team,careerRace,saveBlocked,()->results=false,()->{results=false;screen=0;headquarters=true;officeTab=0;careerRace=false;prepare();});
     }
     private void home(){
         rect(0,0,W,H,BG);rect(0,0,W,78,BG);rect(0,76,W,2,LINE);
@@ -237,7 +235,7 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         rect(20,96,260,683,PANEL);rect(20,96,260,4,ACCENT);tag("RACE WEEKEND",37,114);
         String[] descriptions={"Choose event","Practice & balance","Set the grid","Plan the race"};
         for(int i=0;i<4;i++){int j=i;float y=151+i*88;rect(30,y,240,78,homeTab==i?c("473221"):CARD);if(homeTab==i)rect(30,y,5,78,ACCENT);txt(big,String.format(Locale.ROOT,"%02d",i+1),42,y+7,homeTab==i?ACCENT:DIM,-1);txt(bold,PREP[i],92,y+10,WHITE,-1);txt(tiny,descriptions[i],92,y+45,GRAY,-1);click(30,y,240,78,()->homeTab=j);}
-        separator(38,513,222);tag("YOUR TEAM",37,528);rect(36,550,228,37,CARD);rect(36,550,4,37,team[3]);mark(3,47,557,23);fit(bold,small,RaceSim.TEAM_NAMES[3],80,556,160,WHITE);txt(body,">",253,557,ACCENT,1);click(36,550,228,37,()->{if(!careerRace)teamPicker=true;});txt(body,RaceSim.NAMES[6],37,596,WHITE,-1);txt(body,RaceSim.NAMES[7],37,625,WHITE,-1);tag("SEASON RESULTS",37,655);txt(big,savedPoints+" PTS",37,678,ACCENT,-1);btn("RETURN TO HQ",36,725,228,42,false,()->{headquarters=true;officeTab=0;});
+        separator(38,513,222);tag("YOUR TEAM",37,528);rect(36,550,228,37,CARD);rect(36,550,4,37,team[roster.playerTeamSlot()]);mark(roster.playerTeamSlot(),47,557,23);fit(bold,small,roster.slotTeam(roster.playerTeamSlot()).name,80,556,160,WHITE);txt(body,">",253,557,ACCENT,1);click(36,550,228,37,()->{if(!careerRace)teamPicker=true;});txt(body,roster.slotDriver(roster.playerSlot(0)).name,37,596,WHITE,-1);txt(body,roster.slotDriver(roster.playerSlot(1)).name,37,625,WHITE,-1);tag("SEASON RESULTS",37,655);txt(big,savedPoints+" PTS",37,678,ACCENT,-1);btn("RETURN TO HQ",36,725,228,42,false,()->{headquarters=true;officeTab=0;});
         if(homeTab==0)calendarScreen();else if(homeTab==1)setupScreen();else if(homeTab==2)qualifyingScreen();else planScreen(false);
     }
     private void calendarScreen(){
@@ -259,22 +257,14 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         for(int i=0;i<5;i++)labelValue(Weekend.SETUP[i],weekend.practiceDone?weekend.feedback(preDriver,i):"Not tested",1151,467+i*34,381,weekend.practiceDone?WHITE:DIM);
         btn("RUN PRACTICE",320,718,265,45,false,weekend::practice);txt(small,"Simulated feedback changes qualifying pace",604,734,GRAY,-1);primary("NEXT  /  QUALIFYING",1264,715,290,52,()->{if(!weekend.practiceDone)weekend.practice();homeTab=2;});
     }
-    private void qualifyingScreen(){
-        rect(294,96,1285,683,PANEL);tag("WEEKEND  /  QUALIFYING",321,117);txt(hero,"Set the starting grid",320,146,WHITE,-1);
-        btn(weekend.qualified?"RUN AGAIN":"SIMULATE QUALIFYING",1254,159,298,49,false,weekend::qualify);
-        rect(321,224,1232,490,CARD);
-        for(int page=0;page<2;page++){float x=340+page*608;String[] h={"POS","DRIVER","TEAM","BEST LAP","DELTA"};float[] xx={0,57,234,342,490};for(int i=0;i<h.length;i++)tag(h[i],x+xx[i],246);
-            for(int r=0;r<11;r++){int pos=r+page*11,id=weekend.grid[pos];float y=279+r*37;rect(x-5,y,590,33,RaceSim.player(id)?c("294450"):r%2==0?PANEL:CARD);rect(x-5,y,4,33,team[id/2]);txt(body,String.format(Locale.ROOT,"%02d",pos+1),x+4,y+6,WHITE,-1);txt(body,RaceSim.NAMES[id],x+57,y+6,WHITE,-1);txt(small,RaceSim.TEAMS[id/2],x+234,y+9,GRAY,-1);txt(body,weekend.qualified?time(weekend.qualifying[id]):"– : –",x+342,y+6,WHITE,-1);txt(small,weekend.qualified?(pos==0?"POLE":gap(weekend.qualifying[id]-weekend.qualifying[weekend.grid[0]])):"—",x+490,y+9,weekend.qualified&&pos==0?ACCENT:GRAY,-1);}
-        }
-        txt(small,weekend.qualified?"Starting grid saved. Car balance and driver performance determined lap times.":"Simulate qualifying to determine grid positions.",321,742,GRAY,-1);
-        primary("NEXT  /  RACE PLAN",1264,720,288,49,()->{if(!weekend.qualified)weekend.qualify();homeTab=3;});
+    private void qualifyingScreen(){ClassificationPanels.qualifying(teamView,weekend,roster,team,()->{if(!weekend.qualified)weekend.qualify();homeTab=3;});
     }
     private void planScreen(boolean live){
         float x=live?236:294,y=live?92:96,w=live?1343:1285,h=live?687:683;
         rect(x,y,w,h,PANEL);tag(live?"RACE CONTROL  /  STRATEGY EDITOR":"PRE-RACE  /  STRATEGY",x+24,y+17);
         txt(big,live?"Review and revise stint plans":"Build your race strategy",x+23,y+44,WHITE,-1);
         driverSwitch(x+24,y+94,w-48,preDriver,j->preDriver=j);
-        Weekend.Driver a=weekend.drivers[preDriver];RaceSim.Car car=live?race.cars[6+preDriver]:null;int current=live?car.lap+1:0;float timelineX=x+28,timelineW=w-56;
+        Weekend.Driver a=weekend.drivers[preDriver];RaceSim.Car car=live?race.cars[roster.playerSlot(preDriver)]:null;int current=live?car.lap+1:0;float timelineX=x+28,timelineW=w-56;
         compareStints(x+24,y+147,w-48,126,live);
         float l=x+24,top=y+284;rect(l,top,w-48,220,CARD);
         String[] cols={"STINT","COMPOUND","START LAP","BOX LAP","WEAR AT END"};float[] px={l+15,l+121,l+345,l+550,l+853};for(int i=0;i<cols.length;i++)tag(cols[i],px[i],top+14);
@@ -303,7 +293,7 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         for(int d=0;d<2;d++){
             Weekend.Driver a=weekend.drivers[d];float yy=gy+d*36;
             rect(x+10,yy-1,137,30,d==preDriver?c("513722"):PANEL);if(d==preDriver)rect(x+10,yy,3,29,ACCENT);
-            txt(body,driverCode(d+6),x+18,yy+4,WHITE,-1);txt(tiny,"#"+RaceSim.NUMBERS[d+6],x+130,yy+9,GRAY,1);
+            txt(body,driverCode(roster.playerSlot(d)),x+18,yy+4,WHITE,-1);txt(tiny,"#"+roster.slotDriver(roster.playerSlot(d)).number,x+130,yy+9,GRAY,1);
             int nn=weekend.laps;
             for(int j=0;j<=a.stops;j++){
                 int start=a.boxLap[j],end=j==a.stops?nn:a.boxLap[j+1];float sx=gx+gw*start/nn,sw=gw*(end-start)/nn;
@@ -312,7 +302,7 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
                 else if(sw>25)txt(tiny,RaceSim.TYRE_LETTERS[a.compound[j]],sx+sw/2,yy+7,BG,0);
                 if(j>0)rect(sx-1,yy,2,27,WHITE);
             }
-            if(live){float xx=gx+gw*RaceSim.clamp(race.cars[d+6].d/track.length/nn,0,1);rect(xx-1,yy-1,3,29,WHITE);}
+            if(live){float xx=gx+gw*RaceSim.clamp(race.cars[roster.playerSlot(d)].d/track.length/nn,0,1);rect(xx-1,yy-1,3,29,WHITE);}
             txt(small,time(weekend.projectedTime(d)),x+w-13,yy+4,WHITE,1);click(x+10,yy-2,w-20,30,()->preDriver=a==weekend.drivers[0]?0:1);
         }
         for(int n=0;n<=weekend.laps;n+=Math.max(1,weekend.laps/12)){float xx=gx+gw*n/weekend.laps;rect(xx,gy+66,1,4,GRAY);txt(tiny,"L"+n,xx,gy+71,GRAY,0);}
@@ -323,14 +313,14 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         rect(0,0,W,78,BG);rect(0,76,W,2,LINE);
         rect(15,13,7,42,ACCENT);txt(big,"PITWALL",31,8,WHITE,-1);txt(tiny,"GRIDFORGE  /  LIVE",34,51,GRAY,-1);
         int lap=Math.min(race.laps,Math.max(1,(int)race.leaderLap()+1));
-        float x=218;rect(x,13,3,48,team[3]);fit(bold,body,track.location.toUpperCase(Locale.ROOT)+" GRAND PRIX",x+14,10,345,WHITE);
+        float x=218;rect(x,13,3,48,team[roster.playerTeamSlot()]);fit(bold,body,track.location.toUpperCase(Locale.ROOT)+" GRAND PRIX",x+14,10,345,WHITE);
         txt(body,"LAP "+lap+" / "+race.laps,x+14,42,WHITE,-1);txt(small,elapsed(race.time),x+182,46,GRAY,-1);
         String[] nav={"LIVE","STRATEGY","TIMING","TELEMETRY","DIRECTOR"};
-        for(int i=0;i<nav.length;i++){int j=i;float xx=590+i*108;rect(xx,14,104,49,tab==i?CARD:BG);if(tab==i){rect(xx,60,104,3,ACCENT);rect(xx,14,3,49,ACCENT);}txt(small,nav[i],xx+52,31,tab==i?ACCENT:WHITE,0);click(xx,14,104,51,()->{tab=j;if(j==1||j==3)preDriver=controlDriver-6;});}
+        for(int i=0;i<nav.length;i++){int j=i;float xx=590+i*108;rect(xx,14,104,49,tab==i?CARD:BG);if(tab==i){rect(xx,60,104,3,ACCENT);rect(xx,14,3,49,ACCENT);}txt(small,nav[i],xx+52,31,tab==i?ACCENT:WHITE,0);click(xx,14,104,51,()->{tab=j;if(j==1||j==3)preDriver=(controlDriver==roster.playerSlot(0)?0:1);});}
         btn("SETTINGS",1136,15,130,46,false,()->{speed=0;settings=true;});
         btn(race.complete?"RESULT":"EXIT",1272,15,78,46,false,()->{speed=0;if(race.complete)results=true;else confirmLeave=true;});
         pill(race.complete?"FINISHED":speed==0?"PAUSED":"LIVE",1361,23,102,race.complete?WHITE:speed==0?YELLOW:GREEN);
-        if(showFPS)txt(small,Math.round(fps)+" FPS",1582,18,GRAY,1);
+        if(showFPS){txt(small,Math.round(profiler.fps())+" FPS",1582,18,GRAY,1);click(1470,10,122,58,()->profilerOpen=!profilerOpen);}
         txt(tiny,QUAL[quality]+" / "+actualScale+"%",1582,45,GRAY,1);
         if(tab==0){raceView();if(!hideRaceHud){hudTower();hudIntel();}driverDeck();}
         else{tower();if(tab==1)planScreen(true);else if(tab==2)timing();else if(tab==3)telemetry();else director();}
@@ -339,7 +329,7 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
     private void worldImage(){
         if(worldFbo!=null){Texture t=worldFbo.getColorBufferTexture();batch.setColor(Color.WHITE);batch.draw(t,VX,H-VY-VH,VW,VH,0,0,t.getWidth(),t.getHeight(),false,true);}else rect(VX,VY,VW,VH,BG);
     }
-    private String driverCode(int id){String n=RaceSim.NAMES[id].substring(RaceSim.NAMES[id].lastIndexOf(" ")+1).toUpperCase(Locale.ROOT);return n.substring(0,Math.min(n.length(),3));}
+    private String driverCode(int id){String n=roster.slotDriver(id).name.substring(roster.slotDriver(id).name.lastIndexOf(" ")+1).toUpperCase(Locale.ROOT);return n.substring(0,Math.min(n.length(),3));}
     private String timingValue(RaceSim.Car car,int pos){
         return car.finish>0?"FIN":car.pit>=2?"PIT":timingMetric==0?(pos==0?"LEADER":gap(car.gapLeader)):timingMetric==1?(pos==0?"—":gap(car.interval)):timingMetric==2?Math.round(car.wear)+"%":car.best>0?f(car.best):"—";
     }
@@ -347,15 +337,15 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         float x=14,y=89,w=239;rect(x,y,w,427,GLASS);rect(x,y,4,427,WHITE);txt(bold,"TIMING",x+11,y+8,WHITE,-1);
         btn(new String[]{"GAP","INT","TYRE","BEST"}[timingMetric],x+160,y+6,72,34,false,()->timingMetric=(timingMetric+1)%4);
         txt(tiny,"POS",x+11,y+49,GRAY,-1);txt(tiny,"DRIVER",x+69,y+49,GRAY,-1);txt(tiny,"TYRE",x+148,y+49,GRAY,-1);txt(tiny,"DATA",x+w-11,y+49,GRAY,1);
-        for(int i=0;i<11;i++){
-            int rank=timingPage*11+i,id=race.order[rank];RaceSim.Car a=race.cars[id];float yy=y+69+i*29;
-            rect(x+6,yy,w-12,27,id==cameraDriver?c("684027"):RaceSim.player(id)?c("24443e"):i%2==0?c("292d32"):c("1b2025"));
+        for(int i=0;i<roster.tuning.pageSize&&TimingPagination.start(timingPage,roster.tuning.pageSize)+i<race.order.length;i++){
+            int rank=TimingPagination.start(timingPage,roster.tuning.pageSize)+i,id=race.order[rank];RaceSim.Car a=race.cars[id];float yy=y+69+i*29;
+            rect(x+6,yy,w-12,27,id==cameraDriver?c("684027"):roster.isPlayer(id)?c("24443e"):i%2==0?c("292d32"):c("1b2025"));
             rect(x+6,yy,4,27,team[id/2]);txt(body,""+(rank+1),x+14,yy+2,WHITE,-1);
             mark(id/2,x+50,yy+3,21);txt(body,driverCode(id),x+77,yy+2,WHITE,-1);tyre(a.tyre,x+146,yy+3,21);
             txt(small,timingValue(a,rank),x+w-12,yy+5,a.pit>=2?ORANGE:WHITE,1);
-            click(x+6,yy,w-12,27,()->{cameraDriver=id;if(RaceSim.player(id))controlDriver=id;});
+            click(x+6,yy,w-12,27,()->{cameraDriver=id;if(roster.isPlayer(id))controlDriver=id;});
         }
-        btn(timingPage==0?"P1–11  /  NEXT":"P12–22  /  BACK",x+8,y+391,w-16,29,false,()->timingPage=1-timingPage);
+        btn(TimingPagination.label(race.order.length,timingPage,roster.tuning.pageSize)+" / NEXT",x+8,y+391,w-16,29,false,()->timingPage=TimingPagination.next(race.order.length,timingPage,roster.tuning.pageSize));
     }
     private void hudIntel(){
         float x=1324,y=89,w=262;rect(x,y,w,427,GLASS);rect(x+w-4,y,4,427,WHITE);
@@ -374,8 +364,8 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         RaceSim.Car a=race.cars[cameraDriver];
         float bx=hideRaceHud?16:268,by=91;
         rect(bx,by,282,62,GLASS);rect(bx,by,5,62,team[a.id/2]);
-        txt(tiny,"ON CAMERA  /  #"+RaceSim.NUMBERS[a.id],bx+14,by+8,GRAY,-1);
-        txt(bold,RaceSim.NAMES[a.id],bx+14,by+28,WHITE,-1);
+        txt(tiny,"ON CAMERA  /  #"+roster.slotDriver(a.id).number,bx+14,by+8,GRAY,-1);
+        txt(bold,roster.slotDriver(a.id).name,bx+14,by+28,WHITE,-1);
         txt(big,"P"+race.rank(a.id),bx+267,by+15,WHITE,1);
         float cx=hideRaceHud?1001:808;
         rect(cx-7,by-1,hideRaceHud?580:500,47,GLASS);
@@ -392,10 +382,10 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
     private void tower(){
         rect(13,92,211,687,PANEL);tag("LIVE TIMING",25,105);btn(new String[]{"GAP","INT","TYRE","BEST"}[timingMetric],139,99,73,34,false,()->timingMetric=(timingMetric+1)%4);
         txt(tiny,"POS",25,143,GRAY,-1);txt(tiny,"DRIVER",59,143,GRAY,-1);txt(tiny,"TYRE",152,143,GRAY,0);txt(tiny,new String[]{"GAP","INT","WEAR","BEST"}[timingMetric],214,143,GRAY,1);
-        for(int r=0;r<22;r++){int id=race.order[r];RaceSim.Car car=race.cars[id];float y=162+r*27.35f;rect(17,y,203,25,id==cameraDriver?c("37586a"):RaceSim.player(id)?c("1c4249"):r%2==0?CARD:PANEL);rect(17,y,4,25,team[id/2]);
-            txt(body,String.format(Locale.ROOT,"%02d",r+1),26,y+1,WHITE,-1);String[] n=RaceSim.NAMES[id].split(" ");String shortName=n[n.length-1].toUpperCase(Locale.ROOT);if(shortName.length()>5)shortName=shortName.substring(0,5);mark(id/2,60,y+3,20);txt(body,shortName.substring(0,Math.min(3,shortName.length())),86,y+1,WHITE,-1);tyre(car.tyre,139,y+3,21);
+        for(int r=0;r<race.order.length;r++){int id=race.order[r];RaceSim.Car car=race.cars[id];float step=roster.custom()?24.8f:27.35f,y=162+r*step;rect(17,y,203,step-2,id==cameraDriver?c("37586a"):roster.isPlayer(id)?c("1c4249"):r%2==0?CARD:PANEL);rect(17,y,4,step-2,team[id/2]);
+            txt(body,String.format(Locale.ROOT,"%02d",r+1),26,y+1,WHITE,-1);String[] n=roster.slotDriver(id).name.split(" ");String shortName=n[n.length-1].toUpperCase(Locale.ROOT);if(shortName.length()>5)shortName=shortName.substring(0,5);mark(id/2,60,y+3,20);txt(body,shortName.substring(0,Math.min(3,shortName.length())),86,y+1,WHITE,-1);tyre(car.tyre,139,y+3,21);
             String value=car.finish>0?"FIN":car.pit>=2?"PIT":timingMetric==0?(r==0?"LEAD":gap(car.gapLeader)):timingMetric==1?(r==0?"—":gap(car.interval)):timingMetric==2?Math.round(car.wear)+"%":car.best>0?f(car.best):"—";
-            txt(tiny,value,214,y+6,car.pit>=2?ORANGE:WHITE,1);click(17,y,203,25,()->{cameraDriver=id;tab=0;if(RaceSim.player(id))controlDriver=id;});
+            txt(tiny,value,214,y+6,car.pit>=2?ORANGE:WHITE,1);click(17,y,203,step-2,()->{cameraDriver=id;tab=0;if(roster.isPlayer(id))controlDriver=id;});
         }
         txt(tiny,"TAP A DRIVER TO FOLLOW",118,766,DIM,0);
     }
@@ -405,7 +395,7 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         float scale=Math.min(w/(maxX-minX),h/(maxZ-minZ))*.94f,ox=x+(w-(maxX-minX)*scale)/2,oy=y+(h-(maxZ-minZ)*scale)/2;
         for(int i=0;i<t.n;i+=3){Vector3 a=t.path[i],b=t.path[(i+3)%t.n];Color sector=i<t.n/3?GRAY:i<2*t.n/3?c("899fba"):c("637b99");line(ox+(a.x-minX)*scale,oy+(a.z-minZ)*scale,ox+(b.x-minX)*scale,oy+(b.z-minZ)*scale,3.2f,sector);}
         Vector3 start=t.path[0];rect(ox+(start.x-minX)*scale-3,oy+(start.z-minZ)*scale-3,6,6,WHITE);
-        if(sim!=null){Vector3 out=new Vector3();for(RaceSim.Car car:sim.cars){t.point(car.d,out);float px=ox+(out.x-minX)*scale,py=oy+(out.z-minZ)*scale,sz=RaceSim.player(car.id)?9:4.5f;rect(px-sz/2,py-sz/2,sz,sz,team[car.id/2]);if(car.id==cameraDriver)outline(px-sz/2-2,py-sz/2-2,sz+4,sz+4,WHITE);}}
+        if(sim!=null){Vector3 out=new Vector3();for(RaceSim.Car car:sim.cars){t.point(car.d,out);float px=ox+(out.x-minX)*scale,py=oy+(out.z-minZ)*scale,sz=roster.isPlayer(car.id)?9:4.5f;rect(px-sz/2,py-sz/2,sz,sz,team[car.id/2]);if(car.id==cameraDriver)outline(px-sz/2-2,py-sz/2-2,sz+4,sz+4,WHITE);}}
     }
     private int rejoin(RaceSim.Car a){float d=a.d-race.pitLoss()*Math.max(45,a.speed);int r=1;for(RaceSim.Car car:race.cars)if(car.id!=a.id&&car.d>d)r++;return r;}
     private void commandButton(String label,float x,float y,float w,float h,boolean active,Color tone,Runnable action){
@@ -417,12 +407,12 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         for(int i=0;i<2;i++)driverCard(i,12+i*792,541,784,234);
     }
     private void driverCard(int slot,float x,float y,float w,float h){
-        final int id=6+slot;RaceSim.Car a=race.cars[id];
+        final int id=roster.playerSlot(slot);RaceSim.Car a=race.cars[id];
         Color tint=team[id/2];boolean selected=controlDriver==id;rect(x,y,w,h,PANEL);
         outline(x,y,w,h,selected?ACCENT:LINE);rect(x,y,w,3,tint);rect(x+1,y+3,77,72,selected?c("503a2b"):CARD);
-        txt(big,"P"+race.rank(id),x+39,y+13,WHITE,0);txt(tiny,"#"+RaceSim.NUMBERS[id],x+39,y+51,GRAY,0);
-        mark(id/2,x+90,y+14,31);fit(bold,body,RaceSim.NAMES[id],x+131,y+12,190,WHITE);
-        txt(tiny,RaceSim.TEAM_NAMES[id/2].toUpperCase(Locale.ROOT),x+131,y+43,GRAY,-1);
+        txt(big,"P"+race.rank(id),x+39,y+13,WHITE,0);txt(tiny,"#"+roster.slotDriver(id).number,x+39,y+51,GRAY,0);
+        mark(id/2,x+90,y+14,31);fit(bold,body,roster.slotDriver(id).name,x+131,y+12,190,WHITE);
+        txt(tiny,roster.slotTeam(id/2).name.toUpperCase(Locale.ROOT),x+131,y+43,GRAY,-1);
         float[] mp={x+335,x+483,x+631};
         String[] labs={"TYRE LIFE","FUEL DELTA","ERS CHARGE"};String[] vals={Math.round(a.wear)+"%",(race.fuelDelta(a)>=0?"+":"")+f(race.fuelDelta(a))+" LAP",Math.round(a.energy)+"%"};
         float[] vs={a.wear/100,a.fuel/Math.max(1,a.startFuel),a.energy/100};Color[] tones={tc[a.tyre],race.fuelDelta(a)<0?RED:GREEN,BLUE};
@@ -468,13 +458,13 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
     }
     private void timing(){
         float x=236,y=92,w=1343;rect(x,y,w,687,PANEL);tag("LIVE TIMING / FULL RACE FIELD",x+21,y+18);txt(big,"Classification & sector analysis",x+21,y+44,WHITE,-1);
-        btn("P1–11",x+w-220,y+28,93,43,timingPage==0,()->timingPage=0);btn("P12–22",x+w-116,y+28,102,43,timingPage==1,()->timingPage=1);
+        for(int page=0;page<TimingPagination.count(race.order.length,roster.tuning.pageSize);page++){final int n=page;float bx=x+w-12-(TimingPagination.count(race.order.length,roster.tuning.pageSize)-page)*108;btn(TimingPagination.label(race.order.length,page,roster.tuning.pageSize),bx,y+28,102,43,timingPage==page,()->timingPage=n);}
         float[] xx={x+26,x+92,x+268,x+372,x+470,x+606,x+741,x+846,x+951,x+1053,x+1190};String[] head={"POS","DRIVER","GAP","INT","LAST LAP","BEST LAP","SECTOR 1","SECTOR 2","SECTOR 3","TYRE","STOPS"};
         for(int i=0;i<head.length;i++)tag(head[i],xx[i],y+106);
         float[] fastest={Float.MAX_VALUE,Float.MAX_VALUE,Float.MAX_VALUE};float best=Float.MAX_VALUE;
         for(RaceSim.Car a:race.cars){if(a.best>0)best=Math.min(best,a.best);for(int s=0;s<3;s++)if(a.sectors[s]>0)fastest[s]=Math.min(fastest[s],a.sectors[s]);}
-        for(int n=0;n<11;n++){int r=timingPage*11+n,id=race.order[r];RaceSim.Car a=race.cars[id];float yy=y+141+n*44;rect(x+16,yy,w-32,40,RaceSim.player(id)?c("1d424a"):n%2==0?CARD:PANEL);rect(x+16,yy,4,40,team[id/2]);
-            String[] vals={""+(r+1),RaceSim.NAMES[id],r==0?"LEAD":gap(a.gapLeader),r==0?"—":gap(a.interval),time(a.last),time(a.best),a.sectors[0]>0?f(a.sectors[0]):"—",a.sectors[1]>0?f(a.sectors[1]):"—",a.sectors[2]>0?f(a.sectors[2]):"—",RaceSim.TYRE_LETTERS[a.tyre]+"   "+Math.round(a.wear)+"%",""+a.stops};
+        for(int n=0;n<roster.tuning.pageSize&&TimingPagination.start(timingPage,roster.tuning.pageSize)+n<race.order.length;n++){int r=TimingPagination.start(timingPage,roster.tuning.pageSize)+n,id=race.order[r];RaceSim.Car a=race.cars[id];float yy=y+141+n*44;rect(x+16,yy,w-32,40,roster.isPlayer(id)?c("1d424a"):n%2==0?CARD:PANEL);rect(x+16,yy,4,40,team[id/2]);
+            String[] vals={""+(r+1),roster.slotDriver(id).name,r==0?"LEAD":gap(a.gapLeader),r==0?"—":gap(a.interval),time(a.last),time(a.best),a.sectors[0]>0?f(a.sectors[0]):"—",a.sectors[1]>0?f(a.sectors[1]):"—",a.sectors[2]>0?f(a.sectors[2]):"—",RaceSim.TYRE_LETTERS[a.tyre]+"   "+Math.round(a.wear)+"%",""+a.stops};
             for(int j=0;j<vals.length;j++){Color col=j==9?tc[a.tyre]:j==5&&a.best==best?ACCENT:j>=6&&j<=8&&a.sectors[j-6]==fastest[j-6]?ACCENT:WHITE;txt(body,vals[j],xx[j],yy+10,col,-1);}
             click(x+16,yy,w-32,40,()->{cameraDriver=id;tab=0;});
         }
@@ -490,7 +480,7 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
             rect(left+10,yy,780,40,shown%2==0?PANEL:CARD);rect(left+10,yy,3,40,col);
             txt(small,"L"+e.lap,left+22,yy+10,WHITE,-1);txt(tiny,elapsed(e.time),left+71,yy+13,GRAY,-1);txt(tiny,e.type,left+136,yy+13,col,-1);
             fit(body,small,e.text,left+231,yy+8,548,WHITE);
-            if(e.car>=0)click(left+10,yy,780,40,()->{cameraDriver=e.car;tab=0;if(RaceSim.player(e.car))controlDriver=e.car;});
+            if(e.car>=0)click(left+10,yy,780,40,()->{cameraDriver=e.car;tab=0;if(roster.isPlayer(e.car))controlDriver=e.car;});
         }
         float r=x+834;rect(r,top,487,218,CARD);tag("WEATHER OUTLOOK / ESTIMATE",r+15,top+15);
         labelValue("Track water",Math.round(race.wetness*100)+"%",r+15,top+49,454,BLUE);
@@ -502,8 +492,8 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         }
         float now=gx+454*RaceSim.clamp(race.leaderLap()/race.laps,0,1);rect(now,gy-6,2,54,WHITE);txt(tiny,"WHITE LINE = CURRENT LAP",gx,top+193,GRAY,-1);
         rect(r,top+229,487,321,CARD);tag("TEAM ENGINEER / DECISION SUPPORT",r+15,top+245);
-        for(int i=0;i<2;i++){int id=6+i;RaceSim.Car a=race.cars[id];float yy=top+279+i*108;
-            rect(r+12,yy,463,101,PANEL);mark(id/2,r+23,yy+9,25);txt(bold,RaceSim.NAMES[id],r+59,yy+8,WHITE,-1);
+        for(int i=0;i<2;i++){int id=roster.playerSlot(i);RaceSim.Car a=race.cars[id];float yy=top+279+i*108;
+            rect(r+12,yy,463,101,PANEL);mark(id/2,r+23,yy+9,25);txt(bold,roster.slotDriver(id).name,r+59,yy+8,WHITE,-1);
             txt(small,"P"+race.rank(id)+"  •  "+Math.round(a.condition)+"% CAR",r+463,yy+14,GRAY,1);
             fit(body,small,advice(a),r+23,yy+43,444,ACCENT);
             txt(tiny,"PIT: P"+rejoin(a)+"  /  TYRE LIFE: "+f(race.estimatedLife(a))+" LAPS",r+23,yy+76,GRAY,-1);
@@ -512,7 +502,7 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
     }
     private void telemetry(){
         float x=236,y=92,w=1343;rect(x,y,w,687,PANEL);tag("RACE ENGINEERING / TELEMETRY",x+22,y+18);txt(big,"Driver performance analysis",x+22,y+45,WHITE,-1);driverSwitch(x+22,y+93,w-44,preDriver,i->preDriver=i);
-        RaceSim.Car a=race.cars[6+preDriver];float top=y+151;rect(x+22,top,401,104,CARD);metric("CURRENT TYRE",Math.round(a.wear)+"%",x+40,top+14,180,tc[a.tyre]);metric("TEMP",Math.round(a.temp)+"°C",x+235,top+14,160,WHITE);
+        RaceSim.Car a=race.cars[roster.playerSlot(preDriver)];float top=y+151;rect(x+22,top,401,104,CARD);metric("CURRENT TYRE",Math.round(a.wear)+"%",x+40,top+14,180,tc[a.tyre]);metric("TEMP",Math.round(a.temp)+"°C",x+235,top+14,160,WHITE);
         rect(x+434,top,433,104,CARD);metric("FUEL REMAINING",f(a.fuel)+"kg",x+451,top+14,215,WHITE);metric("BATTERY",Math.round(a.energy)+"%",x+681,top+14,170,ACCENT);
         rect(x+878,top,443,104,CARD);metric("PERSONAL BEST",time(a.best),x+895,top+14,210,WHITE);metric("CONFIDENCE",Math.round(a.confidence*100)+"%",x+1137,top+14,170,ACCENT);
         graph(a,"LAP TIMES",a.lapTimes,x+22,y+270,640,190,BLUE, false);
@@ -528,46 +518,45 @@ public final class PitwallGame extends ApplicationAdapter implements InputProces
         float prevX=0,prevY=0;for(int i=1;i<=n;i++){float xx=gx+gw*(i-1)/(n-1),yy=gy+gh*(1-(data[i]-min)/(max-min));if(i>1)line(prevX,prevY,xx,yy,3,col);rect(xx-2,yy-2,4,4,col);prevX=xx;prevY=yy;}
         txt(tiny,"L1",gx,gy+gh+6,GRAY,0);txt(tiny,"L"+n,gx+gw,gy+gh+6,GRAY,0);
     }
+    private void profilerOverlay(){ProfilerPanel.draw(teamView,profiler,roster.carCount(),QUAL[quality],actualScale,()->profilerOpen=false);}
     private void chooseTeam(int id){
-        if(id!=teamChoice){teamChoice=id;careerRace=false;career=Career.decode(teamChoice,calendar.size,preview?"":prefs.getString("career-"+teamChoice,""));RaceSim.selectTeam(id);for(int i=0;i<11;i++)team[i]=c(RaceSim.COLORS[i]);if(renderer!=null){renderer.dispose();renderer=null;}prepare();prefs.putInteger("teamChoice",id).flush();}
+        if(id!=teamChoice){careerRace=false;openCareer(id);if(renderer!=null){renderer.dispose();renderer=null;}prepare();if(!preview)prefs.putInteger("teamChoice",id).flush();}
         teamPicker=false;
     }
     private void teamOverlay(){
-        hits.clear();rect(0,0,W,H,new Color(0,0,0,.84f));float x=194,y=70,w=1212,h=663;
-        rect(x,y,w,h,PANEL);rect(x,y,w,5,ACCENT);tag("2026 OPENING-SEASON ROSTER",x+25,y+20);txt(hero,"Choose your race team",x+25,y+46,WHITE,-1);
-        btn("CLOSE",x+w-128,y+21,103,42,false,()->teamPicker=false);
-        for(int i=0;i<11;i++){int id=i;float xx=x+25+(i%2)*587,yy=y+121+(i/2)*77;Color t=c(RaceSim.ROSTER_COLORS[i]);
-            rect(xx,yy,575,69,i==teamChoice?c("29434a"):CARD);rect(xx,yy,5,69,t);outline(xx,yy,575,69,i==teamChoice?ACCENT:LINE);
-            txt(bold,RaceSim.ROSTER_TEAMS[i],xx+17,yy+7,WHITE,-1);txt(small,RaceSim.ROSTER_CODES[i],xx+552,yy+12,t,1);
-            txt(small,"#"+RaceSim.ROSTER_NUMBERS[i*2]+"  "+RaceSim.ROSTER_DRIVERS[i*2]+"     /     #"+RaceSim.ROSTER_NUMBERS[i*2+1]+"  "+RaceSim.ROSTER_DRIVERS[i*2+1],xx+17,yy+40,GRAY,-1);
-            click(xx,yy,575,69,()->chooseTeam(id));
-        }
-        txt(small,"Simulation only. Names and numbers are factual roster data; no licensed team artwork.",x+25,y+626,GRAY,-1);
+        teamPanel.draw(teamView,standard,customTeam,teamChoice,profileError,this::chooseTeam,this::createCustomTeam,()->teamPicker=false);
     }
+    private void createCustomTeam(SeasonRoster.Team custom){
+        SeasonRoster candidate=standard.withCustom(custom);
+        if(!preview)saves.writeCustom(candidate);customTeam=custom;chooseTeam(11);
+    }
+    private final CareerPanels.View teamView=new CareerPanels.View(){
+        public void clearHits(){hits.clear();}
+        public void rect(float x,float y,float w,float h,Color color){PitwallGame.this.rect(x,y,w,h,color);}
+        public void outline(float x,float y,float w,float h,Color color){PitwallGame.this.outline(x,y,w,h,color);}
+        public void text(String size,String s,float x,float y,Color color,int align){BitmapFont f=switch(size){case "hero"->hero;case "big"->big;case "bold"->bold;case "body"->body;case "tiny"->tiny;default->small;};txt(f,s,x,y,color,align);}
+        public void fit(String s,float x,float y,float width,Color color){PitwallGame.this.fit(bold,small,s,x,y,width,color);}
+        public void button(String s,float x,float y,float w,float h,boolean active,Runnable action){btn(s,x,y,w,h,active,action);}
+        public void click(float x,float y,float w,float h,Runnable action){PitwallGame.this.click(x,y,w,h,action);}
+        public void tag(String s,float x,float y){PitwallGame.this.tag(s,x,y);}
+        public void primary(String s,float x,float y,float w,float h,Runnable action){PitwallGame.this.primary(s,x,y,w,h,action);}
+        public String time(float s){return PitwallGame.this.time(s);}
+        public String gap(float s){return PitwallGame.this.gap(s);}
+        public String money(double amount){return PitwallGame.this.money(amount);}
+        public void bar(float x,float y,float w,float val,Color color){PitwallGame.this.bar(x,y,w,val,color);}
+        public void metric(String label,String value,float x,float y,float w,Color color){PitwallGame.this.metric(label,value,x,y,w,color);}
+        public void mark(int id,float x,float y,float size){PitwallGame.this.mark(id,x,y,size);}
+    };
     private void saveSettings(){prefs.putInteger("quality",quality).putInteger("frameCap",frameCap).putInteger("renderScale",renderScale).putBoolean("adaptive",adaptive).putBoolean("showFPS",showFPS).putBoolean("autoPause",autoPause).flush();}
-    private void settingsOverlay(){
-        hits.clear();rect(0,0,W,H,new Color(0,0,0,.78f));float x=251,y=88,w=1098,h=624;rect(x,y,w,h,PANEL);rect(x,y,w,5,ACCENT);
-        tag("PREFERENCES / LOCAL DEVICE",x+27,y+22);txt(hero,"Game settings",x+27,y+49,WHITE,-1);btn("CLOSE",x+w-140,y+25,113,45,false,()->settings=false);
-        float a=x+30,b=x+420;separator(a,y+135,w-60);
-        tag("GRAPHICS PRESET",a,y+157);txt(small,"Track detail and near-car model complexity",a,y+185,GRAY,-1);
-        for(int i=0;i<3;i++){int j=i;btn(QUAL[i],b+i*207,y+151,197,48,quality==i,()->{quality=j;saveSettings();});}
-        separator(a,y+218,w-60);tag("FRAME RATE TARGET",a,y+238);txt(small,"Target only; depends on device & temperature",a,y+267,GRAY,-1);
-        for(int i=0;i<2;i++){int n=i==0?30:60;btn(n+" FPS",b+i*207,y+231,197,48,frameCap==n,()->{frameCap=n;Gdx.graphics.setForegroundFPS(n);saveSettings();});}
-        separator(a,y+298,w-60);tag("3D RENDER SCALE",a,y+321);txt(small,"Interface remains full-resolution",a,y+349,GRAY,-1);
-        for(int i=0;i<3;i++){int n=new int[]{70,85,100}[i];btn(n+"%",b+i*207,y+311,197,48,renderScale==n,()->{renderScale=n;actualScale=n;saveSettings();});}
-        separator(a,y+379,w-60);tag("PERFORMANCE",a,y+397);txt(small,"Adaptive scale lowers 3D load under pressure",a,y+427,GRAY,-1);
-        btn(adaptive?"ADAPTIVE: ON":"ADAPTIVE: OFF",b,y+392,295,48,adaptive,()->{adaptive=!adaptive;actualScale=renderScale;saveSettings();});
-        btn(showFPS?"FPS HUD: ON":"FPS HUD: OFF",b+311,y+392,295,48,showFPS,()->{showFPS=!showFPS;saveSettings();});
-        separator(a,y+461,w-60);tag("RACE ASSIST",a,y+481);txt(small,"Pause when an auto strategy calls for a pit stop",a,y+510,GRAY,-1);
-        btn(autoPause?"PAUSE ON BOX: ON":"PAUSE ON BOX: OFF",b,y+472,606,48,autoPause,()->{autoPause=!autoPause;saveSettings();});
-        primary("APPLY & RETURN",x+w-289,y+h-71,261,47,()->{saveSettings();settings=false;});
-        txt(small,"Graphics settings take effect immediately.",a,y+h-51,GRAY,-1);
-    }
+    private void settingsOverlay(){SettingsPanel.draw(teamView,quality,frameCap,renderScale,adaptive,showFPS,autoPause,
+        j->{quality=j;saveSettings();},n->{frameCap=n;Gdx.graphics.setForegroundFPS(n);saveSettings();},n->{renderScale=n;actualScale=n;saveSettings();},
+        ()->{adaptive=!adaptive;actualScale=renderScale;saveSettings();},()->{showFPS=!showFPS;saveSettings();},()->{autoPause=!autoPause;saveSettings();},
+        ()->settings=false,()->{saveSettings();settings=false;});}
     private void leaveOverlay(){hits.clear();rect(0,0,W,H,new Color(0,0,0,.78f));rect(491,262,618,276,PANEL);rect(491,262,618,5,ORANGE);txt(big,"Leave this session?",519,293,WHITE,-1);txt(body,race.complete?"Results were saved locally.":"The current race will end and progress will be lost.",519,349,GRAY,-1);btn("RESUME",519,454,265,55,true,()->confirmLeave=false);btn("LEAVE",807,454,273,55,false,()->{confirmLeave=false;screen=0;speed=0;homeTab=0;headquarters=true;officeTab=0;careerRace=false;prepare();});}
     @Override public boolean touchDown(int x,int y,int pointer,int button){if(loading)return true;float xx=x*W/(float)Gdx.graphics.getWidth(),yy=y*H/(float)Gdx.graphics.getHeight();for(int i=hits.size-1;i>=0;i--){Hit h=hits.get(i);if(xx>=h.x&&xx<h.x+h.w&&yy>=h.y&&yy<h.y+h.h){h.action.run();return true;}}return false;}
-    @Override public boolean keyDown(int key){if(key==Input.Keys.BACK||key==Input.Keys.ESCAPE){if(teamPicker)teamPicker=false;else if(settings)settings=false;else if(confirmLeave)confirmLeave=false;else if(screen==1){speed=0;if(results)results=false;else if(race.complete)results=true;else confirmLeave=true;}else if(!headquarters){headquarters=true;officeTab=0;}else if(officeTab>0)officeTab=0;else Gdx.app.exit();return true;}if(screen==1&&key==Input.Keys.SPACE){speed=speed==0?1:0;return true;}return false;}
+    @Override public boolean keyDown(int key){if(key==Input.Keys.BACK||key==Input.Keys.ESCAPE){if(teamPicker){if(teamPanel.editing())teamPanel.cancelEditor();else teamPicker=false;}else if(profilerOpen)profilerOpen=false;else if(settings)settings=false;else if(confirmLeave)confirmLeave=false;else if(screen==1){speed=0;if(results)results=false;else if(race.complete)results=true;else confirmLeave=true;}else if(!headquarters){headquarters=true;officeTab=0;}else if(officeTab>0)officeTab=0;else Gdx.app.exit();return true;}if(screen==1&&key==Input.Keys.SPACE){speed=speed==0?1:0;return true;}return false;}
     @Override public boolean keyUp(int k){return false;}@Override public boolean keyTyped(char c){return false;}@Override public boolean touchUp(int x,int y,int ptr,int btn){return false;}@Override public boolean touchCancelled(int x,int y,int ptr,int btn){return false;}@Override public boolean touchDragged(int x,int y,int ptr){return false;}@Override public boolean mouseMoved(int x,int y){return false;}@Override public boolean scrolled(float x,float y){return false;}
     @Override public void pause(){speed=0;saveSettings();}
     @Override public void resume(){renderedTime=-1;if(garage!=null)garage.invalidate();}
-    @Override public void dispose(){if(worldFbo!=null)worldFbo.dispose();if(garage!=null)garage.dispose();if(renderer!=null)renderer.dispose();batch.dispose();pixel.dispose();tiny.dispose();small.dispose();body.dispose();bold.dispose();big.dispose();hero.dispose();}
+    @Override public void dispose(){if(worldFbo!=null)worldFbo.dispose();if(garage!=null)garage.dispose();if(renderer!=null)renderer.dispose();if(glProfiler!=null)glProfiler.disable();batch.dispose();pixel.dispose();tiny.dispose();small.dispose();body.dispose();bold.dispose();big.dispose();hero.dispose();}
 }

@@ -1,0 +1,215 @@
+{
+  "schemaVersion": 1,
+  "seasonYear": 2026,
+  "teams": [
+    {
+      "id": "team-mclaren",
+      "name": "McLaren",
+      "code": "MCL",
+      "color": "ff941f",
+      "strength": 1.021,
+      "drivers": [
+        {
+          "id": "driver-l-norris",
+          "name": "L. Norris",
+          "number": 1
+        },
+        {
+          "id": "driver-o-piastri",
+          "name": "O. Piastri",
+          "number": 81
+        }
+      ]
+    },
+    {
+      "id": "team-ferrari",
+      "name": "Ferrari",
+      "code": "FER",
+      "color": "e2423f",
+      "strength": 1.014,
+      "drivers": [
+        {
+          "id": "driver-c-leclerc",
+          "name": "C. Leclerc",
+          "number": 16
+        },
+        {
+          "id": "driver-l-hamilton",
+          "name": "L. Hamilton",
+          "number": 44
+        }
+      ]
+    },
+    {
+      "id": "team-red-bull-racing",
+      "name": "Red Bull Racing",
+      "code": "RBR",
+      "color": "486abf",
+      "strength": 1.017,
+      "drivers": [
+        {
+          "id": "driver-m-verstappen",
+          "name": "M. Verstappen",
+          "number": 3
+        },
+        {
+          "id": "driver-i-hadjar",
+          "name": "I. Hadjar",
+          "number": 6
+        }
+      ]
+    },
+    {
+      "id": "team-mercedes",
+      "name": "Mercedes",
+      "code": "MER",
+      "color": "47d5c0",
+      "strength": 1.02,
+      "drivers": [
+        {
+          "id": "driver-g-russell",
+          "name": "G. Russell",
+          "number": 63
+        },
+        {
+          "id": "driver-k-antonelli",
+          "name": "K. Antonelli",
+          "number": 12
+        }
+      ]
+    },
+    {
+      "id": "team-aston-martin",
+      "name": "Aston Martin",
+      "code": "AST",
+      "color": "329977",
+      "strength": 1.001,
+      "drivers": [
+        {
+          "id": "driver-f-alonso",
+          "name": "F. Alonso",
+          "number": 14
+        },
+        {
+          "id": "driver-l-stroll",
+          "name": "L. Stroll",
+          "number": 18
+        }
+      ]
+    },
+    {
+      "id": "team-alpine",
+      "name": "Alpine",
+      "code": "ALP",
+      "color": "dc82c2",
+      "strength": 0.992,
+      "drivers": [
+        {
+          "id": "driver-p-gasly",
+          "name": "P. Gasly",
+          "number": 10
+        },
+        {
+          "id": "driver-f-colapinto",
+          "name": "F. Colapinto",
+          "number": 43
+        }
+      ]
+    },
+    {
+      "id": "team-racing-bulls",
+      "name": "Racing Bulls",
+      "code": "RB",
+      "color": "6a91e8",
+      "strength": 0.997,
+      "drivers": [
+        {
+          "id": "driver-l-lawson",
+          "name": "L. Lawson",
+          "number": 30
+        },
+        {
+          "id": "driver-a-lindblad",
+          "name": "A. Lindblad",
+          "number": 41
+        }
+      ]
+    },
+    {
+      "id": "team-haas",
+      "name": "Haas",
+      "code": "HAA",
+      "color": "d2d5d7",
+      "strength": 0.989,
+      "drivers": [
+        {
+          "id": "driver-o-bearman",
+          "name": "O. Bearman",
+          "number": 87
+        },
+        {
+          "id": "driver-e-ocon",
+          "name": "E. Ocon",
+          "number": 31
+        }
+      ]
+    },
+    {
+      "id": "team-williams",
+      "name": "Williams",
+      "code": "WIL",
+      "color": "327dc9",
+      "strength": 1.002,
+      "drivers": [
+        {
+          "id": "driver-c-sainz",
+          "name": "C. Sainz",
+          "number": 55
+        },
+        {
+          "id": "driver-a-albon",
+          "name": "A. Albon",
+          "number": 23
+        }
+      ]
+    },
+    {
+      "id": "team-audi",
+      "name": "Audi",
+      "code": "AUD",
+      "color": "aaabad",
+      "strength": 0.991,
+      "drivers": [
+        {
+          "id": "driver-n-hulkenberg",
+          "name": "N. Hulkenberg",
+          "number": 27
+        },
+        {
+          "id": "driver-g-bortoleto",
+          "name": "G. Bortoleto",
+          "number": 5
+        }
+      ]
+    },
+    {
+      "id": "team-cadillac",
+      "name": "Cadillac",
+      "code": "CAD",
+      "color": "8b93a5",
+      "strength": 0.978,
+      "drivers": [
+        {
+          "id": "driver-s-perez",
+          "name": "S. Perez",
+          "number": 11
+        },
+        {
+          "id": "driver-v-bottas",
+          "name": "V. Bottas",
+          "number": 77
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 # TAHAP 1 — Spesifikasi fondasi grid 24 mobil dan identitas tim
 
-Status: **DRAFT UNTUK PERSETUJUAN** (30 November 2026, WIB).
-Tahap 0 dan cakupan perluasan sudah disetujui. Dokumen ini bukan implementasi. Ikuti [MASTER_PROMPT.md](MASTER_PROMPT.md). Tahap 2 hanya dimulai setelah persetujuan eksplisit. Tidak ada perubahan kode, aset, aturan balapan, atau save dalam commit dokumentasi ini.
+Status: **DISETUJUI — implementasi Tahap 2 dimulai** (30 November 2026, WIB).
+Tahap 0 dan cakupan perluasan sudah disetujui. Dokumen ini bukan implementasi. Ikuti [MASTER_PROMPT.md](MASTER_PROMPT.md). Tahap 2 hanya dimulai setelah persetujuan eksplisit. Spesifikasi awal telah disetujui; perubahan kode dan hasil verifikasi dicatat terpisah.
 
 ## 1. Tujuan tahap implementasi pertama
 Mendukung mode karier 11 tim/22 mobil lama serta mode Create Your Team sebagai tim ke-12/24 mobil. Dua mode terpisah; karier lama tidak berubah diam-diam. Seluruh 11 tim dan venue lama dipertahankan. Pengguna dapat membuat identitas dasar dan dua pembalap tim tambahan, menjalankan practice, qualifying, race, hasil dan klasemen, serta menyimpan dan membuka kembali karier. Editor livery/logo lengkap, sistem kontrak, sponsor, atribut lengkap, dan power unit belum termasuk increment ini. Tidak ada tombol palsu untuk modul yang belum tersedia. T6 tetap PARTIAL sampai seluruh acceptance criteria fitur Create Your Team terpenuhi.
