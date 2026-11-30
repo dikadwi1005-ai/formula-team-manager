@@ -29,7 +29,7 @@ public final class RaceSim {
     public static final class Car {
         public final int id;
         public float d,prevD,lane,prevLane,speed,wear=100,temp=83,fuel,energy=80,quality,skill,aggression,lapStart,last,best,finish,wing,spin,steer,lock,targetLane,stopTime,sectorStart;
-        public float gapAhead=999, gapLeader, interval, pitDuration,startFuel,confidence=.72f,condition=100;
+        public float gapAhead=999, gapLeader, interval, pitDuration,startFuel,confidence=.72f,condition=100,pitCrewFactor=1,coolingBonus=0;public int fault=0;
         public int attackMode=1,defendMode=1;public boolean avoidKerbs=false,cleanAir=false;
         public final int[] tyreStock={4,3,2,4,3};
         public final float[] lapTimes=new float[100],lapWear=new float[100],lapFuel=new float[100];
@@ -105,7 +105,7 @@ public final class RaceSim {
                     boolean mandatory=wetness<.10f&&c.stintTyres[0]<3&&!newCompound&&remaining<2.8f;
                     if(mandatory&&bestTyre==c.tyre)bestTyre=c.tyre==2?1:2;
                     boolean worthwhile=predicted-rate(c.tyre)*remaining<24&&Math.max(0,48-predicted)*remaining*.48f>pitLoss()+best*.35f;
-                    if(mismatch||predicted<29||worthwhile||undercut||mandatory||(control.flag==RaceControl.VSC&&predicted<62&&remaining>3)){if(c.tyreStock[bestTyre]==0){for(int k=0;k<5;k++)if(c.tyreStock[k]>0&&(wetness>.19?k>=3:k<3)){bestTyre=k;break;}}if(c.tyreStock[bestTyre]>0){c.pit=1;c.nextTyre=bestTyre;}}
+                    if(c.fault>0||mismatch||predicted<29||worthwhile||undercut||mandatory||(control.flag==RaceControl.VSC&&predicted<62&&remaining>3)){if(c.tyreStock[bestTyre]==0){for(int k=0;k<5;k++)if(c.tyreStock[k]>0&&(wetness>.19?k>=3:k<3)){bestTyre=k;break;}}if(c.tyreStock[bestTyre]>0){c.pit=1;c.nextTyre=bestTyre;}}
                 }
             }
             if(c.pit==1&&c.d>0&&pp<Math.max(12,c.speed*dt+1)){c.pit=2;control.log(this,i,"PIT IN",NAMES[i]+" enters pit lane");if(player(i))message(NAMES[i]+" / entering pit lane");}
@@ -122,7 +122,7 @@ public final class RaceSim {
             float target=curve*c.quality*tyreFactor*thermal*wearFactor*waterGrip*(.952f+c.pace*.024f)*(1+.008f*(c.fuelMode-1));
             target*=1+(aero?.031f:0)+(boost?.032f:0)+(gap<60?(1-gap/60)*.028f:0);
             target*=1+(c.attackMode-1)*.007f+(c.defendMode-1)*.003f-(c.avoidKerbs?.006f:0)-(c.cleanAir&&gap<18?.016f:0);
-            target*=(.995f+.005f*c.confidence)*(.9f+.1f*c.condition/100);
+            target*=(.995f+.005f*c.confidence)*(.9f+.1f*c.condition/100);if(c.fault>0)target*=c.pace<=1?.95f:.88f;
             if(restricted)target=Math.min(target,curve*(control.flag==RaceControl.VSC?.62f:.73f));
             if(c.fuel<.03f)target*=.48f;
             float maxLane=track.width*.5f-1.3f;
@@ -140,10 +140,10 @@ public final class RaceSim {
                 desired=track.pitOffset(c.d);target=Math.min(target,22.22f);
                 float garage=track.pitSpan*(.30f+(i/2)*.034f);
                 if(c.pit==2&&pp>=garage&&pp<garage+Math.max(18,c.speed*dt)){
-                    c.pit=3;c.stopTime=2.35f+random.nextFloat()*.86f;c.pitDuration=c.stopTime;
+                    c.pit=3;c.stopTime=(2.35f+random.nextFloat()*.86f)*c.pitCrewFactor+(c.fault>0?6:0);c.pitDuration=c.stopTime;
                 }
                 if(c.pit==3){target=0;c.stopTime-=dt;if(c.speed<.5f&&c.stopTime<=0){
-                    c.pit=4;c.tyre=c.nextTyre;if(c.tyreStock[c.tyre]>0)c.tyreStock[c.tyre]--;c.wear=100;c.temp=77;c.stops++;
+                    c.pit=4;if(c.fault>0){c.fault=0;control.log(this,i,"REPAIR",NAMES[i]+" power unit connection repaired");}c.tyre=c.nextTyre;if(c.tyreStock[c.tyre]>0)c.tyreStock[c.tyre]--;c.wear=100;c.temp=77;c.stops++;
                     if(c.stints<16){c.stintLap[c.stints]=c.lap;c.stintTyres[c.stints++]=c.tyre;}
                     control.log(this,i,"PIT STOP",NAMES[i]+" fitted "+TYRES[c.tyre]+" in "+String.format(java.util.Locale.ROOT,"%.1fs",c.pitDuration));
                     if(player(i))message(NAMES[i]+" / "+TYRES[c.tyre]+" fitted - "+String.format(java.util.Locale.ROOT,"%.1fs",c.pitDuration));
@@ -161,13 +161,13 @@ public final class RaceSim {
             float fraction=c.speed*dt/track.length;
             c.fuel=Math.max(0,c.fuel-fraction*fuelPerLap*(.91f+c.fuelMode*.09f)*(1+(c.pace-2)*.026f));
             c.wear=Math.max(0,c.wear-rate(c.tyre)*fraction*(1+(c.pace-2)*.16f+(c.attackMode-1)*.06f-(c.avoidKerbs?.045f:0)+Math.max(0,c.temp-100)*.012f+(wetness>.23&&c.tyre<3?.6f:0)));
-            c.temp=move(c.temp,82+c.pace*4+trackTemp*.15f+(c.cleanAir?-4:0)-(c.tyre>=3?5:0)-(c.pit>=2?22:0),dt*.42f);
+            c.temp=move(c.temp,82+c.pace*4+trackTemp*.15f-c.coolingBonus+(c.cleanAir?-4:0)-(c.tyre>=3?5:0)-(c.pit>=2?22:0),dt*.42f);
             c.condition=Math.max(65,c.condition-fraction*(.17f+Math.max(0,c.pace-2)*.16f+Math.max(0,c.temp-104)*.025f));
             c.energy=clamp(c.energy+dt*(boost?-2.45f:c.energyMode==0?.79f:curve<55?.42f:.12f),0,100);
             int newLap=(int)Math.floor(c.d/track.length), newSector=(int)(track.wrap(c.d)/track.length*3);
             if(c.prevD<0&&c.d>=0){c.lapStart=time;c.sectorStart=time;c.sector=0;}
             if(newSector!=c.sector&&c.d>=0&&c.prevD>=0){c.sectors[c.sector]=time-c.sectorStart;c.sectorStart=time;c.sector=newSector;}
-            if(newLap>c.lap){c.lap=newLap;c.last=time-c.lapStart;if(newLap<100){c.lapTimes[newLap]=c.last;c.lapWear[newLap]=c.wear;c.lapFuel[newLap]=c.fuel;}c.confidence=clamp(c.confidence+(c.last>0&&c.best>0&&c.last<c.best?.025f:.004f),.25f,1);if(c.best==0||c.last<c.best)c.best=c.last;c.lapStart=time;
+            if(newLap>c.lap){c.lap=newLap;if(newLap<laps-1&&newLap>2&&c.fault==0&&c.pit==0&&random.nextFloat()<.0018f*(1+Math.max(0,100-c.condition)/12+Math.max(0,c.pace-2)*.6f)/(1+c.coolingBonus*.14f)){c.fault=1;control.log(this,i,"FAULT",NAMES[i]+" power delivery fault; reduce pace or repair in pit");if(player(i))message(NAMES[i]+" / POWER UNIT FAULT");}c.last=time-c.lapStart;if(newLap<100){c.lapTimes[newLap]=c.last;c.lapWear[newLap]=c.wear;c.lapFuel[newLap]=c.fuel;}c.confidence=clamp(c.confidence+(c.last>0&&c.best>0&&c.last<c.best?.025f:.004f),.25f,1);if(c.best==0||c.last<c.best)c.best=c.last;c.lapStart=time;
                 if(c.lap>=laps){c.finish=time;finished++;control.log(this,i,"FINISH",NAMES[i]+" takes the chequered flag");if(player(i))message(NAMES[i]+" / chequered flag");}}
         }
         Arrays.sort(order,(a,b)->{

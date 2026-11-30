@@ -32,7 +32,7 @@ public final class RaceRenderer implements Disposable {
     private final java.util.IdentityHashMap<ModelBuilder,Array<Surface>> pending=new java.util.IdentityHashMap<>();
     private static final class Surface {final String name; final Material mat; final MeshBuilder builder=new MeshBuilder(); Surface(String n,Material m){name=n;mat=m;builder.begin(ATTR,GL20.GL_TRIANGLES);}}
     private final ModelInstance[] shadows=new ModelInstance[22];
-    private final Material road,curbR,curbW,shoulder,barrier,house,roof,window,tree,branch,water,paint,grassGround,sand,gravel,urban;
+    private final Material road,curbR,curbW,shoulder,barrier,house,roof,window,tree,branch,water,paint,grassGround,sand,gravel,urban,rubber,railTop,steel,garageDoor,trim,signal;
     private final Vector3 focus=new Vector3(),target=new Vector3(),pos=new Vector3(),tmp=new Vector3(),tmp2=new Vector3();
     private Track track;
     private boolean resetCamera=true;
@@ -55,7 +55,7 @@ public final class RaceRenderer implements Disposable {
         grassGround=material("9aa379");grassGround.set(TextureAttribute.createDiffuse(grass));
         sand=material("bdac8c");gravel=material("aba18d");urban=material("8c8b85");
         curbR=material("bc3429");curbW=material("ebeee3");shoulder=material("506662");barrier=material("9ba4a9");
-        house=material("9f9b90");roof=material("5b666a");window=material("405660");tree=material("3e6543");branch=material("665540");water=material("557f91");paint=material("eff0ee");
+        house=material("9f9b90");roof=material("5b666a");window=material("405660");tree=material("3e6543");branch=material("665540");water=material("557f91");paint=material("eff0ee");rubber=material("626568");rubber.set(TextureAttribute.createDiffuse(asphalt));railTop=material("a4adb2");steel=material("464e54");garageDoor=material("57616a");trim=material("53606a");signal=material("c34630");
         activeModel=new GLBLoader().load(Gdx.files.internal("native/f226_active.glb"));
         detailModel=new GLBLoader().load(Gdx.files.internal("native/rb22_active.glb"));
         for(int i=0;i<22;i++){active[i]=new Scene(activeModel.scene);detailed[i]=new Scene(detailModel.scene);recolor(active[i],i);recolor(detailed[i],i);}
@@ -121,19 +121,20 @@ public final class RaceRenderer implements Disposable {
         }add(mapped);
         float half=t.width*.5f,ds=t.length/t.n;
         for(int i=0;i<t.n;i+=38){
-            ModelBuilder b=new ModelBuilder();b.begin();MeshPartBuilder asphaltPart=part(b,"track",road),r=part(b,"red",curbR),w=part(b,"white",curbW),run=part(b,"runoff",shoulder),fence=part(b,"guardrail",barrier),marks=part(b,"markings",paint);
+            ModelBuilder b=new ModelBuilder();b.begin();MeshPartBuilder asphaltPart=part(b,"track",road),r=part(b,"red",curbR),w=part(b,"white",curbW),run=part(b,"runoff",shoulder),fence=part(b,"guardrail",barrier),marks=part(b,"markings",paint),lineRubber=part(b,"racing surface",rubber),rails=part(b,"guardrail caps",railTop),posts=part(b,"barrier posts",steel);
             for(int k=i;k<Math.min(t.n,i+38);k++){
                 float a=k*ds,e=(k+1)*ds;
                 strip(asphaltPart,a,e,-half,half,.055f,false);
+                float ideal=MathUtils.clamp(t.curvature[k]*150,-half*.6f,half*.6f),nextIdeal=MathUtils.clamp(t.curvature[(k+1)%t.n]*150,-half*.6f,half*.6f);float rw=.85f+Math.min(.45f,Math.abs(t.curvature[k])*80);quad(lineRubber,at(a,ideal-rw,.061f),at(e,nextIdeal-rw,.061f),at(e,nextIdeal+rw,.061f),at(a,ideal+rw,.061f),5);
                 for(int sign:new int[]{-1,1}){
                     float h=half*sign;
                     float l=Math.min(h,h+sign*.75f),rr=Math.max(h,h+sign*.75f);
-                    strip(k%2==0?r:w,a,e,l,rr,.09f,false);
+                    int pieces=Math.max(1,Math.round(ds/2.0f));for(int q=0;q<pieces;q++){float sa=MathUtils.lerp(a,e,q/(float)pieces),sb=MathUtils.lerp(a,e,(q+1)/(float)pieces);strip((q+k*pieces)%2==0?r:w,sa,sb,l,rr,.09f,false);}
                     strip(run,a,e,Math.min(h+sign*.75f,h+sign*3.9f),Math.max(h+sign*.75f,h+sign*3.9f),.035f,false);
                     strip(marks,a,e,Math.min(h-sign*.09f,h+sign*.09f),Math.max(h-sign*.09f,h+sign*.09f),.105f,false);
                     float edge=h+sign*(t.style.equals("urban")?4.1f:5.1f);
                     if(sign!=t.pitSide||track.wrap(a-t.pitEntry)>t.pitSpan){
-                        Vector3 p0=at(a,edge,0),p1=at(e,edge,0);quad(fence,p0,p1,new Vector3(p1).add(0,1.12f,0),new Vector3(p0).add(0,1.12f,0),3);
+                        Vector3 p0=at(a,edge,0),p1=at(e,edge,0);quad(fence,p0,p1,new Vector3(p1).add(0,.87f,0),new Vector3(p0).add(0,.87f,0),3);quad(rails,at(a,edge-sign*.13f,.87f),at(e,edge-sign*.13f,.87f),at(e,edge+sign*.15f,.87f),at(a,edge+sign*.15f,.87f),2);if(k%2==0){Vector3 q0=at(a-.14f,edge-sign*.18f,0),q1=at(a+.14f,edge-sign*.18f,0);quad(posts,q0,q1,new Vector3(q1).add(0,1.05f,0),new Vector3(q0).add(0,1.05f,0),2);}
                     }
                 }
                 if(t.wrap(a-t.pitEntry)<t.pitSpan)strip(asphaltPart,a,e,-2.45f,2.45f,.11f,true);
@@ -146,21 +147,28 @@ public final class RaceRenderer implements Disposable {
         for(int k=1;k<=3;k++){float d=-k*50;for(int j=0;j<k;j++)strip(grid,d+j*.6f,d+j*.6f+.25f,half-1,half-.2f,.13f,false);}
         for(int i=0;i<22;i++){float d=-4-i*5.1f,l=i%2==0?-2.1f:2.1f;strip(grid,d-2.8f,d-2.55f,l-1.25f,l+1.25f,.13f,false);strip(grid,d-2.8f,d+2.3f,l-1.22f,l-1.10f,.13f,false);strip(grid,d-2.8f,d+2.3f,l+1.10f,l+1.22f,.13f,false);}
         add(start);
+        // Original track furniture: starting gantry, barrier boards and pit directional markers.
+        ModelBuilder furniture=new ModelBuilder();furniture.begin();MeshPartBuilder gantry=part(furniture,"gantry steel",steel),gantryFace=part(furniture,"gantry fascia",trim),lights=part(furniture,"start signals",signal),boards=part(furniture,"braking boards",paint);
+        float gd=-12;for(int sign:new int[]{-1,1}){float edge=sign*(half+3.1f);quad(gantry,at(gd-.35f,edge,0),at(gd+.35f,edge,0),at(gd+.35f,edge,7.4f),at(gd-.35f,edge,7.4f),2);quad(gantry,at(gd,edge-.32f,0),at(gd,edge+.32f,0),at(gd,edge+.32f,7.4f),at(gd,edge-.32f,7.4f),2);}
+        quad(gantryFace,at(gd,-half-3.5f,6.6f),at(gd,half+3.5f,6.6f),at(gd,half+3.5f,7.7f),at(gd,-half-3.5f,7.7f),2);
+        for(int k=0;k<5;k++){float off=(k-2)*.74f;quad(lights,at(gd-.04f,off-.20f,6.82f),at(gd-.04f,off+.20f,6.82f),at(gd-.04f,off+.20f,7.16f),at(gd-.04f,off-.20f,7.16f),1);}
+        for(int j=0;j<t.n;j++){if(t.speed[j]>55||t.speed[(j+t.n-1)%t.n]<78)continue;float corner=j*ds;for(int n=1;n<=3;n++){float d=corner-50*n,lane=half+3;quad(boards,at(d,lane-.52f,.85f),at(d,lane+.52f,.85f),at(d,lane+.52f,1.65f),at(d,lane-.52f,1.65f),1);}}add(furniture);
         // Mapped structures retain their actual footprint rather than a generic circuit background.
-        ModelBuilder b=new ModelBuilder();b.begin();MeshPartBuilder walls=part(b,"facades",house),tops=part(b,"roof",roof),glass=part(b,"windows",window);int count=0;
+        ModelBuilder b=new ModelBuilder();b.begin();MeshPartBuilder walls=part(b,"facades",house),tops=part(b,"roof",roof),glass=part(b,"windows",window),sills=part(b,"facade trim",trim),doors=part(b,"ground level panels",garageDoor);int count=0;
         for(JsonValue row:t.buildings){float[] a=row.asFloatArray();if(a.length<8)continue;int pts=(a.length-2)/2;if(pts>160)continue;
             float cx=0,cz=0;float[] xy=new float[pts*2];for(int k=0;k<pts;k++){xy[2*k]=a[2+k*2];xy[2*k+1]=-a[3+k*2];cx+=xy[k*2];cz+=xy[k*2+1];}cx/=pts;cz/=pts;
             float bottom=t.height(cx,cz)-.3f,top=bottom+Math.max(2,a[0]);if(a[1]>0)top=bottom+Math.max(9,a[0]);
             for(int k=0;k<pts;k++){
                 int next=(k+1)%pts;Vector3 p0=new Vector3(xy[k*2],bottom,xy[k*2+1]),p1=new Vector3(xy[next*2],bottom,xy[next*2+1]),p2=new Vector3(p1.x,top,p1.z),p3=new Vector3(p0.x,top,p0.z);
                 quad(walls,p0,p1,p2,p3,7);
-                if(p0.dst(p1)>5){float ht=top-bottom;Vector3 norm=new Vector3(p1).sub(p0).crs(Vector3.Y).nor().scl(.06f);
+                if(p0.dst(p1)>5){float ht=top-bottom;Vector3 norm=new Vector3(p1).sub(p0).crs(Vector3.Y).nor();if(new Vector3(p0).add(p1).scl(.5f).sub(cx,p0.y,cz).dot(norm)<0)norm.scl(-1);norm.scl(.07f);
+                    int panels=Math.min(18,Math.max(1,(int)(p0.dst(p1)/5f)));for(int panel=0;panel<panels;panel++){float f0=(panel+.13f)/panels,f1=(panel+.88f)/panels;Vector3 g0=new Vector3(p0).lerp(p1,f0).add(norm).add(0,.35f,0),g1=new Vector3(p0).lerp(p1,f1).add(norm).add(0,.35f,0);quad(doors,g0,g1,new Vector3(g1).add(0,Math.min(2.6f,ht-.5f),0),new Vector3(g0).add(0,Math.min(2.6f,ht-.5f),0),3);Vector3 s0=new Vector3(p0).lerp(p1,(panel+.02f)/panels).add(norm).add(0,3,0),s1=new Vector3(p0).lerp(p1,(panel+.08f)/panels).add(norm).add(0,3,0);if(ht>4)quad(sills,s0,s1,new Vector3(s1).add(0,ht-3.2f,0),new Vector3(s0).add(0,ht-3.2f,0),6);}
                     for(int floor=1;floor<Math.min(8,ht/3);floor++){Vector3 q0=new Vector3(p0).lerp(p1,.08f).add(norm).add(0,floor*2.9f,0),q1=new Vector3(p0).lerp(p1,.92f).add(norm).add(0,floor*2.9f,0);quad(glass,q0,q1,new Vector3(q1).add(0,1.1f,0),new Vector3(q0).add(0,1.1f,0),5);}
                 }
             }
             ShortArray tri=new EarClippingTriangulator().computeTriangles(xy);
             for(int k=0;k<tri.size;k+=3){Vector3 p0=new Vector3(xy[tri.get(k)*2],top,xy[tri.get(k)*2+1]),p1=new Vector3(xy[tri.get(k+1)*2],top,xy[tri.get(k+1)*2+1]),p2=new Vector3(xy[tri.get(k+2)*2],top,xy[tri.get(k+2)*2+1]);tops.triangle(vertex(p0,Vector3.Y,0,0),vertex(p1,Vector3.Y,1,0),vertex(p2,Vector3.Y,0,1));}
-            if(++count%22==0){add(b);b=new ModelBuilder();b.begin();walls=part(b,"facades",house);tops=part(b,"roof",roof);glass=part(b,"windows",window);}
+            if(++count%12==0){add(b);b=new ModelBuilder();b.begin();walls=part(b,"facades",house);tops=part(b,"roof",roof);glass=part(b,"windows",window);sills=part(b,"facade trim",trim);doors=part(b,"ground level panels",garageDoor);}
         }add(b);
         // Instanced-looking geometry is batched by location, not one draw call per tree.
         java.util.Map<Long,Array<float[]>> groups=new java.util.HashMap<>();
@@ -182,9 +190,9 @@ public final class RaceRenderer implements Disposable {
         float height=cameraMode==0?2.65f:cameraMode==1?5.2f:cameraMode==2?1.05f:35;
         pos.set(target).add(-fx*dist+(cameraMode==1?fz*13:0),height,-fz*dist-(cameraMode==1?fx*13:0));
         focus.set(target).add(fx*(cameraMode==2?50:cameraMode==0?7:10),cameraMode==2?1.0f:0.6f,fz*(cameraMode==2?50:cameraMode==0?7:10));
-        if(cameraMode==1){float anchor=(float)Math.floor((d+45)/105)*105;float side=(int)Math.floor(anchor/105)%2==0?1:-1;track.lanePoint(anchor,side*(track.width*.5f+9),pos);pos.add(0,5.3f,0);focus.set(target).add(0,.6f,0);}
+        if(cameraMode==1){float anchor=(float)Math.floor((d+38)/78)*78;float side=(int)Math.floor(anchor/78)%2==0?1:-1;track.lanePoint(anchor,side*(track.width*.5f+6.2f),pos);pos.add(0,3.8f,0);focus.set(target).add(0,.6f,0);}
         if(resetCamera||id!=lastCar||cameraMode!=lastCamera||(cameraMode==1&&camera.position.dst2(pos)>50*50)){camera.position.set(pos);resetCamera=false;}else camera.position.lerp(pos,Math.min(1,dt*7.5f));
-        lastCamera=cameraMode;lastCar=id;camera.viewportWidth=w;camera.viewportHeight=h;camera.fieldOfView=cameraMode==2?68:51;camera.near=.12f;camera.far=quality==0?650:quality==1?1050:1800;camera.up.set(Vector3.Y);camera.lookAt(focus);camera.update();
+        lastCamera=cameraMode;lastCar=id;camera.viewportWidth=w;camera.viewportHeight=h;camera.fieldOfView=cameraMode==2?68:cameraMode==1?42:51;camera.near=.12f;camera.far=quality==0?650:quality==1?1050:1800;camera.up.set(Vector3.Y);camera.lookAt(focus);camera.update();
         Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
         // Wet asphalt darkens and the mapped world lights become cooler as rain accumulates.
         ColorAttribute roadTint=(ColorAttribute)road.get(ColorAttribute.Diffuse);roadTint.color.set(.75f-race.wetness*.27f,.75f-race.wetness*.25f,.75f-race.wetness*.20f,1);
@@ -197,7 +205,7 @@ public final class RaceRenderer implements Disposable {
             float cd=MathUtils.lerp(c.prevD,c.d,alpha),cl=MathUtils.lerp(c.prevLane,c.lane,alpha);track.lanePoint(cd,cl,tmp);float range=tmp.dst(camera.position);
             boolean visible=range<(quality==0?90:quality==1?155:260)&&camera.frustum.sphereInFrustum(tmp,4);
             // Both animated models are used at near range; preserve the existing RB22 as a high-detail display model when not in straight mode.
-            Scene s=visible?(quality>=1&&(c.id==id||quality==2&&range<18)?detailed[c.id]:active[c.id]):null;
+            Scene s=visible?(quality>=1&&c.id==id?detailed[c.id]:active[c.id]):null;
             if(shown[c.id]!=s){if(shown[c.id]!=null)scenes.removeScene(shown[c.id]);shown[c.id]=s;if(s!=null)scenes.addScene(s);}
             if(s==null)continue;
             track.point(cd+3,tmp2);float tilt=(float)Math.atan2(tmp2.y-tmp.y,3)*MathUtils.radiansToDegrees;

@@ -18,7 +18,7 @@ public final class Weekend {
         public int[] compound={1,2,0,2};
         public int[] boxLap={0,1,2,3};
         public int stops=1,planIndex=0;
-        public float fuelMargin=.7f,confidence=.65f;
+        public float fuelMargin=.7f,confidence=.65f,setupBonus=0,performanceBonus=0;
         public boolean autoBox=true;
         Driver(){}
     }
@@ -35,12 +35,12 @@ public final class Weekend {
         return v%5-2;
     }
     public void tune(int d,int part,int delta){Driver a=drivers[d];a.setup[part]=Math.max(-2,Math.min(2,a.setup[part]+delta));practiceDone=false;qualified=false;}
-    public float confidence(int d){int diff=0;for(int k=0;k<5;k++)diff+=Math.abs(drivers[d].setup[k]-target(d,k));return RaceSim.clamp(1-diff*.036f,.25f,1);}
+    public float confidence(int d){int diff=0;for(int k=0;k<5;k++)diff+=Math.abs(drivers[d].setup[k]-target(d,k));return RaceSim.clamp(1-diff*.036f+drivers[d].setupBonus,.25f,1);}
     public String feedback(int d,int part){int diff=drivers[d].setup[part]-target(d,part);return diff==0?"In window":diff>0?"Reduce": "Increase";}
     public void practice(){practiceDone=true;for(int d=0;d<2;d++)drivers[d].confidence=confidence(d);}
     public void qualify(){if(!practiceDone)practice();Random random=new Random(2026L+track.key.hashCode());
         for(int i=0;i<22;i++){float skill=(i-10)*.086f+random.nextFloat()*.85f;qualifying[i]=baseline+skill;}
-        for(int d=0;d<2;d++)qualifying[6+d]=baseline+(.94f-drivers[d].confidence)*2.8f+(d==0?.28f:.36f)+random.nextFloat()*.2f;
+        for(int d=0;d<2;d++)qualifying[6+d]=baseline+(.94f-drivers[d].confidence)*2.8f+(d==0?.28f:.36f)+random.nextFloat()*.2f-baseline*drivers[d].performanceBonus;
         Arrays.sort(grid,Comparator.comparingDouble(i->qualifying[i]));qualified=true;
     }
     public void preset(int d,int kind){
