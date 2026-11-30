@@ -1,0 +1,1657 @@
+{
+  "asOf": "2026-11-30T17:04:03.835Z",
+  "source": "snapshot",
+  "repo": "dikadwi1005-ai/formula-team-manager",
+  "run": {
+    "id": 46464180615,
+    "status": "in_progress",
+    "conclusion": null,
+    "head_sha": "8053c3f847bef8133441f70c03f168af1b034819",
+    "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46464180615"
+  },
+  "jobs": [
+    {
+      "id": 142008207171,
+      "name": "C# race regression",
+      "status": "completed",
+      "conclusion": "success",
+      "run_id": 46464180615,
+      "logs_url": null,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Run actions/checkout@v5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Run actions/setup-dotnet@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Run dotnet run --project unity/CoreTests/Gridforge.CoreTests.csproj -- assets",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4
+        },
+        {
+          "name": "Post Run actions/setup-dotnet@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7
+        },
+        {
+          "name": "Post Run actions/checkout@v5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9
+        }
+      ]
+    },
+    {
+      "id": 142008588324,
+      "name": "Unity 6 Android ARM64",
+      "status": "in_progress",
+      "conclusion": null,
+      "run_id": 46464180615,
+      "logs_url": null,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Run actions/checkout@v5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Check configured license",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Reclaim runner disk for Unity Android",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4
+        },
+        {
+          "name": "Run game-ci/unity-builder@v4",
+          "status": "in_progress",
+          "conclusion": null,
+          "number": 5
+        },
+        {
+          "name": "Publish Unity APK only after actual build",
+          "status": "pending",
+          "conclusion": null,
+          "number": 6
+        },
+        {
+          "name": "Post Run actions/checkout@v5",
+          "status": "pending",
+          "conclusion": null,
+          "number": 12
+        }
+      ]
+    }
+  ],
+  "artifacts": [],
+  "commits": [
+    {
+      "sha": "a67200b7599ce2f4164d72ad26bf356766fe5537",
+      "message": "docs: require circuit-by-circuit simulation and device acceptance",
+      "created_at": "2026-11-30T16:47:47Z",
+      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/commit/a67200b7599ce2f4164d72ad26bf356766fe5537"
+    },
+    {
+      "sha": "8053c3f847bef8133441f70c03f168af1b034819",
+      "message": "fix(ci): reclaim hosted runner disk before Unity Android build",
+      "created_at": "2026-11-30T16:38:06Z",
+      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/commit/8053c3f847bef8133441f70c03f168af1b034819"
+    },
+    {
+      "sha": "2aa3a6438fa316f6c6df2af33d81239db4346b16",
+      "message": "fix(unity): rename lane lock field for C# compiler compatibility",
+      "created_at": "2026-11-30T16:20:20Z",
+      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/commit/2aa3a6438fa316f6c6df2af33d81239db4346b16"
+    },
+    {
+      "sha": "1f6e4275fae1df7f6252c56cdc4d88571d60c649",
+      "message": "feat(unity): establish Unity Android migration with C# race core and licensed 3D assets",
+      "created_at": "2026-11-30T16:19:35Z",
+      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/commit/1f6e4275fae1df7f6252c56cdc4d88571d60c649"
+    },
+    {
+      "sha": "781b0227e441471f46d655614a7a203b384c5a9b",
+      "message": "fix(native): guarantee non-overlapping 24-car pit boxes on short venues",
+      "created_at": "2026-11-30T15:58:58Z",
+      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/commit/781b0227e441471f46d655614a7a203b384c5a9b"
+    },
+    {
+      "sha": "41805bf998ad35b7ed4880cc22dea371124dc06d",
+      "message": "feat(native): add 24-car custom team grid, save v2 and profiler",
+      "created_at": "2026-11-30T15:54:24Z",
+      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/commit/41805bf998ad35b7ed4880cc22dea371124dc06d"
+    }
+  ],
+  "inventory": [],
+  "tests": {
+    "passed": 45,
+    "total": 45,
+    "source": "Regression C# pada build migrasi"
+  },
+  "features": [
+    {
+      "id": "R1",
+      "group": "Race",
+      "name": "Pace, mobil, bahan bakar, setup, cuaca",
+      "status": "PARTIAL",
+      "remaining": "Simulasi dasar .NET; kalibrasi setiap tikungan dan semua pembalap"
+    },
+    {
+      "id": "R2",
+      "group": "Race",
+      "name": "Ban dan degradasi",
+      "status": "PARTIAL",
+      "remaining": "Suhu, graining/blistering, wet grip lokal"
+    },
+    {
+      "id": "R3",
+      "group": "Race",
+      "name": "Overtaking dan defending",
+      "status": "PARTIAL",
+      "remaining": "Racing line, duel, slipstream, risiko dan collision"
+    },
+    {
+      "id": "R4",
+      "group": "Race",
+      "name": "Regulasi 2026 dan energi",
+      "status": "PARTIAL",
+      "remaining": "Active aero & boost lebih lengkap; validasi animasi"
+    },
+    {
+      "id": "R5",
+      "group": "Race",
+      "name": "Race control",
+      "status": "PARTIAL",
+      "remaining": "SC, VSC, red flag, steward dan penalti lengkap"
+    },
+    {
+      "id": "R6",
+      "group": "Race",
+      "name": "Pit stop dan strategi",
+      "status": "PARTIAL",
+      "remaining": "Traffic-aware strategy dan double-stack"
+    },
+    {
+      "id": "R7",
+      "group": "Race",
+      "name": "Perintah dan radio",
+      "status": "PARTIAL",
+      "remaining": "Team orders dan respons radio dua arah"
+    },
+    {
+      "id": "R8",
+      "group": "Race",
+      "name": "Cuaca dinamis",
+      "status": "PARTIAL",
+      "remaining": "Prakiraan stokastik, drainase, hujan lokal dan drying line"
+    },
+    {
+      "id": "W1",
+      "group": "Weekend",
+      "name": "Practice",
+      "status": "PARTIAL",
+      "remaining": "Program tes dan feedback"
+    },
+    {
+      "id": "W2",
+      "group": "Weekend",
+      "name": "Qualifying",
+      "status": "PARTIAL",
+      "remaining": "Q1/Q2/Q3 detail, traffic dan setup"
+    },
+    {
+      "id": "W3",
+      "group": "Weekend",
+      "name": "Sprint",
+      "status": "NOT DONE",
+      "remaining": "Sprint weekend lengkap"
+    },
+    {
+      "id": "W4",
+      "group": "Weekend",
+      "name": "Parc fermé dan penalti",
+      "status": "NOT DONE",
+      "remaining": "Pool komponen, aturan dan grid"
+    },
+    {
+      "id": "T1",
+      "group": "Team",
+      "name": "Atribut pembalap",
+      "status": "PARTIAL",
+      "remaining": "Moral, perkembangan dan potensi"
+    },
+    {
+      "id": "T2",
+      "group": "Team",
+      "name": "Staf dan pit crew",
+      "status": "PARTIAL",
+      "remaining": "Dampak atribut dan gaji"
+    },
+    {
+      "id": "T3",
+      "group": "Team",
+      "name": "Kontrak dan transfer",
+      "status": "NOT DONE",
+      "remaining": "Negosiasi, bonus dan bursa"
+    },
+    {
+      "id": "T4",
+      "group": "Team",
+      "name": "Akademi dan scouting",
+      "status": "NOT DONE",
+      "remaining": "Junior pipeline dan scouting"
+    },
+    {
+      "id": "T5",
+      "group": "Team",
+      "name": "Fasilitas",
+      "status": "PARTIAL",
+      "remaining": "Level, biaya dan efek lengkap"
+    },
+    {
+      "id": "C1",
+      "group": "Car",
+      "name": "R&D dan mesin",
+      "status": "PARTIAL",
+      "remaining": "R&D komponen, mesin sendiri/pemasok untuk tim ke-12"
+    },
+    {
+      "id": "C2",
+      "group": "Car",
+      "name": "Reliabilitas",
+      "status": "PARTIAL",
+      "remaining": "Wear komponen, engine pool dan DNF"
+    },
+    {
+      "id": "C3",
+      "group": "Car",
+      "name": "Budget cap",
+      "status": "PARTIAL",
+      "remaining": "Regulasi pengembangan dan enforcement"
+    },
+    {
+      "id": "F1",
+      "group": "Finance",
+      "name": "Finansial dan sponsor",
+      "status": "PARTIAL",
+      "remaining": "Kontrak sponsor, target, bonus dan laporan"
+    },
+    {
+      "id": "A1",
+      "group": "World",
+      "name": "AI tim lawan",
+      "status": "PARTIAL",
+      "remaining": "Evolusi pembalap, mobil dan pit strategy"
+    },
+    {
+      "id": "A2",
+      "group": "World",
+      "name": "Kalender dan karier",
+      "status": "PARTIAL",
+      "remaining": "Off-season, pergantian musim dan regulasi"
+    },
+    {
+      "id": "U1",
+      "group": "UI",
+      "name": "Dashboard, strategi, R&D",
+      "status": "PARTIAL",
+      "remaining": "Kedalaman halaman dan polish visual"
+    },
+    {
+      "id": "U2",
+      "group": "UI",
+      "name": "Touch-first",
+      "status": "PARTIAL",
+      "remaining": "Validasi target sentuh, safe area dan layout di HP"
+    },
+    {
+      "id": "U3",
+      "group": "UI",
+      "name": "Save dan grafis",
+      "status": "PARTIAL",
+      "remaining": "Migrasi save, tutorial, benchmark Ultra"
+    }
+  ],
+  "assets": [
+    {
+      "type": "mobil",
+      "name": "Formula F226 — active aero",
+      "path": "assets/native/f226_active.glb",
+      "state": "Diimpor",
+      "author": "CarlosCG31",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/formula-f226-a4dd03155ab64a6a9b7c677af189c1a1",
+      "note": "Disiapkan oleh UnityBuild; roda dan flap terpisah."
+    },
+    {
+      "type": "mobil",
+      "name": "RB22 — active aero",
+      "path": "assets/native/rb22_active.glb",
+      "state": "Diimpor",
+      "author": "Tyler_Dave",
+      "license": "CC BY 4.0",
+      "source": "https://github.com/AgentiLoop/F1/blob/main/models/CREDITS.md",
+      "note": "Derivatif independen; bukan CAD resmi."
+    },
+    {
+      "type": "mobil",
+      "name": "Formula F226 — sumber adaptasi",
+      "path": "assets/formula_2026_f226.glb",
+      "state": "Tersedia",
+      "author": "CarlosCG31",
+      "license": "CC BY 4.0",
+      "source": "https://github.com/BadCodesGG/interactive-f1#credits",
+      "note": "Aset sumber / legacy."
+    },
+    {
+      "type": "mobil",
+      "name": "RB22 — sumber adaptasi",
+      "path": "assets/formula_2026_rb22.glb",
+      "state": "Tersedia",
+      "author": "Tyler_Dave",
+      "license": "CC BY 4.0",
+      "source": "https://github.com/AgentiLoop/F1/blob/main/models/CREDITS.md",
+      "note": "Aset sumber / legacy."
+    },
+    {
+      "type": "sirkuit",
+      "name": "Kalender dan 25 dataset",
+      "path": "assets/tracks/calendar.track",
+      "state": "Diimpor",
+      "author": "Bacinger / OpenF1 / OSM",
+      "license": "MIT / ODbL; lihat kredit",
+      "source": "https://github.com/bacinger/f1-circuits",
+      "note": "Data geografis, bukan laser scan. Detail setiap venue di Circuit QA."
+    },
+    {
+      "type": "sirkuit",
+      "name": "Jalan dan landcover tambahan",
+      "path": "assets/tracks/mapdetail.track",
+      "state": "Tersedia",
+      "author": "OpenStreetMap contributors",
+      "license": "ODbL 1.0",
+      "source": "https://www.openstreetmap.org/copyright",
+      "note": "Belum seluruh lingkungan dimigrasikan ke Unity."
+    },
+    {
+      "type": "tekstur",
+      "name": "Tekstur permukaan",
+      "path": "assets/surfaces",
+      "state": "Diimpor",
+      "author": "Poly Haven",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/clean_asphalt",
+      "note": "UnityBuild mengimpor file *-color.jpg."
+    },
+    {
+      "type": "font",
+      "name": "Barlow",
+      "path": "assets/fonts",
+      "state": "Diimpor",
+      "author": "Barlow Project Authors",
+      "license": "SIL OFL 1.1",
+      "source": "https://github.com/google/fonts/tree/main/ofl/barlow",
+      "note": "Font TTF dan OFL.txt."
+    },
+    {
+      "type": "data",
+      "name": "Roster musim 2026",
+      "path": "assets/data/season-2026.json",
+      "state": "Diimpor",
+      "author": "Gridforge",
+      "license": "Data faktual / internal",
+      "source": "",
+      "note": "22 pembalap; tim ke-12 custom."
+    },
+    {
+      "type": "data",
+      "name": "Grid tuning",
+      "path": "assets/data/grid-tuning.json",
+      "state": "Diimpor",
+      "author": "Gridforge",
+      "license": "Internal",
+      "source": "",
+      "note": "Konfigurasi posisi grid dan garasi pit."
+    },
+    {
+      "type": "mobil",
+      "name": "McLaren MCL40",
+      "path": "",
+      "state": "Kandidat",
+      "author": "Tyler_Dave",
+      "license": "Belum diverifikasi",
+      "source": "https://sketchfab.com/3d-models/2026-mclaren-mcl40-96214ad5624f42a0861f77008f8d29e7",
+      "note": "Belum diunduh."
+    },
+    {
+      "type": "mobil",
+      "name": "Williams FW48",
+      "path": "",
+      "state": "Kandidat",
+      "author": "Tyler_Dave",
+      "license": "Belum diverifikasi",
+      "source": "https://sketchfab.com/3d-models/2026-williams-fw48-4efa51e6d64a4192a83418f1b715c671",
+      "note": "Belum diunduh."
+    },
+    {
+      "type": "sirkuit",
+      "name": "Bahrain 3D",
+      "path": "",
+      "state": "Kandidat",
+      "author": "Dave Love",
+      "license": "Belum diverifikasi",
+      "source": "https://sketchfab.com/3d-models/bahrain-international-circuit-e93b0a1892c44efebbe0a92bf1ff479d",
+      "note": "Belum diunduh/desain lintasan belum diterima."
+    },
+    {
+      "type": "mobil",
+      "name": "2026 F1 Car EVO-1",
+      "path": "",
+      "state": "Kandidat",
+      "author": "Abu Saif",
+      "license": "Belum diverifikasi",
+      "source": "https://sketchfab.com/3d-models/2026-f1-car-evo-1-2208ef7bd3de4e25be25efa100f27501",
+      "note": "Belum diunduh."
+    },
+    {
+      "type": "driver",
+      "name": "Rigged driver",
+      "path": "",
+      "state": "Kandidat",
+      "author": "Belum diverifikasi",
+      "license": "Belum diverifikasi",
+      "source": "https://sketchfab.com/3d-models/f1-driver-rigged-374a4fcc67bd4248b2d9d7c748d4cdb1",
+      "note": "Model/animasi belum diintegrasikan."
+    }
+  ],
+  "venues": [
+    {
+      "key": "sepang",
+      "name": "Sepang International Circuit",
+      "location": "Sepang",
+      "country": "Malaysia",
+      "length": 5543,
+      "laps": 56,
+      "survey": false,
+      "path": "assets/tracks/sepang.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "monza",
+      "name": "Autodromo Nazionale Monza",
+      "location": "Monza",
+      "country": "Italy",
+      "length": 5793,
+      "laps": 53,
+      "survey": true,
+      "path": "assets/tracks/monza.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "melbourne",
+      "name": "Albert Park Circuit",
+      "location": "Melbourne",
+      "country": "Australia",
+      "length": 5278,
+      "laps": 58,
+      "survey": false,
+      "path": "assets/tracks/melbourne.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "shanghai",
+      "name": "Shanghai International Circuit",
+      "location": "Shanghai",
+      "country": "China",
+      "length": 5451,
+      "laps": 56,
+      "survey": true,
+      "path": "assets/tracks/shanghai.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "suzuka",
+      "name": "Suzuka International Racing Course",
+      "location": "Suzuka",
+      "country": "Japan",
+      "length": 5807,
+      "laps": 53,
+      "survey": false,
+      "path": "assets/tracks/suzuka.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "bahrain",
+      "name": "Bahrain International Circuit",
+      "location": "Sakhir",
+      "country": "Bahrain",
+      "length": 5412,
+      "laps": 57,
+      "survey": true,
+      "path": "assets/tracks/bahrain.venue.track",
+      "status": "PARTIAL",
+      "focus": true,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "jeddah",
+      "name": "Jeddah Corniche Circuit",
+      "location": "Jeddah",
+      "country": "Saudi Arabia",
+      "length": 6175,
+      "laps": 50,
+      "survey": true,
+      "path": "assets/tracks/jeddah.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "miami",
+      "name": "Miami International Autodrome",
+      "location": "Miami",
+      "country": "USA",
+      "length": 5412,
+      "laps": 57,
+      "survey": true,
+      "path": "assets/tracks/miami.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "imola",
+      "name": "Autodromo Enzo e Dino Ferrari",
+      "location": "Imola",
+      "country": "Italy",
+      "length": 4909,
+      "laps": 63,
+      "survey": true,
+      "path": "assets/tracks/imola.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "monaco",
+      "name": "Circuit de Monaco",
+      "location": "Monaco",
+      "country": "Monaco",
+      "length": 3337,
+      "laps": 78,
+      "survey": true,
+      "path": "assets/tracks/monaco.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "catalunya",
+      "name": "Circuit de Barcelona-Catalunya",
+      "location": "Barcelona",
+      "country": "Spain",
+      "length": 4655,
+      "laps": 66,
+      "survey": true,
+      "path": "assets/tracks/catalunya.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "montreal",
+      "name": "Circuit Gilles-Villeneuve",
+      "location": "Montreal",
+      "country": "Canada",
+      "length": 4361,
+      "laps": 70,
+      "survey": true,
+      "path": "assets/tracks/montreal.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "red-bull-ring",
+      "name": "Red Bull Ring",
+      "location": "Spielberg",
+      "country": "Austria",
+      "length": 4318,
+      "laps": 71,
+      "survey": true,
+      "path": "assets/tracks/red-bull-ring.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "silverstone",
+      "name": "Silverstone Circuit",
+      "location": "Silverstone",
+      "country": "United Kingdom",
+      "length": 5891,
+      "laps": 52,
+      "survey": true,
+      "path": "assets/tracks/silverstone.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "spa",
+      "name": "Circuit de Spa-Francorchamps",
+      "location": "Spa Francorchamps",
+      "country": "Belgium",
+      "length": 7004,
+      "laps": 44,
+      "survey": true,
+      "path": "assets/tracks/spa.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "hungaroring",
+      "name": "Hungaroring",
+      "location": "Budapest",
+      "country": "Hungary",
+      "length": 4381,
+      "laps": 70,
+      "survey": true,
+      "path": "assets/tracks/hungaroring.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "zandvoort",
+      "name": "Circuit Zandvoort",
+      "location": "Zandvoort",
+      "country": "Netherlands",
+      "length": 4259,
+      "laps": 72,
+      "survey": true,
+      "path": "assets/tracks/zandvoort.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "baku",
+      "name": "Baku City Circuit",
+      "location": "Baku",
+      "country": "Azerbaijan",
+      "length": 6003,
+      "laps": 51,
+      "survey": false,
+      "path": "assets/tracks/baku.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "singapore",
+      "name": "Marina Bay Street Circuit",
+      "location": "Singapore",
+      "country": "Singapore",
+      "length": 4928,
+      "laps": 62,
+      "survey": false,
+      "path": "assets/tracks/singapore.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "cota",
+      "name": "Circuit of the Americas",
+      "location": "Austin",
+      "country": "USA",
+      "length": 5514,
+      "laps": 56,
+      "survey": true,
+      "path": "assets/tracks/cota.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "mexico",
+      "name": "Autódromo Hermanos Rodríguez",
+      "location": "Mexico City",
+      "country": "Mexico",
+      "length": 4304,
+      "laps": 71,
+      "survey": true,
+      "path": "assets/tracks/mexico.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "interlagos",
+      "name": "Autódromo José Carlos Pace - Interlagos",
+      "location": "São Paulo",
+      "country": "Brazil",
+      "length": 4309,
+      "laps": 71,
+      "survey": true,
+      "path": "assets/tracks/interlagos.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "las-vegas",
+      "name": "Las Vegas Street Circuit",
+      "location": "Las Vegas",
+      "country": "USA",
+      "length": 6201,
+      "laps": 50,
+      "survey": false,
+      "path": "assets/tracks/las-vegas.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "lusail",
+      "name": "Losail International Circuit",
+      "location": "Lusail",
+      "country": "Qatar",
+      "length": 5380,
+      "laps": 57,
+      "survey": false,
+      "path": "assets/tracks/lusail.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    },
+    {
+      "key": "yas-marina",
+      "name": "Yas Marina Circuit",
+      "location": "Yas Marina",
+      "country": "Abu Dhabi",
+      "length": 5281,
+      "laps": 58,
+      "survey": true,
+      "path": "assets/tracks/yas-marina.venue.track",
+      "status": "DATA ONLY",
+      "focus": false,
+      "gates": [
+        {
+          "name": "Geometry QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Racing line",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "AI racecraft",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Pit strategy",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Weather",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Race control",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Visual QA",
+          "status": "NOT VERIFIED"
+        },
+        {
+          "name": "Device 60 FPS",
+          "status": "NOT VERIFIED"
+        }
+      ]
+    }
+  ],
+  "compilerObservation": {
+    "completed": 48,
+    "total": 301,
+    "description": "Observasi log Bee terakhir dari sesi pemeriksaan, bukan data live",
+    "runId": 46464180615
+  }
+}

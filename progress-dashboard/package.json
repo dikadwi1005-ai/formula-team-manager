@@ -1,0 +1,12 @@
+{
+  "name": "gridforge-progress",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node --test tests/status.test.js && node --check public/app.js && node --check api/status.js",
+    "test": "node --test tests/status.test.js"
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}
