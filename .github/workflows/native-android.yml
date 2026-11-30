@@ -50,6 +50,17 @@ jobs:
           echo "ANDROID_SDK_ROOT=$HOME/android-sdk-native" >> "$GITHUB_ENV" 
       - name: Validate simulation and compile native Android
         run: gradle -p native --no-daemon :core:test :android:assembleDebug
+      - name: Report JUnit test summary
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          reports = glob.glob('native/core/build/test-results/test/TEST-*.xml')
+          assert reports, 'Missing JUnit reports'
+          roots = [ET.parse(p).getroot() for p in reports]
+          totals = {k:sum(int(r.attrib.get(k,0)) for r in roots) for k in ('tests','failures','errors','skipped')}
+          print('TEST SUMMARY:',totals)
+          assert totals['tests'] >= 27 and not totals['failures'] and not totals['errors'] and not totals['skipped']
+          PY
       - name: Render actual desktop playtest
         run: LIBGL_ALWAYS_SOFTWARE=1 timeout 300s xvfb-run -a -s '-screen 0 1600x800x24' gradle -p native --no-daemon :desktop:run --args='--preview'
       - name: Verify APK

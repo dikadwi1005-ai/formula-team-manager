@@ -149,7 +149,7 @@ public final class RaceRenderer implements Disposable {
         ModelBuilder start=new ModelBuilder();start.begin();MeshPartBuilder grid=part(start,"grid",paint);
         for(int row=0;row<2;row++)for(int j=0;j<Math.round(t.width/.65f);j++)if((j+row)%2==0){float l=-half+t.width*j/Math.round(t.width/.65f);float rr=-half+t.width*(j+1)/Math.round(t.width/.65f);strip(grid,row*.55f,(row+1)*.55f,l,rr,.13f,false);}
         // Painted pit stall rectangles are part of the actual pit-side strip mesh.
-        for(int i=0;i<roster.teamCount();i++){float d=t.pitEntry+GridGeometry.pitBox(roster.tuning,t.pitSpan,i);strip(grid,d-2,d-1.85f,-1.17f,1.17f,.16f,true);strip(grid,d-2,d+2.7f,-1.17f,-1.03f,.16f,true);strip(grid,d-2,d+2.7f,1.03f,1.17f,.16f,true);}
+        for(int i=0;i<roster.teamCount();i++){float d=t.pitEntry+GridGeometry.pitBox(roster.tuning,t.pitSpan,i,roster.teamCount());strip(grid,d-2,d-1.85f,-1.17f,1.17f,.16f,true);strip(grid,d-2,d+2.7f,-1.17f,-1.03f,.16f,true);strip(grid,d-2,d+2.7f,1.03f,1.17f,.16f,true);}
         for(int k=1;k<=3;k++){float d=-k*50;for(int j=0;j<k;j++)strip(grid,d+j*.6f,d+j*.6f+.25f,half-1,half-.2f,.13f,false);}
         for(int i=0;i<roster.carCount();i++){float d=GridGeometry.distance(roster.tuning,i),l=GridGeometry.lane(roster.tuning,i);strip(grid,d-2.8f,d-2.55f,l-1.25f,l+1.25f,.13f,false);strip(grid,d-2.8f,d+2.3f,l-1.22f,l-1.10f,.13f,false);strip(grid,d-2.8f,d+2.3f,l+1.10f,l+1.22f,.13f,false);}
         add(start);

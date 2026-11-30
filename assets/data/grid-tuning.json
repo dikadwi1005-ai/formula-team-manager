@@ -16,5 +16,6 @@
   "startingBalance": 38,
   "startingMorale": 75,
   "startingStaff": 1,
-  "startingFacility": 1
+  "startingFacility": 1,
+  "minPitBoxSpacing": 5.1
 }

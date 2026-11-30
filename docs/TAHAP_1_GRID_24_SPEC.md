@@ -81,3 +81,5 @@ Path Java package com.gridforge.race (di bawah native/core/src/main/java):
 
 ## 10. Risiko & gate
 Legacy save points dipetakan salah bila memakai slot sim; pit geometry mismatch; 24 car overflow panel; global mutable roster mencemari sesi; thermal/frame time; scene disposal. Mitigate dengan stable IDs, shared geometry, testing, migration non-destructive dan profiling. Tidak ada perubahan fitur atau kode pada Tahap 1. Tidak ada klaim DONE baru. Setelah spesifikasi disetujui, lanjut Tahap 2 saja; jika performa/lisensi menuntut pengurangan kualitas, laporkan dulu dan tunggu keputusan.
+
+Koreksi Tahap 2 dari test geometri: mode 24 memakai spacing max(pitSpan × 0,034; 5,1 m), pit box terakhir wajib di dalam pitSpan. Spacing 22 mode tetap. Koreksi diperlukan pada Montreal dan Monaco.

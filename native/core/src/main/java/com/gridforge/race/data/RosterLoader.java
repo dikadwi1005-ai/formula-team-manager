@@ -12,7 +12,7 @@ public final class RosterLoader {
         JsonValue t=reader.parse(data.child("grid-tuning.json"));
         if(t.getInt("schemaVersion")!=1)throw new IllegalArgumentException("Unsupported grid tuning");
         GridTuning tuning=new GridTuning(t.getFloat("gridStart"),t.getFloat("gridSpacing"),t.getFloat("gridLane"),
-            t.getFloat("pitStart"),t.getFloat("pitSpacing"),t.getFloat("newTeamStrength"),t.getInt("pageSize"),
+            t.getFloat("pitStart"),t.getFloat("pitSpacing"),t.getFloat("minPitBoxSpacing"),t.getFloat("newTeamStrength"),t.getInt("pageSize"),
             t.getInt("minName"),t.getInt("maxName"),t.getInt("minCode"),t.getInt("maxCode"),t.getInt("minNumber"),t.getInt("maxNumber"),
             t.getDouble("startingBalance"),t.getInt("startingMorale"),t.getInt("startingStaff"),t.getInt("startingFacility"));
         JsonValue v=reader.parse(data.child("season-2026.json"));

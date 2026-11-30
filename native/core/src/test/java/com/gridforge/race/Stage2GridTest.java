@@ -48,9 +48,19 @@ public class Stage2GridTest {
             Track t=new Track(root,j.getString("key"));count++;
             for(int i=0;i<r.carCount();i++){assertTrue(Float.isFinite(t.wrap(GridGeometry.distance(r.tuning,i))));assertTrue(Math.abs(GridGeometry.lane(r.tuning,i))<t.width/2);}
             float previous=0;
-            for(int i=0;i<r.teamCount();i++){float box=GridGeometry.pitBox(r.tuning,t.pitSpan,i);assertTrue(box>previous&&box<t.pitSpan);if(i>0)assertTrue("Pit box separation at "+t.key,box-previous>=4.7f);previous=box;}
+            for(int i=0;i<r.teamCount();i++){float box=GridGeometry.pitBox(r.tuning,t.pitSpan,i,r.teamCount());assertTrue(box>previous&&box<t.pitSpan);if(i>0)assertTrue("Pit box separation at "+t.key,box-previous>=4.7f);previous=box;}
         }
         assertEquals(25,count);
+    }
+    @Test public void shortPitBoxSpacing(){
+        for(float span:new float[]{103f,136f}){
+            GridTuning t=custom().tuning;
+            float standardSpacing=GridGeometry.pitBox(t,span,1,11)-GridGeometry.pitBox(t,span,0,11);
+            assertEquals(span*t.pitSpacing,standardSpacing,.001f);
+            float customSpacing=GridGeometry.pitBox(t,span,1,12)-GridGeometry.pitBox(t,span,0,12);
+            assertEquals(5.1f,customSpacing,.001f);
+            assertTrue(GridGeometry.pitBox(t,span,11,12)<span);
+        }
     }
     @Test public void dryWetRaceAndPitFinish(){
         SeasonRoster r=custom();Track t=new Track(root,"bahrain");
