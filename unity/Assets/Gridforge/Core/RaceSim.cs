@@ -10,7 +10,7 @@ public sealed class RaceSim {
     public static readonly int PLAYER1=6,PLAYER2=7;
     public sealed class Car {
         public readonly int id;
-        public float d,prevD,lane,prevLane,speed,wear=100,temp=83,fuel,energy=80,quality,skill,aggression,lapStart,last,best,finish,wing,spin,steer,lock,targetLane,stopTime,sectorStart;
+        public float d,prevD,lane,prevLane,speed,wear=100,temp=83,fuel,energy=80,quality,skill,aggression,lapStart,last,best,finish,wing,spin,steer,laneLock,targetLane,stopTime,sectorStart;
         public float gapAhead=999, gapLeader, interval, pitDuration,startFuel,confidence=.72f,condition=100,pitCrewFactor=1,coolingBonus=0;public int fault=0;
         public int attackMode=1,defendMode=1;public bool avoidKerbs=false,cleanAir=false;
         public readonly int[] tyreStock={4,3,2,4,3};
@@ -117,15 +117,15 @@ public sealed class RaceSim {
             if(c.fuel<.03f)target*=.48f;
             float maxLane=track.width*.5f-1.3f;
             float desired=clamp(track.curvature[Math.Min(track.n-1,(int)(p/track.length*track.n))]*145,-2.5f,2.5f);
-            c.lock=Math.Max(0,c.lock-dt);
-            if(c.lock>0)desired=c.targetLane;
-            if(!restricted&&ahead>=0&&c.lock==0&&gap<Math.Max(17,c.speed*.58)&&target>vel[ahead]+(c.attackMode==0?2.4f:c.attackMode==2?.1f:.35f)&&time>3.2&&!(c.cleanAir&&gap<16)){
+            c.laneLock=Math.Max(0,c.laneLock-dt);
+            if(c.laneLock>0)desired=c.targetLane;
+            if(!restricted&&ahead>=0&&c.laneLock==0&&gap<Math.Max(17,c.speed*.58)&&target>vel[ahead]+(c.attackMode==0?2.4f:c.attackMode==2?.1f:.35f)&&time>3.2&&!(c.cleanAir&&gap<16)){
                 float choice=lane[ahead]>=0?-Math.Min(3.2f,maxLane):Math.Min(3.2f,maxLane);bool clear=true;
                 foreach(Car o in cars)if(o.id!=i&&o.pit<2&&Math.Abs(track.wrap(pos[o.id]-pos[i]+track.length/2)-track.length/2)<9&&Math.Abs(lane[o.id]-choice)<2.2f)clear=false;
-                if(clear){c.lock=2.6f+c.aggression;c.targetLane=desired=choice;}
-            }else if(behind>=0&&rear<13&&c.defendMode==2&&c.aggression>.55&&c.lock==0&&curve>79)desired=lane[behind];
+                if(clear){c.laneLock=2.6f+c.aggression;c.targetLane=desired=choice;}
+            }else if(behind>=0&&rear<13&&c.defendMode==2&&c.aggression>.55&&c.laneLock==0&&curve>79)desired=lane[behind];
             desired=clamp(desired,-maxLane,maxLane);
-            if(time<3||restricted){desired=c.lane;c.lock=0;}
+            if(time<3||restricted){desired=c.lane;c.laneLock=0;}
             if(c.pit>=2){
                 desired=track.pitOffset(c.d);target=Math.Min(target,22.22f);
                 float garage=GridGeometry.pitBox(roster.tuning,track.pitSpan,i/2,roster.teamCount());
