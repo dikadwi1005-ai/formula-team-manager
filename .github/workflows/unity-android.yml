@@ -44,6 +44,19 @@ jobs:
             echo "::warning::Unity activation is required before producing an APK. Native LibGDX APK remains available."
             echo "### APK not built: Unity license not configured" >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Reclaim runner disk for Unity Android
+        if: steps.gate.outputs.ready == 'true'
+        shell: bash
+        run: |
+          echo "Disk before cleanup:"
+          df -h / /var/lib/docker
+          # Unity's container provides its own Android SDK, JDK and toolchain.
+          # Remove unused preinstalled toolchains only on this ephemeral Android job.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/share/swift /opt/hostedtoolcache /usr/local/cuda* /opt/az /usr/local/share/chromium
+          sudo apt-get clean
+          docker image prune -af
+          echo "Disk after cleanup:"
+          df -h / /var/lib/docker
       - uses: game-ci/unity-builder@v4
         if: steps.gate.outputs.ready == 'true'
         with:
