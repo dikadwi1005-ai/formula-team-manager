@@ -12,15 +12,45 @@ on:
 permissions:
   contents: read
 jobs:
+  authored:
+    name: Prepare full Bahrain 3D source asset
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy==2.2.6' 'Pillow==11.3.0'
+      - name: Fetch author source and open common textures
+        run: |
+          mkdir -p source/shared
+          curl --fail --location --retry 3 --max-time 180 --max-filesize 524288000 -o source/Dilmun.zip 'https://sourceforge.net/p/speed-dreams/discussion/tracks/thread/4365857cc3/bba2/attachment/Dilmun.zip'
+          for tex in concrete.png tr-barrier.png; do
+            curl --fail --location --retry 2 --max-time 60 -o "source/shared/$tex" "https://raw.githubusercontent.com/argos-research/speed-dreams/master/data/data/textures/$tex"
+          done
+      - name: Convert source asset and derive real mesh route
+        run: python unity/Tools/prepare_bahrain_asset.py --source source/Dilmun.zip --venue assets/tracks/bahrain.venue.track --out authored --shared-textures source/shared
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bahrain-authored-unity-asset
+          path: authored/
+          if-no-files-found: error
+          retention-days: 90
   core:
     name: C# race regression
+    needs: authored
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - run: dotnet run --project unity/CoreTests/Gridforge.CoreTests.csproj -- assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: bahrain-authored-unity-asset
+          path: assets/authored/bahrain
+      - run: dotnet run --project unity/CoreTests/Gridforge.CoreTests.csproj -- assets assets/authored/bahrain/bahrain_authored_route.json
   android:
     name: Unity 6 Android ARM64
     needs: core
@@ -33,6 +63,10 @@ jobs:
       UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: bahrain-authored-unity-asset
+          path: assets/authored/bahrain
       - name: Check configured license
         id: gate
         shell: bash

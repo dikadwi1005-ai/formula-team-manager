@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 namespace Gridforge.Core {
-[Serializable] public sealed class VenueData {public string key,name,location,country,style;public float length,width;public int laps;public bool survey;public float[] path,banks,pit;public TerrainData terrain;}
+[Serializable] public sealed class VenueData {public string key,name,location,country,style;public float length,width;public int laps;public bool survey;public float[] path,banks,pit,pitBoxes;public TerrainData terrain;}
 [Serializable] public sealed class TerrainData {public float x,y,step;public int nx,ny;public string h;}
 [Serializable] public sealed class CalendarData {public VenueData[] venues;}
 public struct Point3 {public float x,y,z;public Point3(float x,float y,float z){this.x=x;this.y=y;this.z=z;}}
@@ -28,6 +28,7 @@ public sealed class Track {
     public float preferredLane(float d)=>racingLine!=null?racingLine.PreferredLane(d):RaceSim.clamp(routeCurvature(d)*145,-2.5f,2.5f);
     public float motionYaw(float d,float lane,float slope)=>racingLine!=null?racingLine.MotionYaw(d,lane,slope):yaw(d);
     public bool straight(float d)=>speed(d)>78&&speed(d+65)>78&&Math.Abs(routeCurvature(d))<.0038f;
+    public float PitBox(GridTuning tuning,int team,int count){if(data.pitBoxes==null||data.pitBoxes.Length!=2)return GridGeometry.pitBox(tuning,pitSpan,team,count);float first=data.pitBoxes[0],last=data.pitBoxes[1],d=first+(last-first)*team/Math.Max(1,count-1);if(first<0||last>=pitSpan||last<=first||team<0||team>=count)throw new ArgumentException("Authored pit box geometry");return d;}
     public float pitOffset(float d){float p=wrap(d-pitEntry);if(p>pitSpan)return 0;float f=Math.Min(1,Math.Min(p/75,(pitSpan-p)/75));return pitSide*(width*.5f+4.3f)*Math.Max(0,f);}
 }
 }

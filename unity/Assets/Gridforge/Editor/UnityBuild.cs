@@ -27,13 +27,19 @@ public static class UnityBuild {
         foreach(string n in new[]{"f226_active.glb","rb22_active.glb"})File.Copy(source+"/native/"+n,ResourceRoot+"/"+n,true);
         foreach(var path in Directory.GetFiles(source+"/fonts","*.ttf"))File.Copy(path,ResourceRoot+"/"+Path.GetFileName(path),true);
         foreach(var path in Directory.GetFiles(source+"/surfaces","*-color.jpg"))File.Copy(path,ResourceRoot+"/"+Path.GetFileName(path),true);
+        string authored=Path.Combine(source,"authored","bahrain");
+        foreach(var name in new[]{"bahrain_dilmun.glb","bahrain_authored_route.json","ATTRIBUTION.txt","geometry_report.json"})if(!File.Exists(Path.Combine(authored,name)))throw new FileNotFoundException("Run the authored Bahrain asset preparation before building: "+name);
+        File.Copy(Path.Combine(authored,"bahrain_dilmun.glb"),ResourceRoot+"/bahrain_dilmun.glb",true);
+        File.Copy(Path.Combine(authored,"bahrain_authored_route.json"),ResourceRoot+"/Tracks/bahrain.json",true);
         File.Copy(Path.GetFullPath(source+"/../ASSETS.md"),ResourceRoot+"/credits.txt",true);
+        File.AppendAllText(ResourceRoot+"/credits.txt","\n"+File.ReadAllText(Path.Combine(authored,"ATTRIBUTION.txt")));
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         foreach(string name in new[]{"f226_active","rb22_active"}){
             var p=AssetDatabase.LoadAssetAtPath<GameObject>(ResourceRoot+"/"+name+".glb");
             if(!p||p.GetComponentsInChildren<MeshRenderer>(true).Length==0)throw new InvalidOperationException("glTF import failed: "+name);
         }
         var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+        BahrainModelCheck.Validate(ResourceRoot);
         var go=new GameObject("Gridforge • Pitwall");
         go.AddComponent<Gridforge.UnityApp.Pitwall>();
         EditorSceneManager.SaveScene(scene,ScenePath);

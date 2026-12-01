@@ -100,8 +100,11 @@ def sample_route(sections, nominal_length):
     assert max(gaps)<7, f"Discontinuous centerline: {max(gaps)}"
     gap=float(np.linalg.norm((center[-1]-center[0])[[0,2]]))
     assert gap<1, f"Unclosed authored lap: {gap}m"
-    # Close the small original seam at the midpoint without changing visible geometry.
-    center[0]=(center[0]+center[-1])/2
+    # Snap the existing main road endpoints together at the source seam.
+    seam=(sections[0][1]+sections[-1][1])/2
+    sections[0][1][:]=seam
+    sections[-1][1][:]=seam
+    center[0]=seam.mean(axis=0)
     center=center[:-1]; pairs=np.array(pairs[:-1])
     origin=center.mean(axis=0)
     origin[1]=0
@@ -113,10 +116,10 @@ def sample_route(sections, nominal_length):
     n=math.ceil(nominal_length/2)
     d=np.arange(n)*measured/n
     raw=np.column_stack([np.interp(d,arc,c[:,i]) for i in range(3)])
-    # glTF is RH; glTFast converts X to LH in Unity.
-    unity=(raw-origin)*np.array([-1,1,1])
+    # Export reflected glTF X; glTFast flips X on import to match the geographic layout.
+    unity=raw-origin
     # derive lateral slope in Unity from the source edges
-    bank=np.degrees(np.arctan2(pairs[:,1,1]-pairs[:,0,1],np.linalg.norm((pairs[:,1,:]-pairs[:,0,:])[:,[0,2]],axis=1)))
+    bank=np.degrees(np.arctan2(pairs[:,0,1]-pairs[:,1,1],np.linalg.norm((pairs[:,1,:]-pairs[:,0,:])[:,[0,2]],axis=1)))
     bank=np.interp(d,arc,np.r_[bank,bank[0]])
     return raw,unity,bank,origin,measured,gap
 
@@ -240,7 +243,7 @@ class GLB:
         key=(tex,idx,road)
         if key in self.mat_cache:return self.mat_cache[key]
         pbr=dict(baseColorFactor=self.source_materials[idx]+[1],metallicFactor=0,roughnessFactor=.82 if road else .9)
-        m=dict(name=("BahrainRoad_" if road else "Bahrain_")+(tex or str(idx)),pbrMetallicRoughness=pbr,doubleSided=True)
+        m=dict(name=("BahrainRoad_" if road==1 else "BahrainPit_" if road==2 else "Bahrain_")+(tex or str(idx)),pbrMetallicRoughness=pbr,doubleSided=True)
         if tex:
             ti,alpha=self.texture(tex)
             pbr["baseColorTexture"]=dict(index=ti)
@@ -255,11 +258,11 @@ class GLB:
         triangles=0
         degenerate=0
         for o in objects:
-            v=o["v"]-self.origin
-            road=bool(re.fullmatch(r"tkMn\d+",o["name"]))
+            v=(o["v"]-self.origin)*np.array([-1,1,1])
+            road=1 if re.fullmatch(r"tkMn\d+",o["name"]) else 2 if o["tex"] and "asphalt" in o["tex"].lower() and re.fullmatch(r"(?:tkRS|t\d+RB)\d+",o["name"]) else 0
             for mi,flags,refs in o["faces"]:
                 for j in range(1,len(refs)-1):
-                    rr=[refs[i] for i in (0,j,j+1)]
+                    rr=[refs[i] for i in (0,j+1,j)] # reflection reverses winding
                     pos=np.array([v[a[0]] for a in rr])
                     normal=np.cross(pos[1]-pos[0],pos[2]-pos[0])
                     length=float(np.linalg.norm(normal))
@@ -280,7 +283,7 @@ class GLB:
         for (cell,tex,mi,road),(pos,norm,uv) in groups.items():
             mat=self.material(tex,mi,road)
             primitive=dict(attributes=dict(POSITION=self.accessor(pos,"VEC3"),NORMAL=self.accessor(norm,"VEC3"),TEXCOORD_0=self.accessor(uv,"VEC2")),material=mat,mode=4)
-            name=f"{'Road' if road else 'Circuit'}_{cell[0]}_{cell[1]}_{mat}"
+            name=f"{'Road' if road==1 else 'Pit' if road==2 else 'Circuit'}_{cell[0]}_{cell[1]}_{mat}"
             self.doc["meshes"].append(dict(name=name,primitives=[primitive]))
             self.doc["nodes"].append(dict(name=name,mesh=len(self.doc["meshes"])-1))
             self.doc["scenes"][0]["nodes"].append(len(self.doc["nodes"])-1)
@@ -319,10 +322,19 @@ def main():
         route["path"]=np.column_stack([unity[:,0],-unity[:,2],unity[:,1]]).round(5).ravel().tolist()
         route["banks"]=banks.round(5).tolist()
         route["width"]=14.0
-        # Source-side pit analysis is separately reviewed before activating this route.
+        # Pit box positions come directly from the author's marked pit asphalt.
+        marker=[r["d"] for r in report["pit_sections"] if r["texture"]=="asphalt2-pits.png"]
+        assert len(marker)>40
+        entry=min(marker)-120
+        exit_m=375.0
+        route["pit"]=[-1,entry,exit_m]
+        route["pitBoxes"]=[min(marker)+12-entry,max(marker)-12-entry]
+        report["pit_gate"]={"entry":entry,"exit":exit_m,"first_box":min(marker)+12,"last_box":max(marker)-12}
+        assert report["comparison"]["rotation"]["rms_m"]<15, "Authored road shape differs excessively from geographic layout"
+        assert report["comparison"]["rotation"]["direction"]==1, "Wrong travel direction"
         (args.out/"bahrain_authored_route.json").write_text(json.dumps(route,separators=(",",":")))
         (args.out/"geometry_report.json").write_text(json.dumps(report,indent=2))
-        (args.out/"ATTRIBUTION.txt").write_text(f"Dilmun (Grand Prix of Bahrain), {AUTHOR}, March 2023.\nOriginal author source: {SOURCE}\nFree Art License: {LICENSE}\nModified: AC3D-to-glTF conversion, material/texture batching, mobile texture limits, sampled centerline. Shared concrete.png and tr-barrier.png are from Speed Dreams project common artwork, mirrored at https://github.com/argos-research/speed-dreams/tree/master/data/data/textures ; exact upstream Git blobs recorded in converter. Source art remains separately available from the author.\n")
+        (args.out/"ATTRIBUTION.txt").write_text(f"Dilmun (Grand Prix of Bahrain), {AUTHOR}, March 2023.\nOriginal author source: {SOURCE}\nFree Art License: {LICENSE}\nModified: AC3D-to-glTF conversion, corrected axis handedness, sub-metre seam snap, material/texture batching, mobile texture limits, sampled centerline and pit positions. Shared concrete.png and tr-barrier.png are from Speed Dreams project common artwork, mirrored at https://github.com/argos-research/speed-dreams/tree/master/data/data/textures ; exact upstream Git blobs recorded in converter. Source art remains separately available from the author.\n")
         summary={k:v for k,v in report.items() if k!="pit_sections"}
         print(json.dumps(summary,indent=2))
         print("PIT TEXTURE RANGES")

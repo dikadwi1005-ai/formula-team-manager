@@ -72,6 +72,18 @@ static class Program {
     var c=new Career(custom,25);Check(c.design(1)&&c.coach(0),"career operations");
     int[] result=Enumerable.Range(0,24).OrderBy(i=>i==22?-2:i==23?-1:i).ToArray();bool[] classified=Enumerable.Repeat(true,24).ToArray();
     Check(c.record(0,result,classified)&&c.constructorPoints(11)==43&&!c.record(0,result,classified),"points and double record guard");
+    if(args.Length>1){
+      var author=Data<VenueData>(args[1]);var authored=new Track("bahrain",author,tuning.bahrainLine);
+      Check(author.pitBoxes!=null&&author.pitBoxes.Length==2&&author.pit[0]==-1&&author.width==14,"authored Bahrain source road and pit geometry");
+      Check(authored.racingLine.Count==2706&&Math.Abs(authored.racingLine.measuredCenterLength-authored.length)<authored.length*.02f,"authored Bahrain closed continuous lap");
+      for(int n=11;n<=12;n++){float first=authored.PitBox(tuning,0,n),last=authored.PitBox(tuning,n-1,n);Check(first>0&&last<authored.pitSpan&&(last-first)/(n-1)>=4.7f,"authored Bahrain pit box capacity "+n);}
+      foreach(var roster in new[]{standard,custom})foreach(bool wet in new[]{false,true}){
+        var a=new RaceSim(authored,12,1,1,wet,42,roster);var b=new RaceSim(authored,12,1,1,wet,42,roster);bool finite=true;
+        for(int i=0;i<40000&&!a.complete;i++){if(i==1500){a.callPit(roster.playerSlot(0));b.callPit(roster.playerSlot(0));}a.tick(.1f);b.tick(.1f);finite&=a.cars.All(x=>float.IsFinite(x.d)&&float.IsFinite(x.lane));}
+        Check(finite&&a.complete&&a.finished==roster.carCount()&&a.order.SequenceEqual(b.order)&&a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane).All(x=>x),"authored Bahrain seeded race "+roster.carCount()+" wet="+wet);
+        Check(a.cars[roster.playerSlot(0)].stops>0,"authored Bahrain pit stop "+roster.carCount()+" wet="+wet);
+      }
+    }
     Console.WriteLine("TOTAL PASS "+count);
  }
 }

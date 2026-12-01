@@ -160,7 +160,7 @@ public sealed class RaceSim {
             if(time<3||restricted){desired=c.lane;c.laneLock=0;c.laneVelocity=0;}
             if(c.pit>=2){
                 desired=track.pitOffset(c.d);target=Math.Min(target,22.22f);
-                float garage=GridGeometry.pitBox(roster.tuning,track.pitSpan,i/2,roster.teamCount());
+                float garage=track.PitBox(roster.tuning,i/2,roster.teamCount());
                 if(c.pit==2&&pp>=garage&&pp<garage+Math.Max(18,c.speed*dt)){
                     c.pit=3;c.stopTime=(2.35f+random.nextFloat()*.86f)*c.pitCrewFactor+(c.fault>0?6:0);c.pitDuration=c.stopTime;
                 }

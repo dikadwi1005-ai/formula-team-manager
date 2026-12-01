@@ -520,6 +520,16 @@
       "license": "Belum diverifikasi",
       "source": "https://sketchfab.com/3d-models/f1-driver-rigged-374a4fcc67bd4248b2d9d7c748d4cdb1",
       "note": "Model/animasi belum diintegrasikan."
+    },
+    {
+      "type": "sirkuit",
+      "name": "Bahrain — full authored 3D model",
+      "path": "assets/authored/bahrain/bahrain_dilmun.glb",
+      "state": "Konversi lulus · integrasi CI",
+      "author": "Peter Collings",
+      "license": "Free Art License",
+      "source": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46555440262/artifacts/15443630819",
+      "note": "62.514 triangle, 34 tekstur, GLB 16,1 MB. Bukan mesh prosedural. Impor dan validasi geometri Unity masih diproses; elevasi sumber belum akurat."
     }
   ],
   "venues": [
@@ -791,7 +801,7 @@
         },
         {
           "name": "Visual QA",
-          "status": "NOT VERIFIED"
+          "status": "PARTIAL"
         },
         {
           "name": "Device 60 FPS",

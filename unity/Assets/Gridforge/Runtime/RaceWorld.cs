@@ -8,11 +8,23 @@ public sealed class RaceWorld : MonoBehaviour {
     RaceSim race;Track track;Camera cam;Light sun;Transform root;
     Transform[] cars;Transform[,] wheels;Quaternion[,] wheelBase;Transform[] front,rear;Quaternion[] frontBase,rearBase;
     Material road,grass,white,red,runoff,barrier;readonly List<Mesh> meshes=new List<Mesh>();readonly List<Material> materials=new List<Material>();
+    readonly List<Renderer> authoredPavement=new List<Renderer>();MaterialPropertyBlock wetBlock;float lastWet=-1;
     int focus,cameraMode;bool snap=true;
     public void Setup(RaceSim r,Camera camera){
         race=r;track=r.track;cam=camera;focus=r.roster.playerSlot(0);root=new GameObject("Circuit and cars").transform;root.SetParent(transform,false);
         sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(root,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(42,-38,0);sun.intensity=1.35f;sun.color=new Color(1f,.94f,.84f);sun.shadows=LightShadows.Soft;
         RenderSettings.ambientLight=new Color(.54f,.60f,.67f);RenderSettings.fog=true;RenderSettings.fogColor=new Color(.69f,.76f,.82f);RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogStartDistance=180;RenderSettings.fogEndDistance=900;
+        if(track.key=="bahrain"){
+            var prefab=Resources.Load<GameObject>("Gridforge/bahrain_dilmun");if(!prefab)throw new InvalidOperationException("Authored Bahrain model is missing");
+            var circuit=Instantiate(prefab,root);circuit.name="Bahrain • authored 3D circuit";wetBlock=new MaterialPropertyBlock();
+            foreach(var renderer in circuit.GetComponentsInChildren<Renderer>(true)){
+                var mesh=renderer.GetComponent<MeshFilter>();string meshName=mesh&&mesh.sharedMesh?mesh.sharedMesh.name:renderer.name;
+                bool pavement=renderer.name.StartsWith("Road_")||renderer.name.StartsWith("Pit_")||meshName.StartsWith("Road_")||meshName.StartsWith("Pit_");
+                if(!pavement)foreach(var m in renderer.sharedMaterials)if(m&&(m.name.StartsWith("BahrainRoad_")||m.name.StartsWith("BahrainPit_"))){pavement=true;break;}
+                if(pavement){authoredPavement.Add(renderer);renderer.shadowCastingMode=ShadowCastingMode.Off;}
+            }
+            if(authoredPavement.Count==0)throw new InvalidOperationException("Authored Bahrain pavement not detected");
+        }else{
         road=Mat("Asphalt",new Color(.23f,.25f,.27f),"asphalt-color");grass=Mat("Terrain",track.style=="desert"?new Color(.56f,.45f,.30f):new Color(.31f,.44f,.30f),"grass-color");
         white=Mat("White markings",new Color(.86f,.87f,.82f));red=Mat("Kerb red",new Color(.71f,.13f,.13f));barrier=Mat("Barrier",new Color(.48f,.52f,.55f));runoff=Mat("Runoff",new Color(.38f,.39f,.37f));
         BuildTerrain();float w=track.width*.5f;Strip("Track asphalt",0,track.length,-w,w,.04f,road,false);
@@ -25,7 +37,8 @@ public sealed class RaceWorld : MonoBehaviour {
         }
         Strip("Pit road",track.pitEntry,track.pitSpan,-3.2f,3.2f,.075f,road,true);
         for(int i=0;i<r.cars.Length;i++){float d=GridGeometry.distance(r.roster.tuning,i),l=GridGeometry.lane(r.roster.tuning,i);Strip("Grid mark",d-2.8f,.26f,l-1.15f,l+1.15f,.09f,white,false);}
-        for(int i=0;i<r.roster.teamCount();i++){float d=track.pitEntry+GridGeometry.pitBox(r.roster.tuning,track.pitSpan,i,r.roster.teamCount());Strip("Pit box",d-2,.25f,-1.18f,1.18f,.09f,white,true);}
+        for(int i=0;i<r.roster.teamCount();i++){float d=track.pitEntry+track.PitBox(r.roster.tuning,i,r.roster.teamCount());Strip("Pit box",d-2,.25f,-1.18f,1.18f,.09f,white,true);}
+        }
         SpawnCars();cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.62f,.73f,.81f);cam.nearClipPlane=.15f;cam.farClipPlane=1400;cam.fieldOfView=48;UpdateWorld(1);
     }
     Material Mat(string name,Color color,string tex=null){var m=new Material(Resources.Load<Material>("Gridforge/RoadMaterial")){name=name,color=color};if(tex!=null){var t=Resources.Load<Texture2D>("Gridforge/"+tex);if(t)m.mainTexture=t;}m.SetFloat("_Glossiness",.18f);materials.Add(m);return m;}
@@ -60,7 +73,7 @@ public sealed class RaceWorld : MonoBehaviour {
     static readonly string[] CameraNames={"TRACKSIDE","CHASE","ONBOARD","AERIAL"};public string CameraName=>CameraNames[cameraMode];
     public void UpdateWorld(float alpha){
         if(race==null)return;
-        float wet=race.wetness;road.color=Color.Lerp(new Color(.23f,.25f,.27f),new Color(.12f,.14f,.17f),wet);sun.intensity=Mathf.Lerp(1.35f,.65f,wet);
+        float wet=race.wetness;if(road)road.color=Color.Lerp(new Color(.23f,.25f,.27f),new Color(.12f,.14f,.17f),wet);if(authoredPavement.Count>0&&Mathf.Abs(wet-lastWet)>.012f){lastWet=wet;var tint=Color.Lerp(Color.white,new Color(.58f,.62f,.68f),wet);wetBlock.SetColor("_BaseColor",tint);wetBlock.SetColor("_Color",tint);foreach(var renderer in authoredPavement)renderer.SetPropertyBlock(wetBlock);}sun.intensity=Mathf.Lerp(1.35f,.65f,wet);
         for(int i=0;i<cars.Length;i++){
             var c=race.cars[i];float d=Mathf.Lerp(c.prevD,c.d,alpha),l=Mathf.Lerp(c.prevLane,c.lane,alpha);
             bool smooth=track.racingLine!=null;
