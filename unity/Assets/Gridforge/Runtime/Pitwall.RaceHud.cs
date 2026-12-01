@@ -44,13 +44,13 @@ public sealed partial class Pitwall {
         compactHudText=ButtonText(HudButton(screen,"HUD",1453,12,76,44,()=>{
             if(BroadcastHudLayout.IsOnboard(target.CameraMode)){onboardHudOverride=!onboardHudOverride;if(onboardHudOverride)overlayVisible=true;}else overlayVisible=!overlayVisible;managementSeat=-1;CloseHudPopup();ApplyCompactHud();
         }));
-        HudButton(screen,allowQuit?"⋯":"Ⅱ",1536,12,50,44,()=>{
+        HudButton(screen,allowQuit?"...":"II",1536,12,50,44,()=>{
             CloseHudPopup();if(allowQuit)ConfirmQuit();else{setRate(rate()==0?1:0);RefreshCompactControls(rate());}
         },false,22);
         RefreshCompactControls(rate());ApplyCompactHud();
     }
     void RefreshCompactControls(int rate){
-        if(compactSpeedText)compactSpeedText.text=rate==0?"Ⅱ":rate+"×";
+        if(compactSpeedText)compactSpeedText.text=rate==0?"II":rate+"×";
         if(compactCameraText&&hudWorld)compactCameraText.text=compactCameraNames[hudWorld.CameraMode];
         if(compactHudText)compactHudText.text=overlayVisible&&(!hudWorld||!BroadcastHudLayout.IsOnboard(hudWorld.CameraMode)||onboardHudOverride)?"HUD":"HUD +";
     }
@@ -73,7 +73,7 @@ public sealed partial class Pitwall {
     }
     void DriverTab(int seat,string title){
         int i=seat;float x=seat==0?18:1260;
-        managementTabs[seat]=HudButton(screen,title+"  ⌃",x,839,322,48,()=>{
+        managementTabs[seat]=HudButton(screen,title+"  +",x,839,322,48,()=>{
             managementSeat=managementSeat==i?-1:i;CloseHudPopup();ApplyCompactHud();
         });
     }

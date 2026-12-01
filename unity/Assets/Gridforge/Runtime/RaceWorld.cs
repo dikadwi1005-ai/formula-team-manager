@@ -322,7 +322,7 @@ public sealed class RaceWorld : MonoBehaviour {
                 case 1:p=target-forward*c.chaseDistance+Vector3.up*c.chaseHeight;target+=forward*c.chaseLookAhead+Vector3.up*.65f;cam.fieldOfView=c.chaseFov;break;
                 // Low car-relative view, framed on the rear wing and both rear tyres.
                 case 4:p=target-forward*7.8f+Vector3.up*1.72f;target+=forward*.2f+Vector3.up*.75f;cam.fieldOfView=49;break;
-                case 2:p=cars[focus].TransformPoint(new Vector3(0,Mathf.Max(c.onboardHeight,1.42f),-c.onboardBack));target=p+forward*c.onboardLookAhead- cars[focus].up*.35f;cam.fieldOfView=c.onboardFov;break;
+                case 2:p=cars[focus].TransformPoint(new Vector3(0,Mathf.Max(c.onboardHeight,1.42f),-c.onboardBack));target=p+forward*c.onboardLookAhead-cars[focus].up*(c.onboardLookAhead*.085f);cam.fieldOfView=c.onboardFov;break;
                 case 3:p=target+Vector3.up*c.aerialHeight+new Vector3(0,0,-c.aerialBack);cam.fieldOfView=c.aerialFov;break;
                 default:
                     float d=track.wrap(lastVisualDistance[focus]);int segment=(int)Mathf.Floor(d/220f);
@@ -343,7 +343,7 @@ public sealed class RaceWorld : MonoBehaviour {
                     float telephoto=Mathf.Clamp(2*Mathf.Atan(12f/Mathf.Max(12,Vector3.Distance(p,target)))*Mathf.Rad2Deg,18,54);
                     cam.fieldOfView=cut?telephoto:Mathf.Lerp(cam.fieldOfView,telephoto,1-Mathf.Exp(-dt*7));break;
             }
-        }else switch(cameraMode){case 6:p=cars[focus].TransformPoint(new Vector3(0,1.20f,-2.18f));target=p-forward*32+cars[focus].up*.2f;cam.fieldOfView=75;break;case 7:p=target+forward*8.4f+Vector3.up*1.85f;target+=Vector3.up*.72f;cam.fieldOfView=52;break;case 5:p=target+cars[focus].rotation*V(orbit.Offset());target+=Vector3.up*.69f;cam.fieldOfView=49;break;case 1:p=target-forward*10+Vector3.up*3.4f;target+=forward*2+Vector3.up*.65f;cam.fieldOfView=49;break;case 4:p=target-forward*7.8f+Vector3.up*1.72f;target+=forward*.2f+Vector3.up*.75f;cam.fieldOfView=49;break;case 2:p=cars[focus].TransformPoint(new Vector3(0,1.5f,-.7f));target=p+forward*35-cars[focus].up*.35f;cam.fieldOfView=62;break;case 3:p=target+Vector3.up*42-forward*15;cam.fieldOfView=52;break;default:p=target-forward*18+right*(track.width*.5f+10)+Vector3.up*5;target+=forward*2;cam.fieldOfView=48;break;}
+        }else switch(cameraMode){case 6:p=cars[focus].TransformPoint(new Vector3(0,1.20f,-2.18f));target=p-forward*32+cars[focus].up*.2f;cam.fieldOfView=75;break;case 7:p=target+forward*8.4f+Vector3.up*1.85f;target+=Vector3.up*.72f;cam.fieldOfView=52;break;case 5:p=target+cars[focus].rotation*V(orbit.Offset());target+=Vector3.up*.69f;cam.fieldOfView=49;break;case 1:p=target-forward*10+Vector3.up*3.4f;target+=forward*2+Vector3.up*.65f;cam.fieldOfView=49;break;case 4:p=target-forward*7.8f+Vector3.up*1.72f;target+=forward*.2f+Vector3.up*.75f;cam.fieldOfView=49;break;case 2:p=cars[focus].TransformPoint(new Vector3(0,1.5f,-.7f));target=p+forward*35-cars[focus].up*2.98f;cam.fieldOfView=62;break;case 3:p=target+Vector3.up*42-forward*15;cam.fieldOfView=52;break;default:p=target-forward*18+right*(track.width*.5f+10)+Vector3.up*5;target+=forward*2;cam.fieldOfView=48;break;}
         if(cameraMode!=2&&cameraMode!=3&&cameraMode!=6)p=SafeCameraPosition(p,target);
         float smoothing=bahrainLook!=null?bahrainLook.camera.smoothing:12;
         // Purposeful fixed broadcast cuts; rotations track the subject with damping.
