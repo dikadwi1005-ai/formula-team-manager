@@ -1,21 +1,21 @@
 {
-  "asOf": "2026-12-01T01:57:34.756Z",
+  "asOf": "2026-12-01T02:47:58.428Z",
   "source": "snapshot",
   "repo": "dikadwi1005-ai/formula-team-manager",
   "run": {
-    "id": 46556808356,
+    "id": 46563624120,
     "status": "in_progress",
     "conclusion": null,
-    "head_sha": "b1dd7d4b1bb1425a10a35624a691e52b5f91b555",
-    "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46556808356"
+    "head_sha": "6bfad67e9ad44fbffdbc70be408145efe6847321",
+    "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46563624120"
   },
   "jobs": [
     {
-      "id": 142333842079,
+      "id": 142357021731,
       "name": "Prepare full Bahrain 3D source asset",
       "status": "completed",
       "conclusion": "success",
-      "run_id": 46556808356,
+      "run_id": 46563624120,
       "logs_url": null,
       "steps": [
         {
@@ -81,11 +81,11 @@
       ]
     },
     {
-      "id": 142334004718,
+      "id": 142357168029,
       "name": "C# race regression",
-      "status": "completed",
-      "conclusion": "success",
-      "run_id": 46556808356,
+      "status": "in_progress",
+      "conclusion": null,
+      "run_id": 46563624120,
       "logs_url": null,
       "steps": [
         {
@@ -114,106 +114,48 @@
         },
         {
           "name": "Run dotnet run --project unity/CoreTests/Gridforge.CoreTests.csproj -- assets assets/authored/bahrain/bahrain_authored_route.json",
-          "status": "completed",
-          "conclusion": "success",
+          "status": "in_progress",
+          "conclusion": null,
           "number": 5
         },
         {
           "name": "Post Run actions/setup-dotnet@v4",
-          "status": "completed",
-          "conclusion": "success",
+          "status": "pending",
+          "conclusion": null,
           "number": 9
         },
         {
           "name": "Post Run actions/checkout@v5",
-          "status": "completed",
-          "conclusion": "success",
+          "status": "pending",
+          "conclusion": null,
           "number": 10
-        },
-        {
-          "name": "Complete job",
-          "status": "completed",
-          "conclusion": "success",
-          "number": 11
-        }
-      ]
-    },
-    {
-      "id": 142334246462,
-      "name": "Unity 6 Android ARM64",
-      "status": "in_progress",
-      "conclusion": null,
-      "run_id": 46556808356,
-      "logs_url": null,
-      "steps": [
-        {
-          "name": "Set up job",
-          "status": "completed",
-          "conclusion": "success",
-          "number": 1
-        },
-        {
-          "name": "Run actions/checkout@v5",
-          "status": "completed",
-          "conclusion": "success",
-          "number": 2
-        },
-        {
-          "name": "Run actions/download-artifact@v4",
-          "status": "completed",
-          "conclusion": "success",
-          "number": 3
-        },
-        {
-          "name": "Check configured license",
-          "status": "completed",
-          "conclusion": "success",
-          "number": 4
-        },
-        {
-          "name": "Reclaim runner disk for Unity Android",
-          "status": "completed",
-          "conclusion": "success",
-          "number": 5
-        },
-        {
-          "name": "Run game-ci/unity-builder@v4",
-          "status": "in_progress",
-          "conclusion": null,
-          "number": 6
-        },
-        {
-          "name": "Publish Unity APK only after actual build",
-          "status": "pending",
-          "conclusion": null,
-          "number": 7
-        },
-        {
-          "name": "Post Run actions/checkout@v5",
-          "status": "pending",
-          "conclusion": null,
-          "number": 14
         }
       ]
     }
   ],
   "artifacts": [
     {
-      "id": 15443627779,
+      "id": 15446881549,
       "name": "bahrain-authored-unity-asset",
       "size_in_bytes": 11130857,
-      "created_at": "2026-12-01T01:53:16Z",
-      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46556808356/artifacts/15443627779"
+      "created_at": "2026-12-01T02:47:02Z",
+      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46563624120/artifacts/15446881549"
     },
     {
-      "id": 15403180634,
-      "name": "gridforge-unity-android-0.6.0 (APK sebelumnya, bukan Bahrain baru)",
-      "size_in_bytes": 27458134,
-      "created_at": "2026-11-30T17:07:49Z",
-      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46464180615/artifacts/15403180634"
+      "id": 15444583326,
+      "name": "gridforge-unity-android-0.6.0 (Start Race bug reported — prior APK)",
+      "size_in_bytes": 56129749,
+      "created_at": "2026-12-01T02:19:41Z",
+      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46556808356/artifacts/15444583326"
     }
   ],
   "commits": [
+    {
+      "sha": "6bfad67e9ad44fbffdbc70be408145efe6847321",
+      "message": "fix(unity): stage race startup, gate incomplete worlds and smoke-test actual prefabs",
+      "created_at": "2026-12-01T02:47:58.429Z",
+      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/commit/6bfad67e9ad44fbffdbc70be408145efe6847321"
+    },
     {
       "sha": "de56de140126855d3e52c325462eaa9f5d009e16",
       "message": "feat(monitor): add private development progress and asset dashboard",
@@ -266,8 +208,8 @@
   "inventory": [],
   "tests": {
     "passed": 80,
-    "total": 80,
-    "source": "C# regression · 68 legacy + 12 authored Bahrain checks · run 46556808356"
+    "total": 85,
+    "source": "80/80 verified on 0.6.0; five additional 0.6.1 launch tests pending CI"
   },
   "features": [
     {
@@ -275,7 +217,7 @@
       "group": "Race",
       "name": "Pace, mobil, bahan bakar, setup, cuaca",
       "status": "PARTIAL",
-      "remaining": "Bahrain: 2m route dan regression lulus; mesh geometric QA 0 miss; Unity/device QA belum."
+      "remaining": "Bahrain: regression and GLB geometry lulus; Unity 0.6.0 collider 4.059 road + 220 pit lulus; new runtime start gate pending."
     },
     {
       "id": "R2",
@@ -436,7 +378,7 @@
       "group": "UI",
       "name": "Dashboard, strategi, R&D",
       "status": "PARTIAL",
-      "remaining": "Kedalaman halaman dan polish visual"
+      "remaining": "Hotfix Start Race 0.6.1: loading screen, staged world, recoverable failure; APK and POCO F3 QA pending"
     },
     {
       "id": "U2",
@@ -608,10 +550,10 @@
       "type": "sirkuit",
       "name": "Bahrain — full authored 3D model",
       "path": "assets/authored/bahrain/bahrain_dilmun.glb",
-      "state": "Aset & C# 80/80 lulus · GLB geometry 0 miss · Unity build",
+      "state": "0.6.0 APK & Unity geometry lulus · hotfix Start Race 0.6.1 build",
       "author": "Peter Collings",
       "license": "Free Art License",
-      "source": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46556808356/artifacts/15443627779",
+      "source": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46563624120/artifacts/15446881549",
       "note": "62.514 triangle, 34 tekstur, 37 material, 252 batch, 16,15 MB. RMS horizontal 9,21 m; elevasi aproksimasi. Preview aktual tersedia. APK/device QA belum."
     },
     {
@@ -628,11 +570,21 @@
       "type": "sirkuit",
       "name": "Bahrain — road & pit geometry QA",
       "path": "scripts/check_bahrain_mesh.py",
-      "state": "0 miss pada GLB; validasi Unity masih menunggu",
+      "state": "GLB 0 miss · Unity 4.059 road / 220 pit lulus di 0.6.0",
       "author": "Gridforge",
       "license": "Repo",
       "source": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46556908195",
-      "note": "2.794 segitiga aspal utama; 4.464 segitiga sisi pit. Sampling jalur/sisi/pit pada mesh GLB asli."
+      "note": "Unity log 0.6.0: PASS, 252 meshes; worst height error 0,00536 m. Device test pending."
+    },
+    {
+      "type": "gameplay",
+      "name": "Unity — Start Race hotfix 0.6.1",
+      "path": "unity/Assets/Gridforge/Runtime/Pitwall.cs",
+      "state": "Commit main; CI berjalan",
+      "author": "Gridforge",
+      "license": "Repo",
+      "source": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46563624120",
+      "note": "Async resource loads, staged grid, error and retry, unchanged save. New tests expected 85; editor smoke 22/24 Bahrain + other venue and malformed prefab."
     }
   ],
   "venues": [
