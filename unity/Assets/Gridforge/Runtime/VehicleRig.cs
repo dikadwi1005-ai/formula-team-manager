@@ -6,6 +6,7 @@ namespace Gridforge.UnityApp {
 /// pivots eliminate compound animation in arbitrary imported mesh coordinates.</summary>
 public sealed class VehicleRig {
     public readonly Transform root;
+    public readonly GameObject SourcePrefab;
     public sealed class Wheel {
         public Transform steer,spin,mesh;public Vector3 bindPosition;public float radius,angle;
     }
@@ -13,7 +14,7 @@ public sealed class VehicleRig {
     public Transform front,rear;Quaternion frontBase,rearBase;
     public readonly float wheelbase,halfTrack,groundBind,bodyLength,bodyWidth;
     public VehicleRig(GameObject prefab,Transform parent,string name){
-        root=new GameObject(name).transform;root.SetParent(parent,false);
+        SourcePrefab=prefab;root=new GameObject(name).transform;root.SetParent(parent,false);
         var imported=UnityEngine.Object.Instantiate(prefab,root);imported.name="Preserved source model";
         var nodes=imported.GetComponentsInChildren<Transform>(true);
         Transform fl=null,fr=null,rl=null,rr=null;

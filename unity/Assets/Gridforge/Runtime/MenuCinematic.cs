@@ -18,14 +18,14 @@ public sealed class MenuCinematic : MonoBehaviour {
     readonly List<Material> mats=new List<Material>();
     readonly List<Light> lamps=new List<Light>();
     float clock;
-    Color selected;
+    Color selected;string selectedTeamId;
     Action<string> progress;
     // Four original camera tracks. The car stays in the right half behind the fixed UI.
     static readonly Vector3[] Starts={new Vector3(3.6f,1.4f,5.7f),new Vector3(3.5f,.85f,2.2f),new Vector3(-3.8f,1.9f,-3.8f),new Vector3(2.9f,2.5f,1.2f)};
     static readonly Vector3[] Ends={new Vector3(2.2f,1.2f,5.2f),new Vector3(3.1f,.9f,-.7f),new Vector3(-2.7f,1.6f,-5.2f),new Vector3(2.2f,1.8f,-1.7f)};
     static readonly Vector3[] Targets={new Vector3(0,.65f,.30f),new Vector3(0,.65f,.5f),new Vector3(0,.75f,-.3f),new Vector3(0,.78f,-.35f)};
-    public void Begin(int quality,Color teamColor,float aspect,Action<string> progress){
-        selected=teamColor;this.progress=progress;
+    public void Begin(int quality,Color teamColor,float aspect,Action<string> progress,string teamId){
+        selected=teamColor;selectedTeamId=teamId;this.progress=progress;
         int width=1920;
         SceneTexture=new RenderTexture(width,Mathf.Max(320,Mathf.RoundToInt(width/Mathf.Clamp(aspect,1.4f,2.5f))),24,RenderTextureFormat.ARGB32){name="Title live cinema",antiAliasing=1};
         SceneTexture.Create();
@@ -77,14 +77,14 @@ public sealed class MenuCinematic : MonoBehaviour {
         var ambient=new GameObject("Title overhead fill");ambient.transform.SetParent(stage,false);ambient.transform.rotation=Quaternion.Euler(65,25,0);var dl=ambient.AddComponent<Light>();dl.type=LightType.Directional;dl.intensity=.65f;dl.color=new Color(.8f,.87f,1);dl.cullingMask=1<<Layer;dl.shadows=LightShadows.None;lamps.Add(dl);
     }
     IEnumerator LoadCar(){
-        var req=Resources.LoadAsync<GameObject>("Gridforge/rb22_active");float timeout=Time.realtimeSinceStartup+30;
+        var req=Resources.LoadAsync<GameObject>("Gridforge/"+ChassisCatalog.ForTeam(selectedTeamId));float timeout=Time.realtimeSinceStartup+30;
         while(!req.isDone&&Time.realtimeSinceStartup<timeout)yield return null;
         var prefab=req.isDone?req.asset as GameObject:null;
         if(!prefab){progress?.Invoke("Cinematic car asset unavailable");yield break;}
         titleRig=new VehicleRig(prefab,stage,"Selected team cinematic car");hero=titleRig.root;
         hero.localPosition=new Vector3(0,-titleRig.groundBind+.012f,0);
         foreach(var t in hero.GetComponentsInChildren<Transform>(true))t.gameObject.layer=Layer;
-        titleRig.Paint(selected);
+        titleRig.Paint(selected,selectedTeamId);
         Pose(clock);Ready=true;progress?.Invoke("");
     }
     void LateUpdate(){

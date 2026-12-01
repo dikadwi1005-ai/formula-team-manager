@@ -62,7 +62,7 @@ public sealed partial class Pitwall {
         try{
             var color=Color.white;ColorUtility.TryParseHtmlString("#"+roster.sourceTeam(team).color,out color);
             menuFilm=new GameObject("Gridforge title cinema").AddComponent<MenuCinematic>();
-            menuFilm.Begin(quality,color,Screen.width/Mathf.Max(1f,Screen.height),message=>{if(menuLoadText)menuLoadText.text=message;RefreshMenuTiles();});
+            menuFilm.Begin(quality,color,Screen.width/Mathf.Max(1f,Screen.height),message=>{if(menuLoadText)menuLoadText.text=message;RefreshMenuTiles();},roster.sourceTeam(team).id);
             menuVideo.texture=menuFilm.SceneTexture;
             var source=Resources.Load<Material>("Gridforge/MenuGlass");
             if(source){menuGlass=new Material(source);menuGlass.SetTexture("_SceneTex",menuFilm.SceneTexture);}

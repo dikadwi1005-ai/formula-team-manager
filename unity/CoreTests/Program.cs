@@ -168,6 +168,13 @@ static class Program {
     Check(custom.sourceTeam(11).name=="Apex GP"&&custom.slotDriver(custom.playerSlot(0)).name=="A. Morgan","custom mapping");
     Check(Enumerable.Range(0,24).All(i=>custom.slotForSourceDriver(custom.sourceDriverIndex(i))==i),"round-trip stable slots");
     bool rejected=false;try{standard.withCustom(SeasonRoster.createCustom(tuning,"Apex GP","MER","30B49A","A. Morgan",2,"R. Silva",4));}catch(ArgumentException){rejected=true;}Check(rejected,"duplicate team code rejected");
+    Check(ChassisCatalog.Required.Count==5&&ChassisCatalog.Required.Distinct().Count()==5,"five distinct visual chassis resources");
+    string[] chosen={ChassisCatalog.McLaren,ChassisCatalog.Ferrari,ChassisCatalog.RedBull,ChassisCatalog.Mercedes,ChassisCatalog.McLaren,ChassisCatalog.Mercedes,ChassisCatalog.RedBull,ChassisCatalog.Ferrari,ChassisCatalog.Mercedes,ChassisCatalog.Audi,ChassisCatalog.Ferrari};
+    for(int player=0;player<11;player++){
+      var rr=standard.standard(player);
+      Check(Enumerable.Range(0,rr.carCount()).All(i=>ChassisCatalog.ForTeam(rr.slotTeam(i/2).id)==chosen[rr.sourceTeamIndex(i/2)]),"team chassis assignment independent of player slot "+player);
+    }
+    Check(ChassisCatalog.ForTeam(custom.sourceTeam(11).id)==ChassisCatalog.Audi,"custom team visual chassis");
     MotionChecks();LayoutChecks();
     if(args.Length>2&&args[1]=="--drive-only"){
       var authored=new Track("bahrain",Data<VenueData>(args[2]),tuning.bahrainLine);

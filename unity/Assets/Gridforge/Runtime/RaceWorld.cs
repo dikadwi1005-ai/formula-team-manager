@@ -21,7 +21,7 @@ public sealed class RaceWorld : MonoBehaviour {
     public VehicleRig Rig(int index)=>rigs[index];
     // Explicitly yield through resource IO and car creation so the loading UI can render.
     // Preloaded assets are used only by the editor smoke gate; runtime uses the same scene construction path.
-    public IEnumerator SetupAsync(RaceSim r,Camera camera,Action<string> progress,GameObject circuitPrefab=null,GameObject mediumPrefab=null,GameObject detailPrefab=null){
+    public IEnumerator SetupAsync(RaceSim r,Camera camera,Action<string> progress,GameObject circuitPrefab=null,Dictionary<string,GameObject> chassisPrefabs=null){
         progress("Loading circuit assets…");yield return null;
         if(r.track.key=="bahrain"&&!circuitPrefab){
             var req=Resources.LoadAsync<GameObject>("Gridforge/bahrain_dilmun");
@@ -34,17 +34,18 @@ public sealed class RaceWorld : MonoBehaviour {
             if(!circuitPrefab)throw new InvalidOperationException("Authored Bahrain model is missing from APK");
         }
         progress("Loading car models…");yield return null;
-        if(!mediumPrefab){
-            var req=Resources.LoadAsync<GameObject>("Gridforge/f226_active");float deadline=Time.realtimeSinceStartup+90f;
-            while(!req.isDone){if(Time.realtimeSinceStartup>deadline)throw new TimeoutException("Grid car model load timed out");yield return null;}
-            mediumPrefab=req.asset as GameObject;
+        // Required chassis, keyed by geometry rather than selected team or grid slot.
+        if(chassisPrefabs==null){
+            chassisPrefabs=new Dictionary<string,GameObject>();
+            foreach(string name in ChassisCatalog.Required){
+                var req=Resources.LoadAsync<GameObject>("Gridforge/"+name);
+                float deadline=Time.realtimeSinceStartup+90f;
+                while(!req.isDone){if(Time.realtimeSinceStartup>deadline)throw new TimeoutException("Chassis load timed out: "+name);yield return null;}
+                chassisPrefabs.Add(name,req.asset as GameObject);
+            }
         }
-        if(!detailPrefab){
-            var req=Resources.LoadAsync<GameObject>("Gridforge/rb22_active");float deadline=Time.realtimeSinceStartup+90f;
-            while(!req.isDone){if(Time.realtimeSinceStartup>deadline)throw new TimeoutException("Player car model load timed out");yield return null;}
-            detailPrefab=req.asset as GameObject;
-        }
-        if(!mediumPrefab||!detailPrefab)throw new InvalidOperationException("Car model is missing from APK");
+        foreach(string name in ChassisCatalog.Required)if(!chassisPrefabs.TryGetValue(name,out var model)||!model)
+            throw new InvalidOperationException("Required independent chassis missing: "+name);
         progress("Preparing circuit geometry…");yield return null;
         race=r;track=r.track;cam=camera;focus=r.roster.playerSlot(0);root=new GameObject("Circuit and cars").transform;root.SetParent(transform,false);
         sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(root,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(42,-38,0);sun.intensity=1.35f;sun.color=new Color(1f,.94f,.84f);sun.shadows=LightShadows.Soft;sun.shadowBias=.10f;sun.shadowNormalBias=.35f;
@@ -99,7 +100,7 @@ public sealed class RaceWorld : MonoBehaviour {
         InitCars();
         for(int i=0;i<r.cars.Length;i++){
             progress("Preparing starting grid… "+(i+1)+"/"+r.cars.Length);
-            SpawnCar(i,r.isPlayer(i)?detailPrefab:mediumPrefab);
+            SpawnCar(i,chassisPrefabs[ChassisCatalog.ForTeam(r.roster.slotTeam(i/2).id)]);
             SpawnedCars=i+1;yield return null;
         }
         progress("Preparing broadcast camera…");yield return null;

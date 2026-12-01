@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using Gridforge.Core;
 using Gridforge.UnityApp;
@@ -13,9 +14,8 @@ public static class RaceStartupCheck {
     public static void Validate(string resourceRoot){
         // Exercise the Resources names used on Android, not only the AssetDatabase paths.
         var circuit=Resources.Load<GameObject>("Gridforge/bahrain_dilmun");
-        var medium=Resources.Load<GameObject>("Gridforge/f226_active");
-        var detail=Resources.Load<GameObject>("Gridforge/rb22_active");
-        Require(circuit&&medium&&detail,"runtime resource prefabs missing");
+        var chassis=ChassisCatalog.Required.ToDictionary(n=>n,n=>Resources.Load<GameObject>("Gridforge/"+n));
+        Require(circuit&&chassis.Values.All(p=>p),"runtime chassis prefabs missing");
         Require(Resources.Load<Material>("Gridforge/RoadMaterial")!=null,"runtime road material missing");
         Require(Resources.Load<Material>("Gridforge/BahrainSky")!=null,"runtime Bahrain sky missing");
         Require(Resources.Load<Material>("Gridforge/MenuGlass")!=null,"title glass material missing");
@@ -33,28 +33,30 @@ public static class RaceStartupCheck {
         var standard=new SeasonRoster(data.teams,3,tuning);
         var custom=standard.withCustom(SeasonRoster.createCustom(tuning,"Apex GP","APX","30B49A","A. Morgan",2,"R. Silva",4));
         var bahrain=new Track("bahrain",Read<VenueData>(resourceRoot+"/Tracks/bahrain.json"),tuning.bahrainLine);
-        Run(bahrain,standard,circuit,medium,detail,false);
-        Run(bahrain,custom,circuit,medium,detail,true);
+        Run(bahrain,standard,circuit,chassis,false);
+        Run(bahrain,custom,circuit,chassis,true);
         var other=Directory.GetFiles(resourceRoot+"/Tracks","*.json").First(p=>Path.GetFileNameWithoutExtension(p)!="bahrain");
         var track=new Track(Path.GetFileNameWithoutExtension(other),Read<VenueData>(other),tuning.bahrainLine);
-        Run(track,standard,null,medium,detail,false);
-        RunFailure(bahrain,standard,circuit,detail);
+        Run(track,standard,null,chassis,false);
+        RunFailure(bahrain,standard,circuit,chassis);
         Debug.Log("PASS race startup smoke: Bahrain 22/24 and "+track.key+" 22 cars; staged grid, camera, live tick and failure gate");
     }
-    static void RunFailure(Track track,SeasonRoster roster,GameObject circuit,GameObject detail){
+    static void RunFailure(Track track,SeasonRoster roster,GameObject circuit,Dictionary<string,GameObject> chassis){
         var cameraObj=new GameObject("Race error QA camera");var camera=cameraObj.AddComponent<Camera>();camera.enabled=false;
         var root=new GameObject("Race error QA world");var world=root.AddComponent<RaceWorld>();
         var invalid=new GameObject("Invalid test car (no renderer)");
         try{
             var race=new RaceSim(track,12,1,1,false,27,roster);
-            using(var gate=new RaceLoadGate(world.SetupAsync(race,camera,_=>{},circuit,invalid,detail))){
+            var bad=new Dictionary<string,GameObject>(chassis);
+            bad[ChassisCatalog.ForTeam(roster.slotTeam(0).id)]=invalid;
+            using(var gate=new RaceLoadGate(world.SetupAsync(race,camera,_=>{},circuit,bad))){
                 int steps=0;while(gate.Advance())Require(++steps<1000,"failed startup did not terminate");
                 Require(gate.Error is InvalidOperationException&&!gate.Ready&&!world.Ready&&!camera.enabled,"bad asset activated race");
             }
             Debug.Log("PASS race startup rejects malformed car prefab before activating simulation");
         }finally{UnityEngine.Object.DestroyImmediate(root);UnityEngine.Object.DestroyImmediate(cameraObj);UnityEngine.Object.DestroyImmediate(invalid);}
     }
-    static void Run(Track track,SeasonRoster roster,GameObject circuit,GameObject medium,GameObject detail,bool wet){
+    static void Run(Track track,SeasonRoster roster,GameObject circuit,Dictionary<string,GameObject> chassis,bool wet){
         var cameraObj=new GameObject("Race launch QA camera");
         var camera=cameraObj.AddComponent<Camera>();camera.enabled=false;
         var root=new GameObject("Race launch QA world");var world=root.AddComponent<RaceWorld>();
@@ -70,7 +72,7 @@ public static class RaceStartupCheck {
             var race=new RaceSim(track,wk.laps,wk.drivers[0].compound[0],wk.drivers[1].compound[0],wet,27,roster);
             wk.apply(race);
             int yields=0;
-            using(var gate=new RaceLoadGate(world.SetupAsync(race,camera,_=>{},circuit,medium,detail))){
+            using(var gate=new RaceLoadGate(world.SetupAsync(race,camera,_=>{},circuit,chassis))){
                 while(gate.Advance()){
                     Require(gate.Current==null,"unexpected editor resource wait");
                     Require(!world.Ready,"scene ready before final step");
@@ -81,7 +83,9 @@ public static class RaceStartupCheck {
             }
             Require(yields>=roster.carCount(),"non-staged grid creation");
             for(int i=0;i<roster.carCount();i++){
-                var rig=world.Rig(i);Require(rig!=null&&rig.root&&rig.root.GetComponentsInChildren<Renderer>(true).Length>4,"car renderers missing");
+                var rig=world.Rig(i);
+                Require(rig.SourcePrefab==chassis[ChassisCatalog.ForTeam(roster.slotTeam(i/2).id)],"visual chassis assigned to wrong team "+i);
+                Require(rig!=null&&rig.root&&rig.root.GetComponentsInChildren<Renderer>(true).Length>4,"car renderers missing");
                 Require(rig.wheels.Length==4&&Mathf.Abs(rig.wheelbase-3.38f)<.12f&&rig.bodyLength>4.5f&&rig.bodyLength<6.2f&&Mathf.Abs(rig.bodyWidth-1.9f)<.2f,"invalid metric wheel/body geometry");
                 for(int k=0;k<4;k++){
                     var w=rig.wheels[k];Require(w.mesh.parent==w.spin&&w.spin.parent==w.steer&&w.steer.parent==rig.root,"wheel hierarchy disconnected");

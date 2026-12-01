@@ -31,7 +31,13 @@ public static class UnityBuild {
         }
         File.WriteAllText(ResourceRoot+"/calendar.json",JsonUtility.ToJson(new CalendarData{venues=active}));
         foreach(string n in new[]{"season-2026.json","grid-tuning.json","bahrain-look.json"})File.Copy(source+"/data/"+n,ResourceRoot+"/"+n,true);
-        foreach(string n in new[]{"f226_active.glb","rb22_active.glb","title-garage-069.jpg","title-team-069.jpg","title-race-069.jpg","title-wordmark-069.png"})File.Copy(source+"/native/"+n,ResourceRoot+"/"+n,true);
+        var sourceModels=ChassisCatalog.Required.Select(n=>Path.Combine(source,"native",n+".glb")).ToArray();
+        foreach(string model in sourceModels)if(!File.Exists(model))throw new FileNotFoundException("Required prepared neutral chassis is not installed yet: "+Path.GetFileName(model),model);
+        using(var sha=System.Security.Cryptography.SHA256.Create()){
+            var fingerprints=sourceModels.Select(p=>Convert.ToBase64String(sha.ComputeHash(File.ReadAllBytes(p)))).ToArray();
+            if(fingerprints.Distinct().Count()!=ChassisCatalog.Required.Count)throw new InvalidOperationException("Five chassis must have distinct asset binaries");
+        }
+        foreach(string n in ChassisCatalog.Required.Select(n=>n+".glb").Concat(new[]{"title-garage-069.jpg","title-team-069.jpg","title-race-069.jpg","title-wordmark-069.png"}))File.Copy(source+"/native/"+n,ResourceRoot+"/"+n,true);
         foreach(var path in Directory.GetFiles(source+"/fonts","*.ttf"))File.Copy(path,ResourceRoot+"/"+Path.GetFileName(path),true);
         foreach(var path in Directory.GetFiles(source+"/surfaces","*-color.jpg"))File.Copy(path,ResourceRoot+"/"+Path.GetFileName(path),true);
         string authored=Path.Combine(source,"authored","bahrain");
@@ -49,9 +55,19 @@ public static class UnityBuild {
            ActiveCalendar.SelectionLabel(actual.Single(v=>v.key=="bahrain"))!="Bahrain International Circuit\nBahrain")
             throw new InvalidOperationException("Active calendar package mismatch");
         Debug.Log("PASS active Unity calendar: 24 circuits, Sepang excluded; Bahrain International Circuit label");
-        foreach(string name in new[]{"f226_active","rb22_active"}){
+        foreach(string name in ChassisCatalog.Required){
             var p=AssetDatabase.LoadAssetAtPath<GameObject>(ResourceRoot+"/"+name+".glb");
             if(!p||p.GetComponentsInChildren<MeshRenderer>(true).Length==0)throw new InvalidOperationException("glTF import failed: "+name);
+            var testRoot=new GameObject("Chassis rig import QA");
+            try{
+                var rig=new Gridforge.UnityApp.VehicleRig(p,testRoot.transform,name);
+                if(!rig.front||!rig.rear)throw new InvalidOperationException("Independent wing hinges missing: "+name);
+                var paint=rig.root.GetComponentsInChildren<Renderer>(true).SelectMany(r=>r.sharedMaterials).Where(m=>m).Select(m=>m.name);
+                if(!paint.Any(n=>n.IndexOf("paint_primary",StringComparison.OrdinalIgnoreCase)>=0))throw new InvalidOperationException("Neutral paint material missing: "+name);
+                rig.Paint(Color.gray);rig.SetAero(1);
+                for(int k=0;k<4;k++)rig.SetWheelPose(k,20,135,0);
+            }finally{UnityEngine.Object.DestroyImmediate(testRoot);}
+
         }
         var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
         BahrainModelCheck.Validate(ResourceRoot);
