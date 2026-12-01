@@ -14,3 +14,6 @@ The original button synchronously loaded all GLB models, built the track and ins
 - Performance: asset data and draw calls retained; startup work distributed over multiple frames; coroutine/state allocations only while loading. 0.6.0 build reported 76.7 MB uncompressed Bahrain assets, 15.4 MB detailed car, 0.56 MB grid car (build accounting, not runtime RAM). Startup and 60 FPS Balanced still need POCO F3 measurements. No result recorded before a successful start.
 
 Status: code submitted for CI; APK 0.6.1 and device verification pending.
+
+## CI result
+[0.6.1 pipeline run 46563624120](https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46563624120) — [C# regression 85/85 PASS](https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46563624120/job/142357168029), including all 80 prior checks and 5 launch gate checks. Source art generation passed. The Unity Android build is running, and the new editor startup checks, APK publication and POCO F3 verification are not complete.

@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-12-01T02:47:58.428Z",
+  "asOf": "2026-12-01T02:48:27.710Z",
   "source": "snapshot",
   "repo": "dikadwi1005-ai/formula-team-manager",
   "run": {
@@ -83,8 +83,8 @@
     {
       "id": 142357168029,
       "name": "C# race regression",
-      "status": "in_progress",
-      "conclusion": null,
+      "status": "completed",
+      "conclusion": "success",
       "run_id": 46563624120,
       "logs_url": null,
       "steps": [
@@ -114,21 +114,85 @@
         },
         {
           "name": "Run dotnet run --project unity/CoreTests/Gridforge.CoreTests.csproj -- assets assets/authored/bahrain/bahrain_authored_route.json",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5
+        },
+        {
+          "name": "Post Run actions/setup-dotnet@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9
+        },
+        {
+          "name": "Post Run actions/checkout@v5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11
+        }
+      ]
+    },
+    {
+      "id": 142357493650,
+      "name": "Unity 6 Android ARM64",
+      "status": "in_progress",
+      "conclusion": null,
+      "run_id": 46563624120,
+      "logs_url": null,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Run actions/checkout@v5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Check configured license",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4
+        },
+        {
+          "name": "Reclaim runner disk for Unity Android",
           "status": "in_progress",
           "conclusion": null,
           "number": 5
         },
         {
-          "name": "Post Run actions/setup-dotnet@v4",
+          "name": "Run game-ci/unity-builder@v4",
           "status": "pending",
           "conclusion": null,
-          "number": 9
+          "number": 6
+        },
+        {
+          "name": "Publish Unity APK only after actual build",
+          "status": "pending",
+          "conclusion": null,
+          "number": 7
         },
         {
           "name": "Post Run actions/checkout@v5",
           "status": "pending",
           "conclusion": null,
-          "number": 10
+          "number": 14
         }
       ]
     }
@@ -207,9 +271,9 @@
   ],
   "inventory": [],
   "tests": {
-    "passed": 80,
+    "passed": 85,
     "total": 85,
-    "source": "80/80 verified on 0.6.0; five additional 0.6.1 launch tests pending CI"
+    "source": "85/85 verified C# regression 0.6.1 · run 46563624120, job 142357168029"
   },
   "features": [
     {
@@ -580,11 +644,11 @@
       "type": "gameplay",
       "name": "Unity — Start Race hotfix 0.6.1",
       "path": "unity/Assets/Gridforge/Runtime/Pitwall.cs",
-      "state": "Commit main; CI berjalan",
+      "state": "85/85 C# lulus; Unity Android build",
       "author": "Gridforge",
       "license": "Repo",
       "source": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46563624120",
-      "note": "Async resource loads, staged grid, error and retry, unchanged save. New tests expected 85; editor smoke 22/24 Bahrain + other venue and malformed prefab."
+      "note": "85 C# checks passed incl. 5 startup gate tests. Unity editor smoke 22/24 Bahrain + other venue and malformed prefab pending. Device not verified."
     }
   ],
   "venues": [
