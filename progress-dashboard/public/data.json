@@ -1,21 +1,21 @@
 {
-  "asOf": "2026-12-01T03:55:48.345Z",
+  "asOf": "2026-12-01T03:58:21.693Z",
   "source": "snapshot",
   "repo": "dikadwi1005-ai/formula-team-manager",
   "run": {
-    "id": 46563624120,
-    "status": "completed",
-    "conclusion": "success",
-    "head_sha": "6bfad67e9ad44fbffdbc70be408145efe6847321",
-    "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46563624120"
+    "id": 46572126333,
+    "status": "in_progress",
+    "conclusion": null,
+    "head_sha": "7ea076f1303a5dd4f0e14ae667b88b7368f1a6df",
+    "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46572126333"
   },
   "jobs": [
     {
-      "id": 142357021731,
+      "id": 142385569447,
       "name": "Prepare full Bahrain 3D source asset",
       "status": "completed",
       "conclusion": "success",
-      "run_id": 46563624120,
+      "run_id": 46572126333,
       "logs_url": null,
       "steps": [
         {
@@ -81,11 +81,11 @@
       ]
     },
     {
-      "id": 142357168029,
+      "id": 142385722911,
       "name": "C# race regression",
       "status": "completed",
       "conclusion": "success",
-      "run_id": 46563624120,
+      "run_id": 46572126333,
       "logs_url": null,
       "steps": [
         {
@@ -139,11 +139,11 @@
       ]
     },
     {
-      "id": 142357493650,
+      "id": 142386001456,
       "name": "Unity 6 Android ARM64",
       "status": "in_progress",
       "conclusion": null,
-      "run_id": 46563624120,
+      "run_id": 46572126333,
       "logs_url": null,
       "steps": [
         {
@@ -199,18 +199,18 @@
   ],
   "artifacts": [
     {
+      "id": 15450343872,
+      "name": "bahrain-authored-unity-asset",
+      "size_in_bytes": 11130857,
+      "created_at": "2026-12-01T03:56:41Z",
+      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46572126333/artifacts/15450343872"
+    },
+    {
       "id": 15448436732,
       "name": "gridforge-unity-android-0.6.1 (APK lama sebelum koreksi kalender)",
       "size_in_bytes": 56441836,
       "created_at": "2026-12-01T03:17:06Z",
       "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46563624120/artifacts/15448436732"
-    },
-    {
-      "id": 15446881549,
-      "name": "bahrain-authored-unity-asset",
-      "size_in_bytes": 11130857,
-      "created_at": "2026-12-01T02:47:02Z",
-      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46563624120/artifacts/15446881549"
     },
     {
       "id": 15444583326,
@@ -221,6 +221,12 @@
     }
   ],
   "commits": [
+    {
+      "sha": "7ea076f1303a5dd4f0e14ae667b88b7368f1a6df",
+      "message": "fix(unity): remove Sepang, display circuit names, migrate existing career saves",
+      "created_at": "2026-12-01T03:58:21.693Z",
+      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/commit/7ea076f1303a5dd4f0e14ae667b88b7368f1a6df"
+    },
     {
       "sha": "6bfad67e9ad44fbffdbc70be408145efe6847321",
       "message": "fix(unity): stage race startup, gate incomplete worlds and smoke-test actual prefabs",
@@ -278,9 +284,9 @@
   ],
   "inventory": [],
   "tests": {
-    "passed": 85,
+    "passed": 97,
     "total": 97,
-    "source": "85/85 tests passed on 0.6.1; additional calendar and save migration 0.6.2 tests pending"
+    "source": "97/97 C# · 85 prior + 12 calendar/migration · 0.6.2 run 46572126333"
   },
   "features": [
     {
@@ -442,7 +448,7 @@
       "group": "World",
       "name": "Kalender dan karier",
       "status": "PARTIAL",
-      "remaining": "Kalender aktif 24 circuit (Sepang dikeluarkan sesuai keputusan pemilik); migrasi save 25→24 round, CI 0.6.2 pending; belum kalender resmi 2026."
+      "remaining": "24 active circuits, Sepang excluded, 12 new regression checks lulus for save migration/labels; Unity APK and device pending."
     },
     {
       "id": "U1",
@@ -511,7 +517,7 @@
       "type": "sirkuit",
       "name": "Kalender Unity 24 sirkuit (25 dataset historis)",
       "path": "assets/tracks/calendar.track",
-      "state": "Diimpor",
+      "state": "24 active / 97 C# tests PASS; Android packaging check pending",
       "author": "Bacinger / OpenF1 / OSM",
       "license": "MIT / ODbL; lihat kredit",
       "source": "https://github.com/bacinger/f1-circuits",
