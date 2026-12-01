@@ -1,21 +1,91 @@
 {
-  "asOf": "2026-12-01T00:54:29.509Z",
+  "asOf": "2026-12-01T01:57:34.756Z",
   "source": "snapshot",
   "repo": "dikadwi1005-ai/formula-team-manager",
   "run": {
-    "id": 46464180615,
-    "status": "completed",
-    "conclusion": "success",
-    "head_sha": "8053c3f847bef8133441f70c03f168af1b034819",
-    "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46464180615"
+    "id": 46556808356,
+    "status": "in_progress",
+    "conclusion": null,
+    "head_sha": "b1dd7d4b1bb1425a10a35624a691e52b5f91b555",
+    "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46556808356"
   },
   "jobs": [
     {
-      "id": 142008207171,
+      "id": 142333842079,
+      "name": "Prepare full Bahrain 3D source asset",
+      "status": "completed",
+      "conclusion": "success",
+      "run_id": 46556808356,
+      "logs_url": null,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Run actions/checkout@v5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Run python -m pip install 'numpy==2.2.6' 'Pillow==11.3.0'",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4
+        },
+        {
+          "name": "Fetch author source and open common textures",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5
+        },
+        {
+          "name": "Convert source asset and derive real mesh route",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13
+        },
+        {
+          "name": "Post Run actions/checkout@v5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15
+        }
+      ]
+    },
+    {
+      "id": 142334004718,
       "name": "C# race regression",
       "status": "completed",
       "conclusion": "success",
-      "run_id": 46464180615,
+      "run_id": 46556808356,
       "logs_url": null,
       "steps": [
         {
@@ -37,37 +107,43 @@
           "number": 3
         },
         {
-          "name": "Run dotnet run --project unity/CoreTests/Gridforge.CoreTests.csproj -- assets",
+          "name": "Run actions/download-artifact@v4",
           "status": "completed",
           "conclusion": "success",
           "number": 4
         },
         {
+          "name": "Run dotnet run --project unity/CoreTests/Gridforge.CoreTests.csproj -- assets assets/authored/bahrain/bahrain_authored_route.json",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5
+        },
+        {
           "name": "Post Run actions/setup-dotnet@v4",
           "status": "completed",
           "conclusion": "success",
-          "number": 7
+          "number": 9
         },
         {
           "name": "Post Run actions/checkout@v5",
           "status": "completed",
           "conclusion": "success",
-          "number": 8
+          "number": 10
         },
         {
           "name": "Complete job",
           "status": "completed",
           "conclusion": "success",
-          "number": 9
+          "number": 11
         }
       ]
     },
     {
-      "id": 142008588324,
+      "id": 142334246462,
       "name": "Unity 6 Android ARM64",
-      "status": "completed",
-      "conclusion": "success",
-      "run_id": 46464180615,
+      "status": "in_progress",
+      "conclusion": null,
+      "run_id": 46556808356,
       "logs_url": null,
       "steps": [
         {
@@ -83,48 +159,55 @@
           "number": 2
         },
         {
-          "name": "Check configured license",
+          "name": "Run actions/download-artifact@v4",
           "status": "completed",
           "conclusion": "success",
           "number": 3
         },
         {
-          "name": "Reclaim runner disk for Unity Android",
+          "name": "Check configured license",
           "status": "completed",
           "conclusion": "success",
           "number": 4
         },
         {
-          "name": "Run game-ci/unity-builder@v4",
+          "name": "Reclaim runner disk for Unity Android",
           "status": "completed",
           "conclusion": "success",
           "number": 5
         },
         {
-          "name": "Publish Unity APK only after actual build",
-          "status": "completed",
-          "conclusion": "success",
+          "name": "Run game-ci/unity-builder@v4",
+          "status": "in_progress",
+          "conclusion": null,
           "number": 6
         },
         {
-          "name": "Post Run actions/checkout@v5",
-          "status": "completed",
-          "conclusion": "success",
-          "number": 12
+          "name": "Publish Unity APK only after actual build",
+          "status": "pending",
+          "conclusion": null,
+          "number": 7
         },
         {
-          "name": "Complete job",
-          "status": "completed",
-          "conclusion": "success",
-          "number": 13
+          "name": "Post Run actions/checkout@v5",
+          "status": "pending",
+          "conclusion": null,
+          "number": 14
         }
       ]
     }
   ],
   "artifacts": [
     {
+      "id": 15443627779,
+      "name": "bahrain-authored-unity-asset",
+      "size_in_bytes": 11130857,
+      "created_at": "2026-12-01T01:53:16Z",
+      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46556808356/artifacts/15443627779"
+    },
+    {
       "id": 15403180634,
-      "name": "gridforge-unity-android-0.6.0",
+      "name": "gridforge-unity-android-0.6.0 (APK sebelumnya, bukan Bahrain baru)",
       "size_in_bytes": 27458134,
       "created_at": "2026-11-30T17:07:49Z",
       "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46464180615/artifacts/15403180634"
@@ -184,7 +267,7 @@
   "tests": {
     "passed": 80,
     "total": 80,
-    "source": "C# regression · 68 legacy + 12 authored Bahrain checks · run 46556259109"
+    "source": "C# regression · 68 legacy + 12 authored Bahrain checks · run 46556808356"
   },
   "features": [
     {
@@ -192,7 +275,7 @@
       "group": "Race",
       "name": "Pace, mobil, bahan bakar, setup, cuaca",
       "status": "PARTIAL",
-      "remaining": "Bahrain: jalur 2 m dan braking/acceleration lulus regression; geometri lokal dan device QA belum"
+      "remaining": "Bahrain: 2m route dan regression lulus; mesh geometric QA 0 miss; Unity/device QA belum."
     },
     {
       "id": "R2",
@@ -495,11 +578,11 @@
       "type": "sirkuit",
       "name": "Bahrain 3D",
       "path": "",
-      "state": "Kandidat",
+      "state": "Referensi visual (tidak dipasang)",
       "author": "Dave Love",
       "license": "Belum diverifikasi",
       "source": "https://sketchfab.com/3d-models/bahrain-international-circuit-e93b0a1892c44efebbe0a92bf1ff479d",
-      "note": "Belum diunduh/desain lintasan belum diterima."
+      "note": "Benchmark pengguna, bukan model yang diimpor."
     },
     {
       "type": "mobil",
@@ -525,11 +608,31 @@
       "type": "sirkuit",
       "name": "Bahrain — full authored 3D model",
       "path": "assets/authored/bahrain/bahrain_dilmun.glb",
-      "state": "Aset build sukses · 80/80 C# · Unity sedang build",
+      "state": "Aset & C# 80/80 lulus · GLB geometry 0 miss · Unity build",
       "author": "Peter Collings",
       "license": "Free Art License",
-      "source": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46556259109/artifacts/15443407299",
-      "note": "62.514 triangle, 34 tekstur, 252 batch, 16,15 MB. Bentuk lintasan cocok 9,21 m RMS setelah koreksi sumbu. Elevasi masih aproksimasi. APK dan device QA belum."
+      "source": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46556808356/artifacts/15443627779",
+      "note": "62.514 triangle, 34 tekstur, 37 material, 252 batch, 16,15 MB. RMS horizontal 9,21 m; elevasi aproksimasi. Preview aktual tersedia. APK/device QA belum."
+    },
+    {
+      "type": "sirkuit",
+      "name": "Bahrain — render GLB aktual (4 sudut)",
+      "path": "docs/previews/bahrain-authored-contact.jpg",
+      "state": "4 render selesai — detail dan elevasi masih aproksimasi",
+      "author": "Peter Collings (model), Gridforge (konversi/render)",
+      "license": "Free Art License",
+      "source": "https://github.com/dikadwi1005-ai/formula-team-manager/blob/main/docs/previews/bahrain-authored-contact.jpg",
+      "note": "Render Blender dari GLB hasil build; bukan screenshot Unity. PNG: https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46556747254/artifacts/15442804555"
+    },
+    {
+      "type": "sirkuit",
+      "name": "Bahrain — road & pit geometry QA",
+      "path": "scripts/check_bahrain_mesh.py",
+      "state": "0 miss pada GLB; validasi Unity masih menunggu",
+      "author": "Gridforge",
+      "license": "Repo",
+      "source": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46556908195",
+      "note": "2.794 segitiga aspal utama; 4.464 segitiga sisi pit. Sampling jalur/sisi/pit pada mesh GLB asli."
     }
   ],
   "venues": [
