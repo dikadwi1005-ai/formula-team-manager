@@ -1,0 +1,323 @@
+#!/usr/bin/env python3
+"""Convert the author's AC3D geometry into a mobile GLB; derive route from real mesh.
+Source: Peter Collings, Dilmun (2023), Free Art License. No procedural geometry.
+"""
+import argparse
+import collections
+import gzip
+import hashlib
+import io
+import json
+import math
+import re
+import shlex
+import struct
+import zipfile
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+SOURCE_SHA = "63746e0e53c655c6ceb65a85074cd9848bdd3d9c94274775497a87f53a200484"
+AUTHOR = "Peter Collings"
+SOURCE = "https://sourceforge.net/p/speed-dreams/discussion/tracks/thread/4365857cc3/"
+LICENSE = "https://artlibre.org/licence/lal/en/"
+
+
+def parse_ac(raw):
+    lines = raw.decode("utf-8").splitlines()
+    assert lines[0] == "AC3Db"
+    materials, objects = [], []
+    i = 1
+    while i < len(lines):
+        line = lines[i]
+        if line.startswith("MATERIAL "):
+            tokens = shlex.split(line)
+            k = tokens.index("rgb")
+            materials.append([float(v) for v in tokens[k+1:k+4]])
+            i += 1
+            continue
+        if not line.startswith("OBJECT "):
+            i += 1
+            continue
+        obj = {"name": "", "tex": None, "v": [], "faces": []}
+        i += 1
+        while i < len(lines):
+            line = lines[i]
+            i += 1
+            if line.startswith("name "):
+                obj["name"] = shlex.split(line)[1]
+            elif line.startswith("texture "):
+                obj["tex"] = shlex.split(line)[1]
+            elif line.startswith("loc ") or line.startswith("rot "):
+                raise ValueError("Unexpected AC local transform; cannot silently flatten")
+            elif line.startswith("numvert "):
+                nv = int(line.split()[1])
+                obj["v"] = np.array([list(map(float, s.split())) for s in lines[i:i+nv]])
+                i += nv
+            elif line.startswith("numsurf "):
+                ns = int(line.split()[1])
+                for _ in range(ns):
+                    assert lines[i].startswith("SURF ") and lines[i+1].startswith("mat ") and lines[i+2].startswith("refs ")
+                    flags = int(lines[i].split()[1], 0)
+                    mi = int(lines[i+1].split()[1])
+                    n = int(lines[i+2].split()[1])
+                    i += 3
+                    refs = [s.split() for s in lines[i:i+n]]
+                    i += n
+                    assert flags & 0x0f == 0 and n >= 3, "Unsupported AC primitive"
+                    obj["faces"].append((mi, flags, [(int(v), float(u), float(w)) for v,u,w in refs]))
+            elif line.startswith("kids "):
+                break
+        if len(obj["v"]):
+            objects.append(obj)
+    assert len(objects)>2000 and len(materials)>0
+    return materials, objects
+
+
+def cross_sections(objects, prefix):
+    roads = sorted((o for o in objects if re.fullmatch(prefix+r"\d+", o["name"])),
+                   key=lambda o: int(re.search(r"\d+",o["name"]).group()))
+    result = []
+    for o in roads:
+        assert len(o["v"]) % 2 == 0
+        for pair in o["v"].reshape(-1,2,3):
+            result.append((o["name"],pair))
+    return result
+
+
+def sample_route(sections, nominal_length):
+    # AC3D's main strip contains alternating left/right vertices at consecutive stations.
+    pairs=[]
+    for _,p in sections:
+        width=np.linalg.norm((p[1]-p[0])[[0,2]])
+        assert 12<width<16, f"Unexpected width {width}"
+        if not pairs or np.linalg.norm(p.mean(axis=0)-pairs[-1].mean(axis=0))>.01:
+            pairs.append(p)
+    center=np.array(pairs).mean(axis=1)
+    gaps=np.linalg.norm(np.diff(center[:,[0,2]],axis=0),axis=1)
+    assert max(gaps)<7, f"Discontinuous centerline: {max(gaps)}"
+    gap=float(np.linalg.norm((center[-1]-center[0])[[0,2]]))
+    assert gap<1, f"Unclosed authored lap: {gap}m"
+    # Close the small original seam at the midpoint without changing visible geometry.
+    center[0]=(center[0]+center[-1])/2
+    center=center[:-1]; pairs=np.array(pairs[:-1])
+    origin=center.mean(axis=0)
+    origin[1]=0
+    c=np.vstack((center,center[0]))
+    lengths=np.linalg.norm(np.diff(c[:,[0,2]],axis=0),axis=1)
+    arc=np.r_[0,np.cumsum(lengths)]
+    measured=float(arc[-1])
+    assert abs(measured-nominal_length)<nominal_length*.03, (measured,nominal_length)
+    n=math.ceil(nominal_length/2)
+    d=np.arange(n)*measured/n
+    raw=np.column_stack([np.interp(d,arc,c[:,i]) for i in range(3)])
+    # glTF is RH; glTFast converts X to LH in Unity.
+    unity=(raw-origin)*np.array([-1,1,1])
+    # derive lateral slope in Unity from the source edges
+    bank=np.degrees(np.arctan2(pairs[:,1,1]-pairs[:,0,1],np.linalg.norm((pairs[:,1,:]-pairs[:,0,:])[:,[0,2]],axis=1)))
+    bank=np.interp(d,arc,np.r_[bank,bank[0]])
+    return raw,unity,bank,origin,measured,gap
+
+
+def geo_comparison(geo, world, nominal):
+    p=np.array(geo["path"]).reshape(-1,3)[:,[0,1]]*np.array([1,-1])
+    q=world[:,[0,2]]
+    # Compare shape without claiming an official survey: optimize phase, rotation, scale.
+    n=360
+    def resample(x):
+        a=np.vstack([x,x[0]])
+        ar=np.r_[0,np.cumsum(np.linalg.norm(np.diff(a,axis=0),axis=1))]
+        return np.column_stack([np.interp(np.arange(n)*ar[-1]/n,ar,a[:,i]) for i in range(2)])
+    p=resample(p);q=resample(q)
+    p-=p.mean(axis=0);q-=q.mean(axis=0)
+    best=None
+    for direction in [1,-1]:
+        qq=q[::direction]
+        for shift in range(n):
+            b=np.roll(qq,shift,axis=0)
+            u,s,v=np.linalg.svd(b.T@p)
+            rot=u@v
+            if np.linalg.det(rot)<0: continue
+            scale=float(s.sum()/(b*b).sum())
+            errors=np.linalg.norm(b@rot*scale-p,axis=1)
+            candidate=(float(np.sqrt(np.mean(errors**2))),float(np.max(errors)),shift,direction,scale)
+            if best is None or candidate[0]<best[0]:best=candidate
+    assert best is not None
+    return dict(rms_m=round(best[0],3),max_m=round(best[1],3),phase_m=round(best[2]*nominal/n,3),direction=best[3],scale=round(best[4],5))
+
+
+def pit_analysis(objects, raw, nominal):
+    rows=[]
+    for o in objects:
+        if not re.fullmatch(r"tkRS\d+",o["name"]):continue
+        p=o["v"]
+        if len(p)%2:continue
+        for pair in p.reshape(-1,2,3):
+            width=float(np.linalg.norm((pair[1]-pair[0])[[0,2]]))
+            if width<7:continue
+            c=pair.mean(axis=0)
+            j=int(np.argmin(np.sum((raw[:,[0,2]]-c[[0,2]])**2,axis=1)))
+            diff=c-raw[j]
+            tangent=raw[(j+1)%len(raw)]-raw[(j-1)%len(raw)]
+            right=np.array([-tangent[2],0,tangent[0]])
+            right/=max(np.linalg.norm(right),.001)
+            offset=float(diff@right)
+            rows.append((j*nominal/len(raw),width,offset,o["tex"],o["name"]))
+    rows.sort()
+    return [{"d":round(d,2),"width":round(w,2),"offset":round(o,2),"texture":tex,"object":name} for d,w,o,tex,name in rows]
+
+
+class GLB:
+    def __init__(self, archive, materials, origin):
+        self.z=archive
+        self.source_materials=materials
+        self.origin=origin
+        self.binary=bytearray()
+        self.doc=dict(asset=dict(version="2.0",generator="Gridforge AC3D source converter",
+                                 copyright=f"{AUTHOR}, Dilmun, Free Art License; source {SOURCE}"),
+                      scene=0,scenes=[dict(nodes=[])],nodes=[],meshes=[],materials=[],textures=[],images=[],
+                      samplers=[dict(magFilter=9729,minFilter=9987,wrapS=10497,wrapT=10497)],
+                      accessors=[],bufferViews=[],buffers=[])
+        self.tex_cache={}
+        self.mat_cache={}
+        self.entries={s.casefold():s for s in archive.namelist()}
+        self.texture_pixels=0
+
+    def view(self,raw,target=None):
+        while len(self.binary)%4:self.binary.append(0)
+        offset=len(self.binary);self.binary.extend(raw)
+        v=dict(buffer=0,byteOffset=offset,byteLength=len(raw))
+        if target:v["target"]=target
+        self.doc["bufferViews"].append(v)
+        return len(self.doc["bufferViews"])-1
+
+    def accessor(self,array,ty):
+        a=np.asarray(array,dtype="<f4")
+        assert len(a)>0 and np.all(np.isfinite(a))
+        v=self.view(a.tobytes(),34962)
+        at=dict(bufferView=v,componentType=5126,count=len(a),type=ty)
+        if ty=="VEC3":
+            at.update(min=a.min(axis=0).tolist(),max=a.max(axis=0).tolist())
+        self.doc["accessors"].append(at)
+        return len(self.doc["accessors"])-1
+
+    def texture(self,name):
+        if name in self.tex_cache:return self.tex_cache[name]
+        source=self.entries.get(("Dilmun/"+name).casefold())
+        assert source, f"Missing source texture: {name}"
+        im=Image.open(io.BytesIO(self.z.read(source))).convert("RGBA")
+        im.thumbnail((2048,2048),Image.Resampling.LANCZOS)
+        self.texture_pixels+=im.width*im.height
+        transparent=im.getchannel("A").getextrema()[0]<255
+        out=io.BytesIO()
+        if transparent:
+            im.save(out,format="PNG",optimize=True)
+            mime="image/png"
+        else:
+            im.convert("RGB").save(out,format="JPEG",quality=94,subsampling=0)
+            mime="image/jpeg"
+        v=self.view(out.getvalue())
+        self.doc["images"].append(dict(bufferView=v,mimeType=mime,name=name))
+        self.doc["textures"].append(dict(source=len(self.doc["images"])-1,sampler=0))
+        idx=len(self.doc["textures"])-1
+        self.tex_cache[name]=(idx,transparent)
+        return idx,transparent
+
+    def material(self,tex,idx,road):
+        key=(tex,idx,road)
+        if key in self.mat_cache:return self.mat_cache[key]
+        pbr=dict(baseColorFactor=self.source_materials[idx]+[1],metallicFactor=0,roughnessFactor=.82 if road else .9)
+        m=dict(name=("BahrainRoad_" if road else "Bahrain_")+(tex or str(idx)),pbrMetallicRoughness=pbr,doubleSided=True)
+        if tex:
+            ti,alpha=self.texture(tex)
+            pbr["baseColorTexture"]=dict(index=ti)
+            if alpha:m.update(alphaMode="MASK",alphaCutoff=.35)
+        self.doc["materials"].append(m)
+        k=len(self.doc["materials"])-1
+        self.mat_cache[key]=k
+        return k
+
+    def export(self,objects,out):
+        groups=collections.defaultdict(lambda:[[],[],[]])
+        triangles=0
+        degenerate=0
+        for o in objects:
+            v=o["v"]-self.origin
+            road=bool(re.fullmatch(r"tkMn\d+",o["name"]))
+            for mi,flags,refs in o["faces"]:
+                for j in range(1,len(refs)-1):
+                    rr=[refs[i] for i in (0,j,j+1)]
+                    pos=np.array([v[a[0]] for a in rr])
+                    normal=np.cross(pos[1]-pos[0],pos[2]-pos[0])
+                    length=float(np.linalg.norm(normal))
+                    if length<1e-7:degenerate+=1;continue
+                    if road and normal[1]<0:
+                        rr[1],rr[2]=rr[2],rr[1]
+                        pos[[1,2]]=pos[[2,1]]
+                        normal=-normal
+                    normal/=length
+                    mid=pos.mean(axis=0)
+                    cell=(math.floor(mid[0]/300),math.floor(mid[2]/300))
+                    key=(cell,o["tex"],mi,road)
+                    g=groups[key]
+                    g[0].extend(pos.tolist())
+                    g[1].extend([normal.tolist()]*3)
+                    g[2].extend([(u,1-w) for _,u,w in rr])
+                    triangles+=1
+        for (cell,tex,mi,road),(pos,norm,uv) in groups.items():
+            mat=self.material(tex,mi,road)
+            primitive=dict(attributes=dict(POSITION=self.accessor(pos,"VEC3"),NORMAL=self.accessor(norm,"VEC3"),TEXCOORD_0=self.accessor(uv,"VEC2")),material=mat,mode=4)
+            name=f"{'Road' if road else 'Circuit'}_{cell[0]}_{cell[1]}_{mat}"
+            self.doc["meshes"].append(dict(name=name,primitives=[primitive]))
+            self.doc["nodes"].append(dict(name=name,mesh=len(self.doc["meshes"])-1))
+            self.doc["scenes"][0]["nodes"].append(len(self.doc["nodes"])-1)
+        while len(self.binary)%4:self.binary.append(0)
+        self.doc["buffers"]=[dict(byteLength=len(self.binary))]
+        js=json.dumps(self.doc,separators=(",",":")).encode()
+        js+=b" "*((-len(js))%4)
+        data=struct.pack("<4sII",b"glTF",2,12+8+len(js)+8+len(self.binary))+struct.pack("<I4s",len(js),b"JSON")+js+struct.pack("<I4s",len(self.binary),b"BIN\0")+self.binary
+        out.write_bytes(data)
+        return dict(triangles=triangles,degenerate=degenerate,mesh_batches=len(groups),materials=len(self.doc["materials"]),textures=len(self.doc["textures"]),texture_pixels=self.texture_pixels,glb_bytes=len(data),texture_rgba_memory_estimate=round(self.texture_pixels*4/1048576,2))
+
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--source",type=Path,required=True)
+    p.add_argument("--venue",type=Path,required=True)
+    p.add_argument("--out",type=Path,required=True)
+    args=p.parse_args()
+    args.out.mkdir(parents=True,exist_ok=True)
+    assert hashlib.sha256(args.source.read_bytes()).hexdigest()==SOURCE_SHA
+    geo=json.loads(gzip.decompress(args.venue.read_bytes()))
+    with zipfile.ZipFile(args.source) as z:
+        mats,objects=parse_ac(z.read("Dilmun/Dilmun.ac"))
+        sections=cross_sections(objects,"tkMn")
+        raw,unity,banks,origin,measured,gap=sample_route(sections,geo["length"])
+        report=dict(author=AUTHOR,source=SOURCE,license=LICENSE,objects=len(objects),sections=len(sections),
+                    nominal_lap_m=geo["length"],source_lap_m=round(measured,3),source_seam_m=round(gap,3),
+                    road_min_y=float(raw[:,1].min()),road_max_y=float(raw[:,1].max()),
+                    comparison=geo_comparison(geo,unity,geo["length"]))
+        report["pit_sections"]=pit_analysis(objects,raw,geo["length"])
+        glb=GLB(z,mats,origin)
+        report.update(glb.export(objects,args.out/"bahrain_dilmun.glb"))
+        route=dict(geo)
+        route["path"]=np.column_stack([unity[:,0],-unity[:,2],unity[:,1]]).round(5).ravel().tolist()
+        route["banks"]=banks.round(5).tolist()
+        route["width"]=14.0
+        # Source-side pit analysis is separately reviewed before activating this route.
+        (args.out/"bahrain_authored_route.json").write_text(json.dumps(route,separators=(",",":")))
+        (args.out/"geometry_report.json").write_text(json.dumps(report,indent=2))
+        (args.out/"ATTRIBUTION.txt").write_text(f"Dilmun (Grand Prix of Bahrain), {AUTHOR}, March 2023.\nOriginal author source: {SOURCE}\nFree Art License: {LICENSE}\nModified: AC3D-to-glTF conversion, material/texture batching, mobile texture limits, sampled centerline. Source art remains separately available from the author.\n")
+        summary={k:v for k,v in report.items() if k!="pit_sections"}
+        print(json.dumps(summary,indent=2))
+        print("PIT TEXTURE RANGES")
+        for tex in sorted(set(r["texture"] or "" for r in report["pit_sections"])):
+            r=[x for x in report["pit_sections"] if (x["texture"] or "")==tex]
+            print(tex,len(r),[(r[i]["d"],r[i]["width"],r[i]["offset"]) for i in range(0,len(r),max(1,len(r)//20))])
+        assert report["triangles"]>50000 and report["textures"]>=20 and report["glb_bytes"]<80_000_000
+        print("PASS source geometry, track continuity and GLB conversion")
+
+
+if __name__=="__main__":
+    main()
