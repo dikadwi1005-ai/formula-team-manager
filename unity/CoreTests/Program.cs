@@ -15,12 +15,17 @@ static class Program {
     try{yield return null;yield return "grid";if(fail)throw new InvalidOperationException("model missing");yield return "camera";}finally{onDispose();}
  }
  static void MotionChecks(){
-    Check(BroadcastHudLayout.TowerWidth<200&&BroadcastHudLayout.Height(22)==539&&BroadcastHudLayout.Height(24)==585&&BroadcastHudLayout.Rows==24&&BroadcastHudLayout.TowerOpacity<.75f,"translucent full-field tower fits both 22 and 24 cars");
+    Check(BroadcastHudLayout.TowerWidth<200&&BroadcastHudLayout.Height(22)==515&&BroadcastHudLayout.Height(24)==559&&BroadcastHudLayout.Rows==24&&BroadcastHudLayout.TowerOpacity<=.62f,"translucent full-field tower fits both 22 and 24 cars");
     Check(BroadcastHudLayout.IsOnboard(2)&&BroadcastHudLayout.IsOnboard(6)&&!BroadcastHudLayout.IsOnboard(5)&&BroadcastHudLayout.ShowTiming(true,true)&&BroadcastHudLayout.ShowTiming(true,false)&&BroadcastHudLayout.ShowTiming(false,true)&&BroadcastHudLayout.ShowTiming(false,false),"timing remains visible with every camera and HUD state");
     Check(!BroadcastHudLayout.ShowManagement(true,false,-1)&&BroadcastHudLayout.ShowManagement(true,false,0)&&!BroadcastHudLayout.ShowManagement(true,true,0)&&!BroadcastHudLayout.ShowManagement(false,false,1),"one collapsible management drawer");
     float inside=VehicleMotion.RigidWheelTravel(1,.04f,.75f,1.69f),outside=VehicleMotion.RigidWheelTravel(1,.04f,-.75f,1.69f);
     Check(inside<outside&&inside>.9f&&outside<1.1f&&VehicleMotion.RigidWheelTravel(1,0,.75f,1.69f)==1,"turning rigid axle produces smooth independent wheel travel");
     Check(VehicleMotion.RigidWheelTravel(0,.1f,.75f,1.69f)==0,"stationary steering cannot rotate tyres");
+    Check(Math.Abs(VehicleMotion.InterpolateRate(0,5,50,50,.1f,.25f)-50)<.001f&&Math.Abs(VehicleMotion.InterpolateRate(0,5,50,50,.1f,.75f)-50)<.001f,"analytic sample rate on constant speed segment");
+    float d0=VehicleMotion.InterpolateRate(0,5,30,70,.1f,0),d1=VehicleMotion.InterpolateRate(0,5,30,70,.1f,1);
+    Check(Math.Abs(d0-30)<.001f&&Math.Abs(d1-70)<.001f,"endpoint velocities retained");
+    Check(VehicleMotion.RollingDistance(1,5,0,0,0)<=1.161f&&VehicleMotion.RollingDistance(0,5,0,0,0)==0,"no wheel-speed spike from atlas or lateral discontinuity");
+
     Check(VehicleMotion.UprightTravel(.08f,false)==0&&Math.Abs(VehicleMotion.UprightTravel(.08f,true)-.022f)<.00001f,"front upright fixed on asphalt and bounded on kerbs");
     Check(TimingDisplay.Code("C. Leclerc")=="LEC"&&TimingDisplay.Code("M. Verstappen")=="VER","compact driver timing codes");
     Check(TimingDisplay.Gap(1,1.23f,0,false,0)=="+1.230"&&TimingDisplay.Gap(1,122,1,false,0)=="+1 LAP"&&TimingDisplay.Gap(0,0,0,false,0)=="LEADER","independent timing columns and lapped leader gaps");

@@ -80,3 +80,6 @@ Seven independently generated derivatives of the existing five credited chassis 
 
 ### v0.6.15 original geometry and presentation
 Team-specific closed wheel faces and relief profiles, pit bay geometry, timing tower, glass theme, contact shadow shader, reflective mirror shader and procedural engine audio are original Gridforge implementation. Wheel shapes are approximations informed by 2026 race photographs and technical regulations; neutral body geometry remains subject to the attribution above. No proprietary game interface, broadcast logo, audio recording or manufacturer CAD was copied.
+
+## v0.6.18 — recorded race audio and original rim detailing
+The offline sound bank is sourced from real recorded sounds, not from F1 Manager or another racing game's assets. Details, modifications and attribution are in assets/audio/ATTRIBUTION.txt. Supplier identity is unverified: the F1 sources are generic 2024 track recordings and should not be described as exact 2026 team engine sounds. The new original tyre sidewall text graphic uses the bundled open font; no photograph or game texture is reproduced.

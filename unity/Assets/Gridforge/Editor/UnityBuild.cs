@@ -40,6 +40,7 @@ public static class UnityBuild {
             if(fingerprints.Distinct().Count()!=ChassisCatalog.Required.Count)throw new InvalidOperationException("Twelve chassis must have distinct asset binaries");
         }
         foreach(string n in ChassisCatalog.Required)File.Copy(Path.Combine(rigged,n+".glb"),ResourceRoot+"/"+n+".glb",true);
+        File.Copy(source+"/native/tyre-sidewall.png",ResourceRoot+"/tyre-sidewall.png",true);
         foreach(string n in new[]{"title-garage-069.jpg","title-team-069.jpg","title-race-069.jpg","title-wordmark-069.png"})File.Copy(source+"/native/"+n,ResourceRoot+"/"+n,true);
         foreach(var path in Directory.GetFiles(source+"/fonts","*.ttf"))File.Copy(path,ResourceRoot+"/"+Path.GetFileName(path),true);
         foreach(var path in Directory.GetFiles(source+"/surfaces","*-color.jpg"))File.Copy(path,ResourceRoot+"/"+Path.GetFileName(path),true);
@@ -48,7 +49,18 @@ public static class UnityBuild {
         File.Copy(Path.Combine(authored,"bahrain_authored_route.json"),ResourceRoot+"/Tracks/bahrain.json",true);
         File.Copy(Path.GetFullPath(source+"/../ASSETS.md"),ResourceRoot+"/credits.txt",true);
         File.AppendAllText(ResourceRoot+"/credits.txt","\n"+File.ReadAllText(Path.Combine(authored,"ATTRIBUTION.txt")));
+        string audioRoot=ResourceRoot+"/Audio";Directory.CreateDirectory(audioRoot);
+        foreach(string n in new[]{"engine_low.wav","engine_mid.wav","engine_high.wav","f1_pass_a.ogg","f1_pass_b.ogg","grandstand.ogg","tyre_lock.ogg","wheelgun.ogg"})
+            File.Copy(Path.Combine(source,"audio",n),Path.Combine(audioRoot,n),true);
+        File.AppendAllText(ResourceRoot+"/credits.txt","\n"+File.ReadAllText(Path.Combine(source,"audio","ATTRIBUTION.txt")));
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        foreach(string n in new[]{"engine_low","engine_mid","engine_high"}){
+            string path=audioRoot+"/"+n+".wav";var importer=AssetImporter.GetAtPath(path) as AudioImporter;
+            if(!importer)throw new InvalidOperationException("Engine waveform import failed "+n);
+            var settings=importer.defaultSampleSettings;settings.loadType=AudioClipLoadType.DecompressOnLoad;settings.compressionFormat=AudioCompressionFormat.PCM;settings.sampleRateSetting=AudioSampleRateSetting.PreserveSampleRate;importer.defaultSampleSettings=settings;importer.SaveAndReimport();
+            var wave=Resources.Load<AudioClip>("Gridforge/Audio/"+n);
+            if(!wave||wave.samples<4000||wave.channels!=1||wave.frequency!=44100)throw new InvalidOperationException("Recorded motor audio failed validation "+n);
+        }
         var packaged=Resources.Load<TextAsset>("Gridforge/calendar");
         if(!packaged)throw new InvalidOperationException("Active calendar missing");
         var actual=JsonUtility.FromJson<CalendarData>(packaged.text).venues;
@@ -59,6 +71,11 @@ public static class UnityBuild {
         Debug.Log("PASS active Unity calendar: 24 circuits, Sepang excluded; Bahrain International Circuit label");
         var bandShader=Shader.Find("Gridforge/Tyre Band");if(!bandShader)throw new InvalidOperationException("Tyre band shader missing");
         string bandPath=ResourceRoot+"/TyreBand.mat";if(!AssetDatabase.LoadAssetAtPath<Material>(bandPath))AssetDatabase.CreateAsset(new Material(bandShader),bandPath);
+        var printShader=Shader.Find("Gridforge/Tyre Sidewall");var printTexture=Resources.Load<Texture2D>("Gridforge/tyre-sidewall");
+        if(!printShader||!printTexture)throw new InvalidOperationException("Fitted tyre sidewall print resources missing");
+        string printPath=ResourceRoot+"/TyreSidewall.mat";var printMaterial=AssetDatabase.LoadAssetAtPath<Material>(printPath);
+        if(!printMaterial){printMaterial=new Material(printShader);AssetDatabase.CreateAsset(printMaterial,printPath);}
+        printMaterial.SetTexture("_MainTex",printTexture);EditorUtility.SetDirty(printMaterial);
         var lensShader=Shader.Find("Gridforge/Safety Lens");if(!lensShader)throw new InvalidOperationException("Safety lens shader missing");
         string lensPath=ResourceRoot+"/SafetyLens.mat";if(!AssetDatabase.LoadAssetAtPath<Material>(lensPath))AssetDatabase.CreateAsset(new Material(lensShader),lensPath);
         foreach(var item in new[]{"MirrorGlass","ContactShadow"}){
@@ -87,12 +104,12 @@ public static class UnityBuild {
         go.AddComponent<Gridforge.UnityApp.Pitwall>();
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
-        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.17";
+        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.18";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.gridforge.pitwall.unity");
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;PlayerSettings.allowedAutorotateToLandscapeLeft=true;PlayerSettings.allowedAutorotateToLandscapeRight=true;PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=77;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
+        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=78;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3,GraphicsDeviceType.Vulkan});
         var standard=Shader.Find("Standard");if(!standard)throw new InvalidOperationException("Standard shader missing");
         var material=new Material(standard);
@@ -112,7 +129,7 @@ public static class UnityBuild {
     }
     public static void BuildAndroid(){
         Prepare();EditorUserBuildSettings.buildAppBundle=false;
-        string path="build/Android/Gridforge-Pitwall-Unity-0.6.17.apk";
+        string path="build/Android/Gridforge-Pitwall-Unity-0.6.18.apk";
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         string keyFile=null;
         try{

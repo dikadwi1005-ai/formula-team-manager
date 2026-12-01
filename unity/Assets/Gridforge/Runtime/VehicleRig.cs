@@ -9,9 +9,9 @@ public sealed class VehicleRig {
     public readonly Transform root;
     public readonly GameObject SourcePrefab;
     public sealed class Wheel {
-        public Transform steer,spin,mesh;public MeshRenderer compoundBand,interTread,wetTread;public Vector3 bindPosition;public float radius,angle;
+        public Transform steer,spin,mesh;public MeshRenderer compoundBand,interTread,wetTread,sidewall;public Vector3 bindPosition;public float radius,angle;
     }
-    public readonly Wheel[] wheels=new Wheel[4];int compound=-1;readonly MaterialPropertyBlock tyreBlock=new MaterialPropertyBlock();
+    public readonly Wheel[] wheels=new Wheel[4];int compound=-1;readonly MaterialPropertyBlock tyreBlock=new MaterialPropertyBlock(),printBlock=new MaterialPropertyBlock();float printBlur=-1;
     public Transform front,rear,rearSecondary,rearAssembly;Quaternion frontBase,rearBase,secondaryBase;
     string teamId="",aeroVenue="";int aeroSession=-1; Vector3 assemblyBind;public VehicleLights lights;public float RearAngle=>CarVisualRules.RearAngle(teamId,aeroVenue,aeroSession);
     public void SetAeroPackage(string venue,int session){aeroVenue=venue;aeroSession=session;}
@@ -55,7 +55,7 @@ public sealed class VehicleRig {
                 var steer=new GameObject(n.name+" steering").transform;steer.SetParent(root,false);steer.localPosition=hub;
                 var spin=new GameObject(n.name+" rolling").transform;spin.SetParent(steer,false);
                 n.SetParent(spin,true);n.localPosition=Vector3.zero;
-                wheels[k]=new Wheel{steer=steer,spin=spin,mesh=n,bindPosition=hub,radius=radius,compoundBand=WheelMarkings.Attach(tyreModel,n),interTread=WheelMarkings.AttachTread(tyreModel,n,false),wetTread=WheelMarkings.AttachTread(tyreModel,n,true)};
+                wheels[k]=new Wheel{steer=steer,spin=spin,mesh=n,bindPosition=hub,radius=radius,compoundBand=WheelMarkings.Attach(tyreModel,n),sidewall=WheelMarkings.AttachSidewall(tyreModel,n),interTread=WheelMarkings.AttachTread(tyreModel,n,false),wetTread=WheelMarkings.AttachTread(tyreModel,n,true)};
             }else if(n.name=="front_flap"){front=n;frontBase=n.localRotation;}
             else if(n.name=="rear_flap"){rear=n;}else if(n.name=="rear_secondary"){rearSecondary=n;}
         }
@@ -121,16 +121,16 @@ public sealed class VehicleRig {
     static Color RimColor(string id){
         // Team-specific metallic finish on independently differentiated rim geometry.
         switch(id){
-            case "team-ferrari":return Hex("A9AEB3");
+            case "team-ferrari":return Hex("484B4E");
             case "team-mercedes":return Hex("474E55");
             case "team-red-bull-racing":return Hex("252932");
-            case "team-mclaren":return Hex("646A71");
-            case "team-audi":return Hex("B7BFC5");
-            case "team-haas":return Hex("818589");
+            case "team-mclaren":return Hex("292E34");
+            case "team-audi":return Hex("4D5359");
+            case "team-haas":return Hex("42474D");
             case "team-cadillac":return Hex("3A4046");
-            case "team-williams":return Hex("A1ABB4");
+            case "team-williams":return Hex("3D4249");
             case "team-alpine":return Hex("5A6474");
-            case "team-racing-bulls":return Hex("C2C9D3");
+            case "team-racing-bulls":return Hex("363C43");
             case "team-aston-martin":return Hex("343A37");
             default:return Hex("777C84");
         }
@@ -144,6 +144,12 @@ public sealed class VehicleRig {
         tyre=Mathf.Clamp(tyre,0,4);if(compound==tyre)return;compound=tyre;
         var color=Hex(RaceSim.TYRE_COLORS[tyre]);tyreBlock.Clear();tyreBlock.SetColor("_Color",color);
         foreach(var w in wheels){if(w.compoundBand)w.compoundBand.SetPropertyBlock(tyreBlock);w.interTread.enabled=tyre==3;w.wetTread.enabled=tyre==4;}
+        printBlur=-1;SetPrintExposure(0);
+    }
+    public void SetPrintExposure(float speed){
+        float blur=Track.Smooth01((speed-13)/30f);if(Mathf.Abs(blur-printBlur)<.015f)return;printBlur=blur;
+        printBlock.Clear();printBlock.SetColor("_Color",Hex(RaceSim.TYRE_COLORS[Mathf.Clamp(compound,0,4)]));printBlock.SetFloat("_Blur",blur);
+        foreach(var w in wheels)if(w.sidewall)w.sidewall.SetPropertyBlock(printBlock);
     }
     public int Compound=>compound;
     public void SetWheelPose(int k,float steerDegrees,float rollingDegrees,float suspension){

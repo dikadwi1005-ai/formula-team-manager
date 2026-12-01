@@ -1,0 +1,11 @@
+Gridforge v0.6.18 race audio (all source audio is recorded, not procedural).
+"live formula 1 racing 4" and "live formula 1 racing" by Geoff Bremner / Geoff-Bremner-Audio, 2024, CC BY 4.0.
+https://freesound.org/people/Geoff-Bremner-Audio/sounds/752118/
+https://freesound.org/people/Geoff-Bremner-Audio/sounds/752264/
+https://creativecommons.org/licenses/by/4.0/
+F1 field recordings: supplier and car model unspecified, not claimed as 2026 or manufacturer-authentic. Public HQ previews decoded, trimmed, crossfaded and level-adjusted. Engine sample playback pitch and load shaped at runtime.
+"AF Crowd Cheer LOOP .wav" by mglennsound, CC0, https://freesound.org/people/mglennsound/sounds/678544/
+"Car peels off" by therisingorder, CC0, https://freesound.org/people/therisingorder/sounds/271337/
+"IMPACT WRENCH" by SamuelGremaud, CC0, https://freesound.org/people/SamuelGremaud/sounds/458855/
+https://creativecommons.org/publicdomain/zero/1.0/
+Crowd, tyre lock, wheelgun recordings were trimmed, crossfaded and normalized.

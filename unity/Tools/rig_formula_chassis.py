@@ -38,7 +38,7 @@ def generate(path,out,variant=None):
                 v=v*scale;n=n/scale;n/=np.linalg.norm(n,axis=1,keepdims=True)
             if name in WHEELS and mat=='wheel_metal':
                 profile=PROFILES[out.stem][0 if name in ('wheel_FL','wheel_FR') else 1]
-                for m,(rv,rn,rt) in closed_rim(v,1 if trans[0]>0 else -1,profile).items():add(name,m,rv,rn,rt)
+                for m,(rv,rn,rt) in closed_rim(v,1 if trans[0]>0 else -1,profile,out.stem,0 if name in ("wheel_FL","wheel_FR") else 1).items():add(name,m,rv,rn,rt)
                 continue
             if variant and name=='body':
                 # Keep movable rear wing panels and the separate mirror/headlamp source
@@ -74,6 +74,16 @@ def generate(path,out,variant=None):
     materials.append(amber);names.append('light_amber')
     for detail,col,metal,rough in [('carbon',[.035,.043,.054,1],.08,.43),('metal',[.17,.19,.21,1],.78,.31),('white',[.76,.79,.81,1],.52,.36)]:
         name='wheel_disc_'+detail;names.append(name);materials.append({'name':name,'doubleSided':True,'alphaMode':'OPAQUE','pbrMetallicRoughness':{'baseColorFactor':col,'metallicFactor':metal,'roughnessFactor':rough}})
+    for name,col,metal,rough in [
+        ('wheel_outer_carbon',[.014,.017,.021,1],.14,.52),
+        ('wheel_accent_blue',[.025,.12,.64,1],.25,.38),
+        ('wheel_accent_cyan',[.12,.46,.80,1],.25,.38),
+        ('wheel_accent_purple',[.38,.10,.48,1],.22,.44),
+        ('wheel_accent_white',[.76,.78,.80,1],.12,.40),
+        ('wheel_accent_lime',[.54,.70,.028,1],.12,.45),
+        ('wheel_accent_gold',[.75,.58,.05,1],.56,.33),
+        ('wheel_accent_red',[.54,.025,.03,1],.44,.37)]:
+        names.append(name);materials.append({'name':name,'doubleSided':True,'alphaMode':'OPAQUE','pbrMetallicRoughness':{'baseColorFactor':col,'metallicFactor':metal,'roughnessFactor':rough}})
     buf=bytearray();views=[];access=[];meshes=[];newnodes=[]
     def put(arr,typ,comp,target):
         arr=np.ascontiguousarray(arr);buf.extend(b'\0'*((-len(buf))%4));offset=len(buf);buf.extend(arr.tobytes())
@@ -96,7 +106,7 @@ def generate(path,out,variant=None):
         meshes.append({'name':name,'primitives':prims});newnodes.append({'name':name,'mesh':len(meshes)-1,'translation':pivot.tolist()})
     assert lens.get('light_amber',0)>=10 and lens.get('light_red',0)>=30,(key,lens)
     buf.extend(b'\0'*((-len(buf))%4))
-    output={'asset':{'version':'2.0','generator':'Gridforge rig preparation 0.6.15'},'scene':0,'scenes':[{'nodes':list(range(len(newnodes)))}],'nodes':newnodes,'meshes':meshes,'materials':materials,'accessors':access,'bufferViews':views,'buffers':[{'byteLength':len(buf)}]}
+    output={'asset':{'version':'2.0','generator':'Gridforge rig preparation 0.6.18'},'scene':0,'scenes':[{'nodes':list(range(len(newnodes)))}],'nodes':newnodes,'meshes':meshes,'materials':materials,'accessors':access,'bufferViews':views,'buffers':[{'byteLength':len(buf)}]}
     data=json.dumps(output,separators=(',',':')).encode();data+=b' '*((-len(data))%4);out.write_bytes(struct.pack('<4sII',b'glTF',2,12+8+len(data)+8+len(buf))+struct.pack('<I4s',len(data),b'JSON')+data+struct.pack('<I4s',len(buf),b'BIN\0')+buf)
     print(key,'round tyre geometry',radii,'moving middle blade triangles',moved,'lens',lens,flush=True)
     return dict(model=out.stem,base=path.stem,variant=variant is not None,source_sha256=sha,triangles=tris,wheels=radii,middle_triangles=moved,lenses=lens)

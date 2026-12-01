@@ -42,15 +42,16 @@ public sealed class VisualRoadMotion {
     Point3 Along(float d,float lane,float slope,float delta,float referenceWeight){
         float l=lane+slope*delta;
         if(referenceWeight>0)l+=referenceWeight*(track.preferredLane(d+delta)-track.preferredLane(d)-track.PreferredSlope(d)*delta);
-        return Point(d+delta,l);
+        var raw=track.lanePoint(d+delta,l);
+        return Position(d+delta,l,55,raw);
     }
     public float Heading(float d,float lane,float slope,float speed,float referenceWeight){
-        float span=RaceSim.clamp(3.8f+speed*.042f,4.2f,7.8f);
+        float span=RaceSim.clamp(4.5f+speed*.04f,4.5f,8.5f);
         return VehicleMotion.Heading(Along(d,lane,slope,-span,referenceWeight),Along(d,lane,slope,span,referenceWeight));
     }
     public float Curvature(float d,float lane,float slope,float speed,float referenceWeight){
-        float span=RaceSim.clamp(6.5f+speed*.045f,7f,11f);
-        var a=Along(d,lane,slope,-span,referenceWeight);var b=Point(d,lane);var c=Along(d,lane,slope,span,referenceWeight);
+        float span=RaceSim.clamp(4.5f+speed*.04f,4.5f,8.5f);
+        var a=Along(d,lane,slope,-span,referenceWeight);var b=Along(d,lane,slope,0,referenceWeight);var c=Along(d,lane,slope,span,referenceWeight);
         return VehicleMotion.SignedAngle(VehicleMotion.Heading(b,c)-VehicleMotion.Heading(a,b))/VehicleMotion.RadToDeg/
             Math.Max(.2f,(VehicleMotion.HorizontalDistance(a,b)+VehicleMotion.HorizontalDistance(b,c))*.5f);
     }

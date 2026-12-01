@@ -16,6 +16,33 @@ public static class VehicleMotion {
         float t2=t*t,t3=t2*t;
         return a+delta*RaceSim.clamp((-2*t3+3*t2)+(t3-2*t2+t)*m0+(t3-t2)*m1,0,1);
     }
+    // The analytic derivative of the exact monotone curve used for render position.
+    // Unlike alpha-window secants, this does not change baseline at tick boundaries.
+    public static float InterpolateRate(float a,float b,float velocityA,float velocityB,float duration,float alpha){
+        if(duration<=0)return 0;
+        float t=RaceSim.clamp(alpha,0,1),delta=b-a;
+        if(Math.Abs(delta)<.00001f)return 0;
+        float m0=RaceSim.clamp(velocityA*duration/delta,0,3),m1=RaceSim.clamp(velocityB*duration/delta,0,3);
+        float sum=m0*m0+m1*m1;if(sum>9){float f=3/(float)Math.Sqrt(sum);m0*=f;m1*=f;}
+        return delta/duration*((-6*t*t+6*t)+(3*t*t-4*t+1)*m0+(3*t*t-2*t)*m1);
+    }
+    public static float ContinuousLaneSlope(Track track,float d,float d0,float d1,float l0,float l1,float v0,float v1,float s0,float s1,float duration,float alpha,float referenceWeight){
+        float speed=InterpolateRate(d0,d1,s0,s1,duration,alpha);
+        if(Math.Abs(speed)<.8f)return 0;
+        float direct=InterpolateRate(l0,l1,v0,v1,duration,alpha);
+        if(referenceWeight<=0)return RaceSim.clamp(direct/speed,-.38f,.38f);
+        float ref0=track.preferredLane(d0),ref1=track.preferredLane(d1);
+        float residual=InterpolateRate(l0-ref0,l1-ref1,v0-track.PreferredSlope(d0)*s0,v1-track.PreferredSlope(d1)*s1,duration,alpha);
+        return RaceSim.clamp(Lerp(direct/speed,residual/speed+track.PreferredSlope(d),referenceWeight),-.38f,.38f);
+    }
+    // Both wheel hubs share the same rigid rack: angular rotation derives from
+    // interpolated distance and the same path curvature, never contact-height noise.
+    public static float RollingDistance(float stationTravel,float pathTravel,float yawRadians,float lateral,float longitudinal){
+        if(stationTravel<=.00001f)return 0;
+        // Reject one-frame lateral/atlas spikes without discarding actual arc length.
+        float center=RaceSim.clamp(pathTravel,stationTravel*.85f,stationTravel*1.16f);
+        return RigidWheelTravel(center,yawRadians,lateral,longitudinal);
+    }
     public static float HorizontalDistance(Point3 a,Point3 b){float x=b.x-a.x,z=b.z-a.z;return (float)Math.Sqrt(x*x+z*z);}
     public static float Travel(Point3 a,Point3 b){float x=b.x-a.x,y=b.y-a.y,z=b.z-a.z;return (float)Math.Sqrt(x*x+y*y+z*z);}
     public static float Heading(Point3 a,Point3 b)=>(float)Math.Atan2(b.x-a.x,b.z-a.z)*RadToDeg;

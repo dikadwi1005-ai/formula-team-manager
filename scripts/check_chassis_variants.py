@@ -56,7 +56,9 @@ for name,profiles in PROFILES.items():
         yz=v[t][:,:,1:];area=np.abs(np.cross(yz[:,1]-yz[:,0],yz[:,2]-yz[:,0])).sum()*.5
         radius=np.linalg.norm(v[:,1:],axis=1).max()
         assert area>np.pi*radius**2*.98,(name,w,area,radius)
-        assert np.ptp(v[:,0])<.0001
+        assert np.ptp(v[:,0])<.049
+        if profile[-2] in ('molded','recess') and profile[0]>0:assert np.ptp(v[:,0])>.003
+        assert any(d['materials'][x['material']]['name']=='wheel_outer_carbon' for x in d['meshes'][ns[w]['mesh']]['primitives'])
     print('PASS closed front/rear wheel faces',name)
 assert len(sha)==12 and len(wheel_hash)==12
 print('PASS 12 unique geometry and rim resources, conservative physical envelope')

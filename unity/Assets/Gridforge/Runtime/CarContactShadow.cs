@@ -19,7 +19,7 @@ public sealed class CarContactShadow : MonoBehaviour {
             float halfW=p==0?.96f:.26f,halfL=p==0?2.57f:.50f;
             for(int iz=0;iz<3;iz++)for(int ix=0;ix<3;ix++){
                 float x=c.x+(ix-1)*halfW,z=c.z+(iz-1)*halfL;
-                var q=t.SurfacePoint(d+z*cs-x*sn,lane+x*cs+z*sn);vertices[p*9+iz*3+ix]=new Vector3(q.x,q.y+(t.AuthoredSurface?.014f:.055f),q.z);
+                var q=t.SurfacePoint(d+z*cs-x*sn,lane+x*cs+z*sn);vertices[p*9+iz*3+ix]=new Vector3(q.x,q.y+(t.AuthoredSurface?.026f:.055f),q.z);
             }
         }
         mesh.vertices=vertices;mesh.RecalculateBounds();

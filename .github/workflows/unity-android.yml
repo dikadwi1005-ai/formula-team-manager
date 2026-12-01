@@ -7,6 +7,9 @@ on:
       - 'assets/data/**'
       - 'assets/tracks/**'
       - 'assets/native/**'
+      - 'assets/audio/**'
+      - 'scripts/check_audio_assets.py'
+      - 'scripts/check_rigged_chassis.py'
       - '.github/workflows/unity-android.yml'
       - '.gitignore'
       - 'scripts/check_bahrain_mesh.py'
@@ -27,6 +30,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install 'numpy==2.2.6' 'Pillow==11.3.0' 'scipy==1.15.3'
+      - name: Verify packaged race audio provenance and integrity
+        run: python scripts/check_audio_assets.py assets/audio
       - name: Verify five packaged chassis geometries
         run: python scripts/check_formula_chassis.py assets/native
       - name: Verify fitted wheel compound profiles
@@ -59,7 +64,7 @@ jobs:
   preview:
     name: Render Bahrain source art dry and wet
     needs: authored
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v5
@@ -69,8 +74,8 @@ jobs:
           path: authored
       - name: Install Blender (free)
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends blender python3-numpy
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends blender python3-numpy
       - name: Render actual converted model in matching palette
         run: blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/render_bahrain_preview.py
       - uses: actions/upload-artifact@v4
@@ -165,6 +170,6 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.17' || 'gridforge-unity-android-test-0.6.17' }}
-          path: '**/Gridforge-Pitwall-Unity-0.6.17.apk'
+          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.18' || 'gridforge-unity-android-test-0.6.18' }}
+          path: '**/Gridforge-Pitwall-Unity-0.6.18.apk'
           if-no-files-found: error
