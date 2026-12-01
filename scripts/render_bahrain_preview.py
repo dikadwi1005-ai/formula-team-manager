@@ -13,15 +13,61 @@ bpy.ops.import_scene.gltf(filepath=str(src/"bahrain_dilmun.glb"))
 scene=bpy.context.scene
 mesh=[o for o in scene.objects if o.type=="MESH"]
 assert len(mesh)>60, "The actual authored mesh did not load"
-world=bpy.data.worlds.new("Daylight")
+look=json.loads((root/"assets/data/bahrain-look.json").read_text())
+world=bpy.data.worlds.new("Bahrain cohesive sky")
 scene.world=world
 world.use_nodes=True
-world.node_tree.nodes["Background"].inputs[0].default_value=(.69,.78,.92,1)
-world.node_tree.nodes["Background"].inputs[1].default_value=.45
+nodes=world.node_tree.nodes
+links=world.node_tree.links
+ambient=nodes["Background"]
+visible=nodes.new("ShaderNodeBackground")
+coord=nodes.new("ShaderNodeTexCoord")
+axis=nodes.new("ShaderNodeSeparateXYZ")
+links.new(coord.outputs["Normal"],axis.inputs["Vector"])
+ramp=nodes.new("ShaderNodeValToRGB")
+ramp.color_ramp.elements[0].position=0.0
+ramp.color_ramp.elements[1].position=.78
+links.new(axis.outputs["Z"],ramp.inputs["Fac"])
+links.new(ramp.outputs["Color"],visible.inputs["Color"])
+light_path=nodes.new("ShaderNodeLightPath")
+mix=nodes.new("ShaderNodeMixShader")
+links.new(light_path.outputs["Is Camera Ray"],mix.inputs[0])
+links.new(ambient.outputs[0],mix.inputs[1])
+links.new(visible.outputs[0],mix.inputs[2])
+links.new(mix.outputs[0],nodes["World Output"].inputs["Surface"])
+ambient.inputs[1].default_value=.55
+visible.inputs[1].default_value=1.0
 sun=bpy.data.objects.new("Sun",bpy.data.lights.new("Sun","SUN"))
 scene.collection.objects.link(sun)
-sun.data.energy=2.9
-sun.rotation_euler=(.65,-.4,-.7)
+import math
+sun.rotation_euler=(math.radians(90-look["sunPitch"]),0,math.radians(look["sunYaw"]))
+sun.data.angle=math.radians(1.5)
+def weather(wet):
+    state=look["wet" if wet else "dry"]
+    sun.data.energy=state["sunIntensity"]*1.8
+    sun.data.color=state["sunColor"]
+    ambient.inputs[0].default_value=(*state["sky"],1)
+    ramp.color_ramp.elements[0].color=(*state["horizon"],1)
+    ramp.color_ramp.elements[1].color=(*state["zenith"],1)
+    for mat in bpy.data.materials:
+        if not mat.use_nodes or not mat.name.startswith(("BahrainRoad_","BahrainPit_")):continue
+        for node in list(mat.node_tree.nodes):
+            if node.type=="BSDF_PRINCIPLED":
+                node.inputs["Roughness"].default_value=look["wetRoughness" if wet else "dryRoughness"]
+                if wet:
+                    bc=node.inputs["Base Color"]
+                    if bc.is_linked:
+                        original=bc.links[0].from_socket
+                        multiply=mat.node_tree.nodes.new("ShaderNodeMixRGB")
+                        multiply.blend_type="MULTIPLY"
+                        multiply.inputs[0].default_value=1
+                        multiply.inputs[2].default_value=(*look["wetPavement"],1)
+                        mat.node_tree.links.new(original,multiply.inputs[1])
+                        mat.node_tree.links.new(multiply.outputs[0],bc)
+                    else:
+                        color=bc.default_value[:]
+                        bc.default_value=tuple(color[i]*look["wetPavement"][i] for i in range(3))+(color[3],)
+weather(False)
 camera=bpy.data.objects.new("Inspection camera",bpy.data.cameras.new("Inspection camera"))
 scene.collection.objects.link(camera)
 scene.camera=camera
@@ -48,11 +94,16 @@ def render(name,pos,target,lens=42):
     bpy.ops.render.render(write_still=True)
 center=sum(route,Vector((0,0,0)))/len(route)
 render("01-overview",center+Vector((160,-1250,1510)),center,37)
-for name,d in (("02-start-grid",0),("03-turn-one",550),("04-mid-circuit",2600)):
+def trackside(name,d):
     j=int(d/venue["length"]*len(route))%len(route)
     target=route[j]
     tang=(route[(j+10)%len(route)]-route[(j-10)%len(route)]).normalized()
     side=Vector((-tang.y,tang.x,0))
-    pos=target-tang*26+side*10+Vector((0,0,7))
-    render(name,pos,target+tang*35+Vector((0,0,2)),34)
-print("PASS: rendered",len(mesh),"actual GLB mesh objects into four views")
+    c=look["camera"]
+    pos=target-tang*26+side*(c["tracksideOffset"]+5)+Vector((0,0,c["tracksideHeight"]))
+    render(name,pos,target+tang*c["tracksideLookAhead"]+Vector((0,0,1)),42)
+for name,d in (("02-start-grid",0),("03-turn-one",550),("04-mid-circuit",2600)):
+    trackside(name,d)
+weather(True)
+trackside("05-wet-start-grid",0)
+print("PASS: rendered",len(mesh),"actual GLB mesh objects into five dry/wet views")

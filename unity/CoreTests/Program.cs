@@ -16,6 +16,14 @@ static class Program {
  }
  static void Main(string[] args){
     string assets=Path.GetFullPath(args.Length>0?args[0]:"assets");
+    var look=Data<BahrainLook>(assets+"/data/bahrain-look.json");look.Validate();
+    Check(look.dry.sunIntensity>look.wet.sunIntensity&&look.dry.fogEnd>look.wet.fogEnd,"Bahrain weather reduces light and visibility coherently");
+    Check(Math.Abs(look.Roughness(0)-look.dryRoughness)<.0001f&&Math.Abs(look.Roughness(1)-look.wetRoughness)<.0001f&&look.Roughness(.5f)<look.Roughness(.25f),"Bahrain asphalt roughness dry to wet");
+    Check(look.Roughness(-1)==look.Roughness(0)&&look.Roughness(2)==look.Roughness(1),"Bahrain look clamps weather boundaries");
+    Check(look.camera.Anchor(-1)<look.camera.Anchor(0)&&look.camera.Anchor(look.camera.anchorSpacing)==look.camera.Anchor(0)+look.camera.anchorSpacing,"Bahrain stable broadcast anchor including grid start");
+    bool badLook=false;float originalFog=look.wet.fogEnd;look.wet.fogEnd=look.dry.fogEnd;
+    try{look.Validate();}catch(ArgumentException){badLook=true;}look.wet.fogEnd=originalFog;
+    Check(badLook,"Bahrain visual profile rejects incoherent weather");
     var d=Data<RosterData>(assets+"/data/season-2026.json");var tuning=Data<GridTuning>(assets+"/data/grid-tuning.json");var standard=new SeasonRoster(d.teams,3,tuning);
     var custom=standard.withCustom(SeasonRoster.createCustom(tuning,"Apex GP","APX","30B49A","A. Morgan",2,"R. Silva",4));
     Check(standard.carCount()==22&&custom.carCount()==24,"rosters 22/24");

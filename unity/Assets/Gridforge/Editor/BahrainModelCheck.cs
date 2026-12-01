@@ -29,6 +29,9 @@ public static class BahrainModelCheck {
                 if(main)road.Add(col);if(side)pit.Add(col);
             }
             if(road.Count==0||pit.Count==0||filters.Length<60)throw new InvalidOperationException("Incomplete authored circuit import");
+            int normalMeshes=filters.Count(f=>f.sharedMesh&&f.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Tangent)&&(f.name.StartsWith("Road_")||f.sharedMesh.name.StartsWith("Road_")));
+            if(normalMeshes==0)throw new InvalidOperationException("Bahrain asphalt tangent basis missing after Unity import");
+            Debug.Log("PASS Bahrain authored road tangent basis: "+normalMeshes+" meshes");
             Physics.SyncTransforms();
             int count=0,miss=0;float worst=0;
             bool Hit(Point3 p,IEnumerable<MeshCollider> colliders){

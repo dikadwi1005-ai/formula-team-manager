@@ -9,7 +9,11 @@ public sealed class RaceWorld : MonoBehaviour {
     RaceSim race;Track track;Camera cam;Light sun;Transform root;
     Transform[] cars;Transform[,] wheels;Quaternion[,] wheelBase;Transform[] front,rear;Quaternion[] frontBase,rearBase;
     Material road,grass,white,red,runoff,barrier;readonly List<Mesh> meshes=new List<Mesh>();readonly List<Material> materials=new List<Material>();
-    readonly List<Renderer> authoredPavement=new List<Renderer>();MaterialPropertyBlock wetBlock;float lastWet=-1;
+    struct PavementSlot { public Renderer renderer;public int slot,colorId;public int? roughnessId;public Color sourceColor;public bool inverseRoughness; }
+    readonly List<PavementSlot> authoredPavement=new List<PavementSlot>();
+    BahrainLook bahrainLook;Material skyMaterial;Skybox skybox;MaterialPropertyBlock wetBlock;float lastWet=-1;
+    public bool BahrainVisualActive=>bahrainLook!=null&&skyMaterial;
+    public int AuthoredPavementSlots=>authoredPavement.Count;
     int focus,cameraMode;bool snap=true;
     public int SpawnedCars { get; private set; }
     public bool Ready { get; private set; }
@@ -42,15 +46,34 @@ public sealed class RaceWorld : MonoBehaviour {
         progress("Preparing circuit geometry…");yield return null;
         race=r;track=r.track;cam=camera;focus=r.roster.playerSlot(0);root=new GameObject("Circuit and cars").transform;root.SetParent(transform,false);
         sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(root,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(42,-38,0);sun.intensity=1.35f;sun.color=new Color(1f,.94f,.84f);sun.shadows=LightShadows.Soft;
-        RenderSettings.ambientLight=new Color(.54f,.60f,.67f);RenderSettings.fog=true;RenderSettings.fogColor=new Color(.69f,.76f,.82f);RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogStartDistance=180;RenderSettings.fogEndDistance=900;
+        RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.ambientLight=new Color(.54f,.60f,.67f);RenderSettings.fog=true;RenderSettings.fogColor=new Color(.69f,.76f,.82f);RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogStartDistance=180;RenderSettings.fogEndDistance=900;
         if(track.key=="bahrain"){
             if(!circuitPrefab)throw new InvalidOperationException("Authored Bahrain model is missing");
+            var profile=Resources.Load<TextAsset>("Gridforge/bahrain-look");
+            var skyAsset=Resources.Load<Material>("Gridforge/BahrainSky");
+            if(!profile||!skyAsset)throw new InvalidOperationException("Bahrain visual profile or sky shader missing");
+            bahrainLook=JsonUtility.FromJson<BahrainLook>(profile.text);bahrainLook.Validate();
+            skyMaterial=new Material(skyAsset);materials.Add(skyMaterial);
+            skybox=cam.GetComponent<Skybox>();if(!skybox)skybox=cam.gameObject.AddComponent<Skybox>();
+            skybox.material=skyMaterial;skybox.enabled=true;
+            sun.transform.rotation=Quaternion.Euler(bahrainLook.sunPitch,bahrainLook.sunYaw,0);
+            RenderSettings.ambientMode=AmbientMode.Trilight;
             var circuit=Instantiate(circuitPrefab,root);circuit.name="Bahrain • authored 3D circuit";wetBlock=new MaterialPropertyBlock();
             foreach(var renderer in circuit.GetComponentsInChildren<Renderer>(true)){
                 var mesh=renderer.GetComponent<MeshFilter>();string meshName=mesh&&mesh.sharedMesh?mesh.sharedMesh.name:renderer.name;
                 bool pavement=renderer.name.StartsWith("Road_")||renderer.name.StartsWith("Pit_")||meshName.StartsWith("Road_")||meshName.StartsWith("Pit_");
-                if(!pavement)foreach(var m in renderer.sharedMaterials)if(m&&(m.name.StartsWith("BahrainRoad_")||m.name.StartsWith("BahrainPit_"))){pavement=true;break;}
-                if(pavement){authoredPavement.Add(renderer);renderer.shadowCastingMode=ShadowCastingMode.Off;}
+                var shared=renderer.sharedMaterials;
+                for(int j=0;j<shared.Length;j++){
+                    var m=shared[j];if(!m)continue;
+                    if(!pavement&&!m.name.StartsWith("BahrainRoad_")&&!m.name.StartsWith("BahrainPit_"))continue;
+                    int? colorId=FirstProperty(m,"_BaseColor","_Color","baseColorFactor");
+                    int? roughnessId=FirstProperty(m,"_Roughness","roughnessFactor");
+                    bool inverse=false;
+                    if(!roughnessId.HasValue){roughnessId=FirstProperty(m,"_Smoothness","_Glossiness");inverse=true;}
+                    if(!colorId.HasValue)throw new InvalidOperationException("Bahrain pavement material has no base color: "+m.name);
+                    authoredPavement.Add(new PavementSlot{renderer=renderer,slot=j,colorId=colorId.Value,sourceColor=m.GetColor(colorId.Value),roughnessId=roughnessId,inverseRoughness=inverse});
+                    renderer.shadowCastingMode=ShadowCastingMode.Off;
+                }
             }
             if(authoredPavement.Count==0)throw new InvalidOperationException("Authored Bahrain pavement not detected");
         }else{
@@ -76,7 +99,34 @@ public sealed class RaceWorld : MonoBehaviour {
             SpawnedCars=i+1;yield return null;
         }
         progress("Preparing broadcast camera…");yield return null;
-        cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.62f,.73f,.81f);cam.nearClipPlane=.15f;cam.farClipPlane=1400;cam.fieldOfView=48;UpdateWorld(1);Ready=true;
+        cam.clearFlags=bahrainLook!=null?CameraClearFlags.Skybox:CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.62f,.73f,.81f);cam.nearClipPlane=.15f;cam.farClipPlane=1400;cam.fieldOfView=48;UpdateWorld(1);Ready=true;
+    }
+    static int? FirstProperty(Material m,params string[] names){foreach(string name in names)if(m.HasProperty(name))return Shader.PropertyToID(name);return null;}
+    static Color Rgb(float[] c)=>new Color(c[0],c[1],c[2],1);
+    static Color Blend(float[] a,float[] b,float w)=>Color.Lerp(Rgb(a),Rgb(b),w);
+    void ApplyBahrainWeather(float wet){
+        if(lastWet>=0&&Mathf.Abs(wet-lastWet)<bahrainLook.weatherStep&&wet!=0&&wet!=1)return;
+        if(wet==lastWet)return;
+        lastWet=wet;
+        var a=bahrainLook.dry;var b=bahrainLook.wet;
+        sun.color=Blend(a.sunColor,b.sunColor,wet);sun.intensity=BahrainLook.Blend(a.sunIntensity,b.sunIntensity,wet);
+        RenderSettings.ambientSkyColor=Blend(a.sky,b.sky,wet);
+        RenderSettings.ambientEquatorColor=Blend(a.horizon,b.horizon,wet);
+        RenderSettings.ambientGroundColor=Blend(a.ground,b.ground,wet);
+        RenderSettings.fogColor=Blend(a.horizon,b.horizon,wet);
+        RenderSettings.fogStartDistance=BahrainLook.Blend(a.fogStart,b.fogStart,wet);
+        RenderSettings.fogEndDistance=BahrainLook.Blend(a.fogEnd,b.fogEnd,wet);
+        cam.backgroundColor=RenderSettings.fogColor;
+        skyMaterial.SetColor("_Horizon",RenderSettings.fogColor);
+        skyMaterial.SetColor("_Zenith",Blend(a.zenith,b.zenith,wet));
+        skyMaterial.SetColor("_Ground",RenderSettings.ambientGroundColor);
+        var tint=Color.Lerp(Color.white,Rgb(bahrainLook.wetPavement),wet);
+        float roughness=bahrainLook.Roughness(wet);
+        foreach(var slot in authoredPavement){
+            wetBlock.Clear();wetBlock.SetColor(slot.colorId,slot.sourceColor*tint);
+            if(slot.roughnessId.HasValue)wetBlock.SetFloat(slot.roughnessId.Value,slot.inverseRoughness?1-roughness:roughness);
+            slot.renderer.SetPropertyBlock(wetBlock,slot.slot);
+        }
     }
     Material Mat(string name,Color color,string tex=null){var m=new Material(Resources.Load<Material>("Gridforge/RoadMaterial")){name=name,color=color};if(tex!=null){var t=Resources.Load<Texture2D>("Gridforge/"+tex);if(t)m.mainTexture=t;}m.SetFloat("_Glossiness",.18f);materials.Add(m);return m;}
     static Vector3 V(Point3 p)=>new Vector3(p.x,p.y,p.z);
@@ -119,7 +169,7 @@ public sealed class RaceWorld : MonoBehaviour {
     static readonly string[] CameraNames={"TRACKSIDE","CHASE","ONBOARD","AERIAL"};public string CameraName=>CameraNames[cameraMode];
     public void UpdateWorld(float alpha){
         if(race==null)return;
-        float wet=race.wetness;if(road)road.color=Color.Lerp(new Color(.23f,.25f,.27f),new Color(.12f,.14f,.17f),wet);if(authoredPavement.Count>0&&Mathf.Abs(wet-lastWet)>.012f){lastWet=wet;var tint=Color.Lerp(Color.white,new Color(.58f,.62f,.68f),wet);wetBlock.SetColor("_BaseColor",tint);wetBlock.SetColor("_Color",tint);foreach(var renderer in authoredPavement)renderer.SetPropertyBlock(wetBlock);}sun.intensity=Mathf.Lerp(1.35f,.65f,wet);
+        float wet=race.wetness;if(road)road.color=Color.Lerp(new Color(.23f,.25f,.27f),new Color(.12f,.14f,.17f),wet);if(bahrainLook!=null)ApplyBahrainWeather(wet);else sun.intensity=Mathf.Lerp(1.35f,.65f,wet);
         for(int i=0;i<cars.Length;i++){
             var c=race.cars[i];float d=Mathf.Lerp(c.prevD,c.d,alpha),l=Mathf.Lerp(c.prevLane,c.lane,alpha);
             bool smooth=track.racingLine!=null;
@@ -133,10 +183,20 @@ public sealed class RaceWorld : MonoBehaviour {
             if(rear[i])rear[i].localRotation=rearBase[i]*Quaternion.Euler(-31*wing,0,0);
         }
         var a=race.cars[focus];float distance=Mathf.Lerp(a.prevD,a.d,alpha);Vector3 target=cars[focus].position,forward=cars[focus].forward,right=cars[focus].right;
-        Vector3 p;switch(cameraMode){case 1:p=target-forward*10+Vector3.up*4;target+=forward*10;break;case 2:p=target+Vector3.up*1.5f-forward*.7f;target+=forward*35;break;case 3:p=target+Vector3.up*42-forward*15;break;default:float anchor=Mathf.Floor(distance/72)*72+35;p=V(track.lanePoint(anchor,track.width*.5f+7))+Vector3.up*5;target+=forward*5;break;}
-        cam.transform.position=snap||cameraMode==0?p:Vector3.Lerp(cam.transform.position,p,Mathf.Clamp01(Time.unscaledDeltaTime*12));cam.transform.LookAt(target);snap=false;
+        Vector3 p;
+        if(bahrainLook!=null){
+            var c=bahrainLook.camera;
+            switch(cameraMode){
+                case 1:p=target-forward*c.chaseDistance+Vector3.up*c.chaseHeight;target+=forward*c.chaseLookAhead;cam.fieldOfView=c.chaseFov;break;
+                case 2:p=target+Vector3.up*c.onboardHeight-forward*c.onboardBack;target+=forward*c.onboardLookAhead;cam.fieldOfView=c.onboardFov;break;
+                case 3:p=target+Vector3.up*c.aerialHeight-forward*c.aerialBack;cam.fieldOfView=c.aerialFov;break;
+                default:p=V(track.lanePoint(c.Anchor(distance),track.width*.5f+c.tracksideOffset))+Vector3.up*c.tracksideHeight;target+=forward*c.tracksideLookAhead;cam.fieldOfView=c.tracksideFov;break;
+            }
+        }else switch(cameraMode){case 1:p=target-forward*10+Vector3.up*4;target+=forward*10;break;case 2:p=target+Vector3.up*1.5f-forward*.7f;target+=forward*35;break;case 3:p=target+Vector3.up*42-forward*15;break;default:float anchor=Mathf.Floor(distance/72)*72+35;p=V(track.lanePoint(anchor,track.width*.5f+7))+Vector3.up*5;target+=forward*5;break;}
+        float smoothing=bahrainLook!=null?bahrainLook.camera.smoothing:12;
+        cam.transform.position=snap||cameraMode==0?p:Vector3.Lerp(cam.transform.position,p,bahrainLook!=null?1-Mathf.Exp(-Mathf.Max(0,Time.unscaledDeltaTime)*smoothing):Mathf.Clamp01(Time.unscaledDeltaTime*12));cam.transform.LookAt(target);snap=false;
     }
-    void OnDestroy(){foreach(var m in meshes)Release(m);foreach(var m in materials)Release(m);RenderSettings.fog=false;}
+    void OnDestroy(){if(skybox&&skybox.material==skyMaterial){skybox.material=null;skybox.enabled=false;}foreach(var m in meshes)Release(m);foreach(var m in materials)Release(m);RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.fog=false;}
     static void Release(UnityEngine.Object o){if(!o)return;if(Application.isPlaying)Destroy(o);else DestroyImmediate(o);}
 }
 }

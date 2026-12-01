@@ -1,0 +1,94 @@
+{
+  "dry": {
+    "sunIntensity": 1.25,
+    "sunColor": [
+      1,
+      0.86,
+      0.7
+    ],
+    "sky": [
+      0.35,
+      0.47,
+      0.63
+    ],
+    "horizon": [
+      0.61,
+      0.58,
+      0.54
+    ],
+    "ground": [
+      0.33,
+      0.25,
+      0.18
+    ],
+    "zenith": [
+      0.12,
+      0.28,
+      0.48
+    ],
+    "fogStart": 240,
+    "fogEnd": 1350
+  },
+  "wet": {
+    "sunIntensity": 0.58,
+    "sunColor": [
+      0.78,
+      0.85,
+      0.95
+    ],
+    "sky": [
+      0.3,
+      0.37,
+      0.46
+    ],
+    "horizon": [
+      0.44,
+      0.48,
+      0.55
+    ],
+    "ground": [
+      0.23,
+      0.24,
+      0.26
+    ],
+    "zenith": [
+      0.2,
+      0.28,
+      0.38
+    ],
+    "fogStart": 120,
+    "fogEnd": 760
+  },
+  "wetPavement": [
+    0.65,
+    0.69,
+    0.74
+  ],
+  "dryRoughness": 0.84,
+  "wetRoughness": 0.34,
+  "sunPitch": 33,
+  "sunYaw": -38,
+  "weatherStep": 0.015,
+  "camera": {
+    "anchorSpacing": 72,
+    "anchorAhead": 35,
+    "tracksideOffset": 13,
+    "tracksideHeight": 9,
+    "tracksideLookAhead": 12,
+    "tracksideFov": 40,
+    "chaseDistance": 13,
+    "chaseHeight": 4.8,
+    "chaseLookAhead": 11,
+    "chaseFov": 53,
+    "onboardHeight": 1.5,
+    "onboardBack": 0.7,
+    "onboardLookAhead": 35,
+    "onboardFov": 63,
+    "aerialHeight": 55,
+    "aerialBack": 24,
+    "aerialFov": 51,
+    "smoothing": 10
+  },
+  "asphaltNormalSize": 512,
+  "asphaltNormalStrength": 0.55
+}

@@ -17,6 +17,7 @@ public static class RaceStartupCheck {
         var detail=Resources.Load<GameObject>("Gridforge/rb22_active");
         Require(circuit&&medium&&detail,"runtime resource prefabs missing");
         Require(Resources.Load<Material>("Gridforge/RoadMaterial")!=null,"runtime road material missing");
+        Require(Resources.Load<Material>("Gridforge/BahrainSky")!=null,"runtime Bahrain sky missing");
         var tuning=Read<GridTuning>(resourceRoot+"/grid-tuning.json");
         var data=Read<RosterData>(resourceRoot+"/season-2026.json");
         var standard=new SeasonRoster(data.teams,3,tuning);
@@ -64,6 +65,18 @@ public static class RaceStartupCheck {
             }
             Require(yields>=roster.carCount(),"non-staged grid creation");
             Require(!camera.enabled,"camera enabled before commit");
+            if(track.key=="bahrain"){
+                Require(world.BahrainVisualActive&&world.AuthoredPavementSlots>0&&camera.clearFlags==CameraClearFlags.Skybox&&camera.GetComponent<Skybox>().material,"Bahrain source-material/weather/sky not active");
+                var look=JsonUtility.FromJson<BahrainLook>(Resources.Load<TextAsset>("Gridforge/bahrain-look").text);
+                float[] fov={look.camera.tracksideFov,look.camera.chaseFov,look.camera.onboardFov,look.camera.aerialFov};
+                for(int mode=0;mode<4;mode++){
+                    world.UpdateWorld(1f);
+                    Require(Mathf.Abs(camera.fieldOfView-fov[mode])<.01f,"Bahrain camera FOV "+mode+" mismatch");
+                    world.CycleCamera();
+                }
+                Require(Mathf.Abs(RenderSettings.fogEndDistance-BahrainLook.Blend(look.dry.fogEnd,look.wet.fogEnd,race.wetness))<.1f,"Bahrain weather visibility mismatch");
+                Debug.Log("PASS Bahrain coherent presentation: "+world.AuthoredPavementSlots+" source pavement slots, 4 camera modes, weather horizon");
+            }else Require(!world.BahrainVisualActive&&camera.clearFlags==CameraClearFlags.SolidColor,"Bahrain visual profile leaked to other venue");
             wk.update(race);race.tick(.1f);world.UpdateWorld(1f);
             var p=camera.transform.position;
             Require(!float.IsNaN(p.x)&&!float.IsNaN(p.y)&&!float.IsNaN(p.z)&&!float.IsInfinity(p.x)&&!float.IsInfinity(p.y)&&!float.IsInfinity(p.z)&&race.time>.0f,"camera or first tick invalid");

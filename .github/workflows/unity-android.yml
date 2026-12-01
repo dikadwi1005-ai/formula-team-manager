@@ -38,6 +38,28 @@ jobs:
           path: authored/
           if-no-files-found: error
           retention-days: 90
+  preview:
+    name: Render Bahrain source art dry and wet
+    needs: authored
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: bahrain-authored-unity-asset
+          path: authored
+      - name: Install Blender (free)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender python3-numpy
+      - name: Render actual converted model in matching palette
+        run: blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/render_bahrain_preview.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bahrain-cohesive-source-preview
+          path: preview/
+          if-no-files-found: error
   core:
     name: C# race regression
     needs: authored
@@ -104,6 +126,6 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: gridforge-unity-android-0.6.2
-          path: '**/Gridforge-Pitwall-Unity-0.6.2.apk'
+          name: gridforge-unity-android-0.6.3
+          path: '**/Gridforge-Pitwall-Unity-0.6.3.apk'
           if-no-files-found: error

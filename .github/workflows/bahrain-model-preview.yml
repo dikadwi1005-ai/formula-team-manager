@@ -1,9 +1,11 @@
 name: Bahrain actual model visual preview
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/bahrain-model-preview.yml','scripts/render_bahrain_preview.py']
   workflow_dispatch:
+    inputs:
+      asset_run_id:
+        description: 'Run ID of matching authored asset (Unity Android Migration)'
+        required: true
+        type: string
 permissions:
   contents: read
   actions: read
@@ -16,7 +18,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: bahrain-authored-unity-asset
-          run-id: 46556259109
+          run-id: ${{ inputs.asset_run_id }}
           github-token: ${{ github.token }}
           path: authored
       - name: Install Blender (free)

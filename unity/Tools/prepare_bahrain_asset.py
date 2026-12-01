@@ -16,7 +16,9 @@ import zipfile
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
+
+LOOK=json.loads((Path(__file__).resolve().parents[2]/"assets/data/bahrain-look.json").read_text())
 
 SHARED_TEXTURES = {"concrete.png":"ee9c49e7e7e8010e5e1261c6e051acbfd8650bed", "tr-barrier.png":"924eac35996a3818f4abd23d316e388064d69937"}
 SOURCE_SHA = "63746e0e53c655c6ceb65a85074cd9848bdd3d9c94274775497a87f53a200484"
@@ -189,6 +191,9 @@ class GLB:
                       samplers=[dict(magFilter=9729,minFilter=9987,wrapS=10497,wrapT=10497)],
                       accessors=[],bufferViews=[],buffers=[])
         self.tex_cache={}
+        self.normal_cache={}
+        self.flat_normals=set()
+        self.source_pixels={}
         self.mat_cache={}
         self.entries={s.casefold():s for s in archive.namelist()}
         self.texture_pixels=0
@@ -224,6 +229,7 @@ class GLB:
         im=Image.open(io.BytesIO(raw)).convert("RGBA")
         im.thumbnail((2048,2048),Image.Resampling.LANCZOS)
         self.texture_pixels+=im.width*im.height
+        if "asphalt" in name.lower():self.source_pixels[name]=im.convert("L")
         transparent=im.getchannel("A").getextrema()[0]<255
         out=io.BytesIO()
         if transparent:
@@ -239,22 +245,67 @@ class GLB:
         self.tex_cache[name]=(idx,transparent)
         return idx,transparent
 
+    def asphalt_normal(self,name):
+        # Retain the author's base texture. Derive only low-amplitude micro-relief
+        # from its high-frequency luminance, not new road or marking geometry.
+        if name in self.normal_cache:return self.normal_cache[name]
+        if name in self.flat_normals:return None
+        size=int(LOOK["asphaltNormalSize"])
+        gray=self.source_pixels[name].resize((size,size),Image.Resampling.LANCZOS)
+        height=np.asarray(gray,dtype=np.float32)/255
+        low=np.asarray(gray.filter(ImageFilter.GaussianBlur(2.0)),dtype=np.float32)/255
+        micro=np.clip(height-low,-.045,.045)
+        dx=(np.roll(micro,-1,axis=1)-np.roll(micro,1,axis=1))*LOOK["asphaltNormalStrength"]
+        dy=(np.roll(micro,-1,axis=0)-np.roll(micro,1,axis=0))*LOOK["asphaltNormalStrength"]
+        n=np.stack((-dx,dy,np.ones_like(dx)),axis=-1)
+        n/=np.linalg.norm(n,axis=-1,keepdims=True)
+        rgb=np.rint((n*.5+.5)*255).astype(np.uint8)
+        if np.ptp(rgb[:,:,0])==0 and np.ptp(rgb[:,:,1])==0:
+            self.flat_normals.add(name);return None
+        out=io.BytesIO();Image.fromarray(rgb,"RGB").save(out,format="PNG",optimize=True)
+        self.doc["images"].append(dict(bufferView=self.view(out.getvalue()),mimeType="image/png",name=name+"-micro-normal"))
+        self.doc["textures"].append(dict(source=len(self.doc["images"])-1,sampler=0))
+        index=len(self.doc["textures"])-1
+        self.normal_cache[name]=index
+        self.texture_pixels+=size*size
+        return index
+
+    @staticmethod
+    def triangle_tangent(pos,uv,normal):
+        e1,e2=pos[1]-pos[0],pos[2]-pos[0]
+        d1,d2=uv[1]-uv[0],uv[2]-uv[0]
+        det=d1[0]*d2[1]-d1[1]*d2[0]
+        if abs(det)>1e-8:
+            t=(e1*d2[1]-e2*d1[1])/det
+            b=(e2*d1[0]-e1*d2[0])/det
+        else:
+            t=e1;b=np.cross(normal,t)
+        t=t-normal*np.dot(normal,t)
+        length=np.linalg.norm(t)
+        if length<1e-8:
+            t=np.cross(normal,[1,0,0] if abs(normal[0])<.9 else [0,1,0]);length=np.linalg.norm(t)
+        t=t/length
+        return [*t.tolist(),-1.0 if np.dot(np.cross(normal,t),b)<0 else 1.0]
+
     def material(self,tex,idx,road):
         key=(tex,idx,road)
         if key in self.mat_cache:return self.mat_cache[key]
-        pbr=dict(baseColorFactor=self.source_materials[idx]+[1],metallicFactor=0,roughnessFactor=.82 if road else .9)
+        pbr=dict(baseColorFactor=self.source_materials[idx]+[1],metallicFactor=0,roughnessFactor=LOOK['dryRoughness'] if road else .9)
         m=dict(name=("BahrainRoad_" if road==1 else "BahrainPit_" if road==2 else "Bahrain_")+(tex or str(idx)),pbrMetallicRoughness=pbr,doubleSided=True)
         if tex:
             ti,alpha=self.texture(tex)
             pbr["baseColorTexture"]=dict(index=ti)
             if alpha:m.update(alphaMode="MASK",alphaCutoff=.35)
+            if road and "asphalt" in tex.lower():
+                normal=self.asphalt_normal(tex)
+                if normal is not None:m["normalTexture"]=dict(index=normal)
         self.doc["materials"].append(m)
         k=len(self.doc["materials"])-1
         self.mat_cache[key]=k
         return k
 
     def export(self,objects,out):
-        groups=collections.defaultdict(lambda:[[],[],[]])
+        groups=collections.defaultdict(lambda:[[],[],[],[]])
         triangles=0
         degenerate=0
         for o in objects:
@@ -278,22 +329,27 @@ class GLB:
                     g=groups[key]
                     g[0].extend(pos.tolist())
                     g[1].extend([normal.tolist()]*3)
-                    g[2].extend([(u,1-w) for _,u,w in rr])
+                    uv=np.array([(u,1-w) for _,u,w in rr]);g[2].extend(uv.tolist())
+                    if road and o['tex'] and 'asphalt' in o['tex'].lower():g[3].extend([self.triangle_tangent(pos,uv,normal)]*3)
                     triangles+=1
-        for (cell,tex,mi,road),(pos,norm,uv) in groups.items():
+        for (cell,tex,mi,road),(pos,norm,uv,tangent) in groups.items():
             mat=self.material(tex,mi,road)
             primitive=dict(attributes=dict(POSITION=self.accessor(pos,"VEC3"),NORMAL=self.accessor(norm,"VEC3"),TEXCOORD_0=self.accessor(uv,"VEC2")),material=mat,mode=4)
+            if "normalTexture" in self.doc["materials"][mat]:
+                assert len(tangent)==len(pos)
+                primitive["attributes"]["TANGENT"]=self.accessor(tangent,"VEC4")
             name=f"{'Road' if road==1 else 'Pit' if road==2 else 'Circuit'}_{cell[0]}_{cell[1]}_{mat}"
             self.doc["meshes"].append(dict(name=name,primitives=[primitive]))
             self.doc["nodes"].append(dict(name=name,mesh=len(self.doc["meshes"])-1))
             self.doc["scenes"][0]["nodes"].append(len(self.doc["nodes"])-1)
+        assert self.normal_cache, "No authored asphalt micro-normal maps"
         while len(self.binary)%4:self.binary.append(0)
         self.doc["buffers"]=[dict(byteLength=len(self.binary))]
         js=json.dumps(self.doc,separators=(",",":")).encode()
         js+=b" "*((-len(js))%4)
         data=struct.pack("<4sII",b"glTF",2,12+8+len(js)+8+len(self.binary))+struct.pack("<I4s",len(js),b"JSON")+js+struct.pack("<I4s",len(self.binary),b"BIN\0")+self.binary
         out.write_bytes(data)
-        return dict(triangles=triangles,degenerate=degenerate,mesh_batches=len(groups),materials=len(self.doc["materials"]),textures=len(self.doc["textures"]),texture_pixels=self.texture_pixels,glb_bytes=len(data),texture_rgba_memory_estimate=round(self.texture_pixels*4/1048576,2))
+        return dict(triangles=triangles,degenerate=degenerate,mesh_batches=len(groups),materials=len(self.doc["materials"]),normal_textures=len(self.normal_cache),textures=len(self.doc["textures"]),texture_pixels=self.texture_pixels,glb_bytes=len(data),texture_rgba_memory_estimate=round(self.texture_pixels*4/1048576,2))
 
 
 def main():
@@ -334,7 +390,7 @@ def main():
         assert report["comparison"]["rotation"]["direction"]==1, "Wrong travel direction"
         (args.out/"bahrain_authored_route.json").write_text(json.dumps(route,separators=(",",":")))
         (args.out/"geometry_report.json").write_text(json.dumps(report,indent=2))
-        (args.out/"ATTRIBUTION.txt").write_text(f"Dilmun (Grand Prix of Bahrain), {AUTHOR}, March 2023.\nOriginal author source: {SOURCE}\nFree Art License: {LICENSE}\nModified: AC3D-to-glTF conversion, corrected axis handedness, sub-metre seam snap, material/texture batching, mobile texture limits, sampled centerline and pit positions. Shared concrete.png and tr-barrier.png are from Speed Dreams project common artwork, mirrored at https://github.com/argos-research/speed-dreams/tree/master/data/data/textures ; exact upstream Git blobs recorded in converter. Source art remains separately available from the author.\n")
+        (args.out/"ATTRIBUTION.txt").write_text(f"Dilmun (Grand Prix of Bahrain), {AUTHOR}, March 2023.\nOriginal author source: {SOURCE}\nFree Art License: {LICENSE}\nModified: AC3D-to-glTF conversion, corrected axis handedness, sub-metre seam snap, material/texture batching, mobile texture limits, source-derived asphalt micro-normal maps with tangent basis, sampled centerline and pit positions. Shared concrete.png and tr-barrier.png are from Speed Dreams project common artwork, mirrored at https://github.com/argos-research/speed-dreams/tree/master/data/data/textures ; exact upstream Git blobs recorded in converter. Source art remains separately available from the author.\n")
         summary={k:v for k,v in report.items() if k!="pit_sections"}
         print(json.dumps(summary,indent=2))
         print("PIT TEXTURE RANGES")
