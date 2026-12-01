@@ -54,7 +54,7 @@ public sealed partial class Pitwall {
         GlassPanel(caption,x,809,w,47,action);MenuIcon(screen,icon,x+16,820,25,25);MenuText(screen,caption,x+58,809,w-67,47,17,White,TextAnchor.MiddleLeft,true);
     }
     void MainMenu(){
-        CloseMainMenu();DestroySessionWorld();if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
+        CloseMainMenu();EndGaragePreview();DestroySessionWorld();themedPage=false;if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
         if(fullBackdrop)fullBackdrop.SetActive(true);screen=Rect(safe,"Gridforge Title",0,0,W,H);menuFont=Resources.Load<Font>("Gridforge/Barlow-Medium");menuBold=Resources.Load<Font>("Gridforge/Barlow-SemiBold");if(!menuFont)menuFont=font;if(!menuBold)menuBold=menuFont;
         screen.GetComponentInParent<Canvas>().additionalShaderChannels|=AdditionalCanvasShaderChannels.TexCoord1|AdditionalCanvasShaderChannels.TexCoord2;
         var filmRect=Rect(fullRoot,"Full display studio background",0,0,W,H);filmRect.SetSiblingIndex(1);menuVideo=filmRect.gameObject.AddComponent<RawImage>();menuVideo.color=Color.white;menuVideo.raycastTarget=false;
@@ -95,9 +95,10 @@ public sealed partial class Pitwall {
         RefreshMenuTiles();if(!menuFilm){menuTeamTile.texture=Resources.Load<Texture2D>("Gridforge/title-team-069");menuTeamTile.enabled=menuTeamTile.texture;menuRaceTile.texture=Resources.Load<Texture2D>("Gridforge/title-race-069");menuRaceTile.enabled=menuRaceTile.texture;}
         SmallGlass("SETTINGS","gear",45,176,()=>{settingsReturn=MainMenu;Settings();});
         SmallGlass("CREDITS","people",239,176,TitleCredits);
-        SmallGlass("MORE","info",433,152,()=>{settingsReturn=MainMenu;Settings();});
-        menuLoadText=MenuText(screen,"",610,809,390,47,16,Muted);
-        MenuText(screen,"v0.6.14  /  GRIDFORGE",1330,839,236,42,16,Muted,TextAnchor.MiddleRight);
+        SmallGlass("UPDATE","info",433,152,()=>{settingsReturn=MainMenu;UpdateSettings();});
+        menuLoadText=MenuText(screen,"",610,809,320,47,16,Muted);
+        menuUpdateStatus=MenuText(screen,"",935,809,380,47,18,White,TextAnchor.MiddleRight,true);
+        MenuText(screen,"v0.6.15  /  GRIDFORGE",1330,839,236,42,16,Muted,TextAnchor.MiddleRight);
     }
     void CareerPicker(bool startNew){
         NewPage(startNew?"NEW CAREER":"LOAD CAREER",startNew?"Select a team without a saved career":"Select your saved team");

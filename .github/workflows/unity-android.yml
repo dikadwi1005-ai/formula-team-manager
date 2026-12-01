@@ -132,6 +132,22 @@ jobs:
           docker image prune -af
           echo "Disk after cleanup:"
           df -h / /var/lib/docker
+      - name: Check persistent release signing
+        id: signing
+        env:
+          SIGNING_KEY: ${{ secrets.GRIDFORGE_SIGNING_B64 }}
+          SIGNING_PASS: ${{ secrets.GRIDFORGE_SIGNING_PASS }}
+        shell: bash
+        run: |
+          if [ -n "$SIGNING_KEY" ] && [ -n "$SIGNING_PASS" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [ -z "$SIGNING_KEY" ] && [ -z "$SIGNING_PASS" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::APK is a test build, not an online update release."
+          else
+            echo "::error::Incomplete release signing configuration"
+            exit 1
+          fi
       - uses: game-ci/unity-builder@v4
         if: steps.gate.outputs.ready == 'true'
         with:
@@ -140,10 +156,15 @@ jobs:
           targetPlatform: Android
           buildMethod: Gridforge.Editor.UnityBuild.BuildAndroid
           androidExportType: androidPackage
+          androidKeystoreName: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-release.keystore' || '' }}
+          androidKeystoreBase64: ${{ secrets.GRIDFORGE_SIGNING_B64 }}
+          androidKeystorePass: ${{ secrets.GRIDFORGE_SIGNING_PASS }}
+          androidKeyaliasName: ${{ steps.signing.outputs.ready == 'true' && 'gridforge' || '' }}
+          androidKeyaliasPass: ${{ secrets.GRIDFORGE_SIGNING_PASS }}
       - name: Publish Unity APK only after actual build
         if: steps.gate.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: gridforge-unity-android-0.6.14
-          path: '**/Gridforge-Pitwall-Unity-0.6.14.apk'
+          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.15' || 'gridforge-unity-android-test-0.6.15' }}
+          path: '**/Gridforge-Pitwall-Unity-0.6.15.apk'
           if-no-files-found: error

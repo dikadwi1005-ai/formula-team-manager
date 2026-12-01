@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Gridforge.Core;
 using UnityEngine;
 namespace Gridforge.UnityApp {
@@ -14,6 +15,8 @@ public sealed class VehicleRig {
     public Transform front,rear,rearSecondary,rearAssembly;Quaternion frontBase,rearBase,secondaryBase;
     string teamId="",aeroVenue="";int aeroSession=-1; Vector3 assemblyBind;public VehicleLights lights;public float RearAngle=>CarVisualRules.RearAngle(teamId,aeroVenue,aeroSession);
     public void SetAeroPackage(string venue,int session){aeroVenue=venue;aeroSession=session;}
+    readonly List<(Renderer renderer,int slot)> mirrors=new List<(Renderer,int)>();readonly MaterialPropertyBlock mirrorBlock=new MaterialPropertyBlock();
+    public int MirrorCount=>mirrors.Count;
     public readonly float wheelbase,halfTrack,groundBind,bodyLength,bodyWidth;
     public VehicleRig(GameObject prefab,Transform parent,string name,string modelKey){
         SourcePrefab=prefab;root=new GameObject(name).transform;root.SetParent(parent,false);
@@ -68,7 +71,13 @@ public sealed class VehicleRig {
         rearBase=rear.localRotation;secondaryBase=rearSecondary.localRotation;
         // No LOD-based chassis part removal or dynamic renderer occlusion decisions.
         foreach(var lod in imported.GetComponentsInChildren<LODGroup>(true))lod.ForceLOD(0);
-        foreach(var r0 in root.GetComponentsInChildren<Renderer>(true)){r0.allowOcclusionWhenDynamic=false;r0.receiveShadows=false;}
+        var glass=Resources.Load<Material>("Gridforge/MirrorGlass");
+        foreach(var r0 in root.GetComponentsInChildren<Renderer>(true)){
+            r0.allowOcclusionWhenDynamic=false;r0.receiveShadows=false;
+            var ms=r0.sharedMaterials;bool changed=false;
+            for(int j=0;j<ms.Length;j++)if(ms[j]&&ms[j].name.IndexOf("mirror",StringComparison.OrdinalIgnoreCase)>=0&&glass){ms[j]=glass;mirrors.Add((r0,j));changed=true;}
+            if(changed)r0.sharedMaterials=ms;
+        }
         lights=new VehicleLights(root);
         SetCompound(1);
     }
@@ -125,6 +134,11 @@ public sealed class VehicleRig {
             case "team-aston-martin":return Hex("343A37");
             default:return Hex("777C84");
         }
+    }
+    public void SetMirror(Texture texture,Vector3 forward,Vector3 right){
+        mirrorBlock.Clear();mirrorBlock.SetFloat("_LiveWeight",texture?1:0);if(texture)mirrorBlock.SetTexture("_LiveReflection",texture);
+        mirrorBlock.SetVector("_RearForward",forward);mirrorBlock.SetVector("_RearRight",right);
+        foreach(var m in mirrors)m.renderer.SetPropertyBlock(mirrorBlock,m.slot);
     }
     public void SetCompound(int tyre){
         tyre=Mathf.Clamp(tyre,0,4);if(compound==tyre)return;compound=tyre;

@@ -15,6 +15,14 @@ static class Program {
     try{yield return null;yield return "grid";if(fail)throw new InvalidOperationException("model missing");yield return "camera";}finally{onDispose();}
  }
  static void MotionChecks(){
+    Check(TimingDisplay.Code("C. Leclerc")=="LEC"&&TimingDisplay.Code("M. Verstappen")=="VER","compact driver timing codes");
+    Check(TimingDisplay.Gap(1,1.23f,0,false,0)=="+1.230"&&TimingDisplay.Gap(1,122,1,false,0)=="+1 LAP"&&TimingDisplay.Gap(0,0,0,false,0)=="LEADER","independent timing columns and lapped leader gaps");
+    Check(TimingDisplay.PageCount(22,12)==2&&TimingDisplay.PageCount(24,12)==2,"timing pagination covers entire roster");
+    Check(Math.Abs(VehicleMotion.StableSlope(50000,50004,4,4,50,50,.5f,0)-.08f)<.001f,"stable lane slope at large accumulated distance");
+    Check(Math.Abs(VehicleMotion.Follow(0,32,.016f,17,125))<=2.001f&&VehicleMotion.Follow(1,1,.05f,20,125)==1,"steering rate limit with stable hold");
+    Check(EngineTone.Family("team-mclaren")==0&&EngineTone.Family("team-alpine")==0&&EngineTone.Family("team-cadillac")==1&&EngineTone.Family("team-racing-bulls")==2&&EngineTone.Family("team-aston-martin")==3&&EngineTone.Family("team-audi")==4,"all five supplier audio families");
+    Check(EngineTone.Gear(0)==1&&EngineTone.Gear(91)==8&&EngineTone.Rpm(91,8)>10000&&EngineTone.Rpm(0,1)==4200,"bounded gear and engine rev model");
+    Check(EngineTone.CornerSpeedScale(.03f,4,0)<1&&EngineTone.CornerSpeedScale(.03f,-4,0)>1,"side-by-side corner radius changes pace");
     float prev=-1;bool monotonic=true;
     for(int i=0;i<=120;i++){float x=VehicleMotion.Interpolate(0,85,15,100,1,i/120f);monotonic&=x>=prev&&x>=0&&x<=89;prev=x;}
     Check(monotonic&&prev==85,"monotone 1-second FP/Q interpolation with no backward jump");

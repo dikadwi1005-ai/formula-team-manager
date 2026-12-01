@@ -175,6 +175,10 @@ public sealed class RaceSim {
                 // valid target for both drivers. Keep an independent lane through the bend.
                 if(Math.Abs(rel)<16&&Math.Abs(lane[other.id]-c.lane)<5.1f){packed=true;break;}
             }
+            // Two drivers legitimately on different radii cannot both use the
+            // same apex target or identical corner speed. Apply a mild radius-based
+            // adjustment only during an adjacent battle; reservation still has priority.
+            if(packed&&!restricted)target*=EngineTone.CornerSpeedScale(-track.routeCurvature(c.d),c.lane,track.preferredLane(c.d));
             bool feedForward=track.HasKerbAtlas&&c.pit<2&&time>=3&&!packed;
             float desired=packed?c.lane:track.preferredLane(c.d);
             c.laneLock=Math.Max(0,c.laneLock-dt);

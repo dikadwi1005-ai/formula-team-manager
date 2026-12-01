@@ -40,6 +40,11 @@ public static class RaceStartupCheck {
         var track=new Track(Path.GetFileNameWithoutExtension(other),Read<VenueData>(other),tuning.bahrainLine);
         Run(track,standard,null,chassis,false);
         RunFailure(bahrain,standard,circuit,chassis);
+        var preview=new GameObject("Setup garage QA").AddComponent<GaragePreview>();
+        try{preview.Build(standard,new Weekend(bahrain,12,false,standard),false);Require(preview.View(0)&&preview.View(1)&&preview.View(0)!=preview.View(1),"distinct setup driver garage render targets unavailable");}
+        finally{UnityEngine.Object.DestroyImmediate(preview.gameObject);}
+        Debug.Log("PASS both per-driver stationary garage scenes");
+
         Debug.Log("PASS race startup smoke: Bahrain 22/24 and "+track.key+" 22 cars; staged grid, camera, live tick and failure gate");
     }
     static void RunFailure(Track track,SeasonRoster roster,GameObject circuit,Dictionary<string,GameObject> chassis){
@@ -102,7 +107,7 @@ public static class RaceStartupCheck {
                     Require(Quaternion.Angle(w.steer.localRotation,Quaternion.AngleAxis(k<2?20:0,Vector3.up))<.02f,"independent steering axle");
                     rig.SetWheelPose(k,0,0,0);
                 }
-                Require(rig.lights.Count>=2&&rig.rearSecondary&&rig.rearAssembly,"missing source aero or safety lights");
+                Require(rig.MirrorCount>0&&rig.lights.Count>=2&&rig.rearSecondary&&rig.rearAssembly,"missing source aero or safety lights");
                 rig.SetAero(0);var rear=rig.rear.localRotation;var front=rig.front.localRotation;rig.SetAero(.5f);
                 Require(Quaternion.Angle(front,rig.front.localRotation)>3,"front wing did not animate");
                 if(CarVisualRules.Rotating(roster.slotTeam(i/2).id,track.key))Require(Quaternion.Angle(Quaternion.identity,rig.rearAssembly.localRotation)>65,"rotating rear assembly did not flip");
@@ -118,10 +123,12 @@ public static class RaceStartupCheck {
             if(track.key=="bahrain"){
                 Require(world.BahrainVisualActive&&world.AuthoredPavementSlots>0&&camera.clearFlags==CameraClearFlags.Skybox&&camera.GetComponent<Skybox>().material,"Bahrain source-material/weather/sky not active");
                 var look=JsonUtility.FromJson<BahrainLook>(Resources.Load<TextAsset>("Gridforge/bahrain-look").text);
-                float[] fov={look.camera.tracksideFov,look.camera.chaseFov,look.camera.onboardFov,look.camera.aerialFov,49,49};
-                for(int mode=0;mode<6;mode++){
+                float[] fov={look.camera.tracksideFov,look.camera.chaseFov,look.camera.onboardFov,look.camera.aerialFov,49,49,75,52};
+                for(int mode=0;mode<8;mode++){
                     world.UpdateWorld(1f);
                     Require(mode==0?(camera.fieldOfView>=18&&camera.fieldOfView<=54):Mathf.Abs(camera.fieldOfView-fov[mode])<.01f,"Bahrain camera FOV "+mode+" mismatch");
+                    if(mode==6)Require(Vector3.Dot(camera.transform.forward,world.Rig(roster.playerSlot(0)).root.forward)<-.85f,"rear facing camera orientation");
+                    if(mode==7)Require(Vector3.Dot(camera.transform.position-world.Rig(roster.playerSlot(0)).root.position,world.Rig(roster.playerSlot(0)).root.forward)>0,"front tracking camera position");
                     if(mode==0){
                         var before=camera.transform.position;
                         world.UpdateWorld(.95f);Require(Vector3.Distance(before,camera.transform.position)<.001f,"stationary broadcast camera moved on unchanged shot");
@@ -132,12 +139,12 @@ public static class RaceStartupCheck {
                 world.AdjustOrbit(100,10,-.7f);world.UpdateWorld(1);Require(world.CameraName=="FREE ORBIT"&&Vector3.Distance(origin,camera.transform.position)>.2f,"orbit control did not change camera");
                 Require(Vector3.Distance(camera.transform.position,world.Rig(roster.playerSlot(0)).root.position)>5.5f,"exterior camera entered chassis");
                 Require(Mathf.Abs(RenderSettings.fogEndDistance-BahrainLook.Blend(look.dry.fogEnd,look.wet.fogEnd,race.wetness))<.1f,"Bahrain weather visibility mismatch");
-                Debug.Log("PASS Bahrain coherent presentation: "+world.AuthoredPavementSlots+" source pavement slots, 6 camera modes, weather horizon");
+                Debug.Log("PASS Bahrain coherent presentation: "+world.AuthoredPavementSlots+" source pavement slots, 8 camera modes, weather horizon");
             }else Require(!world.BahrainVisualActive&&camera.clearFlags==CameraClearFlags.SolidColor,"Bahrain visual profile leaked to other venue");
             // Verify real RaceWorld instances can render timed-session cars and then be reused for the race.
             var timedWeekend=new Weekend(track,12,wet,roster);
             var timed=new WeekendFlow(timedWeekend).OpenNext();var projection=new SessionPresentation(timedWeekend);
-            world.BindSimulation(projection.display,1);world.SetDaylight(timed.IsDaylight);
+            world.BindSimulation(projection.display,WeekendFlow.Session.Step);world.SetDaylight(timed.IsDaylight);
             projection.Sync(timed);for(int i=0;i<projection.visible.Length;i++)world.SetCarVisible(i,projection.visible[i]);
             world.Focus(-1);world.UpdateWorld(1);Require(world.VisibleCars==0,"garage cars visible on circuit");
             int player=roster.playerSlot(0);Require(timed.Release(player),"timed pit release failed");timed.Advance(3);projection.Sync(timed);

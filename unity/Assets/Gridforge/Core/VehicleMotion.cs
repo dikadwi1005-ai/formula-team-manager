@@ -57,6 +57,23 @@ public static class VehicleMotion {
         float h=SignedAngle(Heading(b,c)-Heading(a,b))/RadToDeg;
         return Ackermann(h/Math.Max(.2f,(HorizontalDistance(a,b)+HorizontalDistance(b,c))*.5f),wheelbase,halfTrack,side);
     }
+    // Stable finite path derivative uses a physical baseline independent of snapshot alpha.
+    public static float StableSlope(float d0,float d1,float laneRate0,float laneRate1,float speed0,float speed1,float alpha,float fallback){
+        float speed=Lerp(speed0,speed1,alpha),rate=Lerp(laneRate0,laneRate1,alpha);
+        if(speed<2f||d1-d0<.001f)return RaceSim.clamp(fallback,-.30f,.30f);
+        return RaceSim.clamp(rate/Math.Max(2,speed),-.30f,.30f);
+    }
+    public static float Follow(float previous,float target,float dt,float response,float maxRate){
+        float delta=(target-previous)*(1-(float)Math.Exp(-Math.Max(0,dt)*response));
+        return previous+RaceSim.clamp(delta,-maxRate*dt,maxRate*dt);
+    }
+    // One centre curvature drives both front wheels; preserve Ackermann relation and
+    // use a wider physical baseline at high speed to suppress sample-grid chatter.
+    public static float VisualCurvature(Track track,float d,float lane,float slope,float speed,bool followReference){
+        float span=RaceSim.clamp(4.5f+speed*.055f,5,9);
+        var a=PathPoint(track,d,lane,slope,-span,followReference);var b=track.lanePoint(d,lane);var c=PathPoint(track,d,lane,slope,span,followReference);
+        return SignedAngle(Heading(b,c)-Heading(a,b))/RadToDeg/Math.Max(.2f,(HorizontalDistance(a,b)+HorizontalDistance(b,c))*.5f);
+    }
     public static float Ackermann(float signedCurvature,float wheelbase,float halfTrack,float side){
         // Positive curvature turns right, so the +X tyre is the inside tyre.
         float denom=Math.Max(.45f,1-signedCurvature*side*halfTrack);

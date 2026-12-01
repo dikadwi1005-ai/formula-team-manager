@@ -77,3 +77,6 @@ system nor exact homologated race-specific geometry.
 
 ### v0.6.14 original derivative chassis and scene details
 Seven independently generated derivatives of the existing five credited chassis retain the underlying source creators' respective CC BY 4.0 licenses and attribution. Changes: body-profile warp, corrected normals, separate modeled rim spokes and machining profiles; unchanged tyre shape and aero pivots. The independent garage furniture, lights and stationary parking vehicles are regeneratable original additions to the Free Art License Dilmun venue and mapped ODbL parking layout. No proprietary manufacturer CAD, real team logos, sponsor assets or commercial game artwork were introduced. See `docs/REALISM_0614.md`.
+
+### v0.6.15 original geometry and presentation
+Team-specific closed wheel faces and relief profiles, pit bay geometry, timing tower, glass theme, contact shadow shader, reflective mirror shader and procedural engine audio are original Gridforge implementation. Wheel shapes are approximations informed by 2026 race photographs and technical regulations; neutral body geometry remains subject to the attribution above. No proprietary game interface, broadcast logo, audio recording or manufacturer CAD was copied.

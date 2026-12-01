@@ -8,7 +8,8 @@ import argparse, json, struct, sys, math
 from pathlib import Path
 import numpy as np
 from prepare_formula_chassis import components
-from chassis_variants import VARIANTS, warped, rim
+from chassis_variants import VARIANTS, warped
+from rim_profiles import PROFILES, closed_rim
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'scripts'))
 from check_formula_chassis import read, MODELS, WHEELS
@@ -35,8 +36,10 @@ def generate(path,out,variant=None):
             mat=names[p['material']];v=a(p['attributes']['POSITION']);n=a(p['attributes']['NORMAL']);t=a(p['indices']).reshape(-1,3)
             if name in WHEELS:
                 v=v*scale;n=n/scale;n/=np.linalg.norm(n,axis=1,keepdims=True)
-            if variant and name in WHEELS and mat=='wheel_metal':
-                v,n,t=rim(v,1 if trans[0]>0 else -1,variant)
+            if name in WHEELS and mat=='wheel_metal':
+                profile=PROFILES[out.stem][0 if name in ('wheel_FL','wheel_FR') else 1]
+                for m,(rv,rn,rt) in closed_rim(v,1 if trans[0]>0 else -1,profile).items():add(name,m,rv,rn,rt)
+                continue
             if variant and name=='body':
                 # Keep movable rear wing panels and the separate mirror/headlamp source
                 # exactly at their calibrated hinge/lens positions. The spatial warp
@@ -69,6 +72,8 @@ def generate(path,out,variant=None):
     materials=[dict(m, doubleSided=True,alphaMode='OPAQUE') for m in materials]
     amber={'name':'light_amber','doubleSided':True,'alphaMode':'OPAQUE','pbrMetallicRoughness':{'baseColorFactor':[.25,.11,.01,1],'metallicFactor':.05,'roughnessFactor':.4}}
     materials.append(amber);names.append('light_amber')
+    for detail,col,metal,rough in [('carbon',[.035,.043,.054,1],.08,.43),('metal',[.17,.19,.21,1],.78,.31),('white',[.76,.79,.81,1],.52,.36)]:
+        name='wheel_disc_'+detail;names.append(name);materials.append({'name':name,'doubleSided':True,'alphaMode':'OPAQUE','pbrMetallicRoughness':{'baseColorFactor':col,'metallicFactor':metal,'roughnessFactor':rough}})
     buf=bytearray();views=[];access=[];meshes=[];newnodes=[]
     def put(arr,typ,comp,target):
         arr=np.ascontiguousarray(arr);buf.extend(b'\0'*((-len(buf))%4));offset=len(buf);buf.extend(arr.tobytes())
@@ -91,7 +96,7 @@ def generate(path,out,variant=None):
         meshes.append({'name':name,'primitives':prims});newnodes.append({'name':name,'mesh':len(meshes)-1,'translation':pivot.tolist()})
     assert lens.get('light_amber',0)>=10 and lens.get('light_red',0)>=30,(key,lens)
     buf.extend(b'\0'*((-len(buf))%4))
-    output={'asset':{'version':'2.0','generator':'Gridforge rig preparation 0.6.14'},'scene':0,'scenes':[{'nodes':list(range(len(newnodes)))}],'nodes':newnodes,'meshes':meshes,'materials':materials,'accessors':access,'bufferViews':views,'buffers':[{'byteLength':len(buf)}]}
+    output={'asset':{'version':'2.0','generator':'Gridforge rig preparation 0.6.15'},'scene':0,'scenes':[{'nodes':list(range(len(newnodes)))}],'nodes':newnodes,'meshes':meshes,'materials':materials,'accessors':access,'bufferViews':views,'buffers':[{'byteLength':len(buf)}]}
     data=json.dumps(output,separators=(',',':')).encode();data+=b' '*((-len(data))%4);out.write_bytes(struct.pack('<4sII',b'glTF',2,12+8+len(data)+8+len(buf))+struct.pack('<I4s',len(data),b'JSON')+data+struct.pack('<I4s',len(buf),b'BIN\0')+buf)
     print(key,'round tyre geometry',radii,'moving middle blade triangles',moved,'lens',lens,flush=True)
     return dict(model=out.stem,base=path.stem,variant=variant is not None,source_sha256=sha,triangles=tris,wheels=radii,middle_triangles=moved,lenses=lens)

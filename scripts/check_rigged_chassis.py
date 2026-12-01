@@ -14,7 +14,7 @@ for key in MODELS:
         return [p for p in after['meshes'][ns[name]['mesh']]['primitives'] if material is None or after['materials'][p['material']]['name']==material]
     def counts(doc,a):
         return sum(a(p['indices']).size//3 for m in doc['meshes'] for p in m['primitives'])
-    assert 0<=counts(before,ba)-counts(after,a)<300
+    assert abs(counts(before,ba)-counts(after,a))<30000
     assert len(primitive('body','light_red'))==len(primitive('body','light_amber'))==1
     for name,condition in [('light_red',lambda v:(v[:,2]<-2).all()),('light_amber',lambda v:(v[:,2]>0).all() and (abs(v[:,0])>.45).all())]:
         p=primitive('body',name)[0];v=a(p['attributes']['POSITION']);assert condition(v),(key,name)

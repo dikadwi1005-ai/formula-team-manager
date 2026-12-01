@@ -61,6 +61,11 @@ public static class UnityBuild {
         string bandPath=ResourceRoot+"/TyreBand.mat";if(!AssetDatabase.LoadAssetAtPath<Material>(bandPath))AssetDatabase.CreateAsset(new Material(bandShader),bandPath);
         var lensShader=Shader.Find("Gridforge/Safety Lens");if(!lensShader)throw new InvalidOperationException("Safety lens shader missing");
         string lensPath=ResourceRoot+"/SafetyLens.mat";if(!AssetDatabase.LoadAssetAtPath<Material>(lensPath))AssetDatabase.CreateAsset(new Material(lensShader),lensPath);
+        foreach(var item in new[]{"MirrorGlass","ContactShadow"}){
+            var shader=Shader.Find(item=="MirrorGlass"?"Gridforge/Mirror Glass":"Gridforge/Contact Shadow");
+            if(!shader)throw new InvalidOperationException("Missing shader "+item);
+            var path=ResourceRoot+"/"+item+".mat";if(!AssetDatabase.LoadAssetAtPath<Material>(path))AssetDatabase.CreateAsset(new Material(shader),path);
+        }
         AssetDatabase.SaveAssets();AssetDatabase.Refresh();
         foreach(string name in ChassisCatalog.Required){
             var p=AssetDatabase.LoadAssetAtPath<GameObject>(ResourceRoot+"/"+name+".glb");
@@ -68,7 +73,7 @@ public static class UnityBuild {
             var testRoot=new GameObject("Chassis rig import QA");
             try{
                 var rig=new Gridforge.UnityApp.VehicleRig(p,testRoot.transform,name,name);
-                if(!rig.front||!rig.rear||!rig.rearSecondary||rig.lights.Count<2)throw new InvalidOperationException("Independent wing hinges missing: "+name);
+                if(!rig.front||!rig.rear||!rig.rearSecondary||rig.lights.Count<2||rig.MirrorCount<1)throw new InvalidOperationException("Independent wing hinges missing: "+name);
                 var paint=rig.root.GetComponentsInChildren<Renderer>(true).SelectMany(r=>r.sharedMaterials).Where(m=>m).Select(m=>m.name);
                 if(!paint.Any(n=>n.IndexOf("paint_primary",StringComparison.OrdinalIgnoreCase)>=0))throw new InvalidOperationException("Neutral paint material missing: "+name);
                 rig.Paint(Color.gray);rig.SetAero(1);
@@ -82,12 +87,12 @@ public static class UnityBuild {
         go.AddComponent<Gridforge.UnityApp.Pitwall>();
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
-        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.14";
+        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.15";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.gridforge.pitwall.unity");
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;PlayerSettings.allowedAutorotateToLandscapeLeft=true;PlayerSettings.allowedAutorotateToLandscapeRight=true;PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=74;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
+        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=75;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3,GraphicsDeviceType.Vulkan});
         var standard=Shader.Find("Standard");if(!standard)throw new InvalidOperationException("Standard shader missing");
         var material=new Material(standard);
@@ -107,10 +112,21 @@ public static class UnityBuild {
     }
     public static void BuildAndroid(){
         Prepare();EditorUserBuildSettings.buildAppBundle=false;
-        string path="build/Android/Gridforge-Pitwall-Unity-0.6.14.apk";
+        string path="build/Android/Gridforge-Pitwall-Unity-0.6.15.apk";
         Directory.CreateDirectory(Path.GetDirectoryName(path));
-        var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{ScenePath},locationPathName=path,target=BuildTarget.Android,options=BuildOptions.None});
-        if(result.summary.result!=BuildResult.Succeeded)throw new Exception("Unity Android build failed: "+result.summary.result);
+        string keyFile=null;
+        try{
+            string encoded=Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_BASE64"),password=Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_PASS");
+            if(!string.IsNullOrEmpty(encoded)&&!string.IsNullOrEmpty(password)){
+                keyFile=Path.Combine(Path.GetTempPath(),"gridforge-"+Guid.NewGuid().ToString("N")+".keystore");
+                File.WriteAllBytes(keyFile,Convert.FromBase64String(encoded));
+                PlayerSettings.Android.useCustomKeystore=true;PlayerSettings.Android.keystoreName=keyFile;
+                PlayerSettings.Android.keystorePass=password;PlayerSettings.Android.keyaliasName="gridforge";PlayerSettings.Android.keyaliasPass=password;
+                Debug.Log("Building with configured persistent signing key");
+            }else{PlayerSettings.Android.useCustomKeystore=false;Debug.LogWarning("Test APK only: no persistent signing key");}
+            var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{ScenePath},locationPathName=path,target=BuildTarget.Android,options=BuildOptions.None});
+            if(result.summary.result!=BuildResult.Succeeded)throw new Exception("Unity Android build failed: "+result.summary.result);
+        }finally{PlayerSettings.Android.keystorePass="";PlayerSettings.Android.keyaliasPass="";if(keyFile!=null&&File.Exists(keyFile))File.Delete(keyFile);}
     }
 }
 }

@@ -1,0 +1,25 @@
+using System;
+namespace Gridforge.Core {
+/// <summary>Independent V6 hybrid synth parameters, not recordings or OEM ECU telemetry.</summary>
+public static class EngineTone {
+    public static int Family(string team){
+        switch(team){case "team-ferrari":case "team-haas":case "team-cadillac":return 1;
+        case "team-red-bull-racing":case "team-racing-bulls":return 2;
+        case "team-aston-martin":return 3;
+        case "team-audi":return 4;
+        default:return 0;}
+    }
+    static readonly float[] SpeedCeiling={24,36,47,58,69,79,88,98};
+    public static int Gear(float speed){for(int i=0;i<SpeedCeiling.Length;i++)if(speed<SpeedCeiling[i])return i+1;return 8;}
+    public static float Rpm(float speed,int gear){
+        gear=Math.Max(1,Math.Min(8,gear));float max=SpeedCeiling[gear-1];
+        return RaceSim.clamp(Math.Max(4200,11500*speed/max),4200,11900);
+    }
+    // slight speed reduction on the wider line while side-by-side, based on
+    // the actual relative turn radius rather than forcing a car onto the apex.
+    public static float CornerSpeedScale(float signedCurvature,float lane,float referenceLane){
+        float factor=1-signedCurvature*(lane-referenceLane);
+        return RaceSim.clamp((float)Math.Sqrt(Math.Max(.75f,factor)),.93f,1.025f);
+    }
+}
+}

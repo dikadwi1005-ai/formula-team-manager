@@ -1,0 +1,63 @@
+using System;
+using System.Collections.Generic;
+using Gridforge.Core;
+using UnityEngine;
+using UnityEngine.Rendering;
+namespace Gridforge.UnityApp {
+/// <summary>Two real, stationary car rigs in separate presentation bays. A camera
+/// renders each bay to the setup card; no placeholder art or simulated race car.</summary>
+public sealed class GaragePreview : MonoBehaviour {
+    const int Layer=27;
+    readonly List<Material> materials=new List<Material>();
+    readonly Camera[] cameras=new Camera[2];readonly VehicleRig[] cars=new VehicleRig[2];
+    readonly RenderTexture[] textures=new RenderTexture[2];readonly Transform[] bays=new Transform[2];
+    public Texture View(int i)=>textures[i];
+    Material Mat(string name,Color color,float metallic=0,float smooth=.3f){
+        var source=Resources.Load<Material>("Gridforge/RoadMaterial");var m=new Material(source){name=name,color=color};
+        m.SetFloat("_Metallic",metallic);m.SetFloat("_Glossiness",smooth);materials.Add(m);return m;
+    }
+    void Box(Transform root,string name,Vector3 at,Vector3 size,Material mat){
+        var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name=name;go.transform.SetParent(root,false);go.transform.localPosition=at;go.transform.localScale=size;go.layer=Layer;go.GetComponent<Renderer>().sharedMaterial=mat;var c=go.GetComponent<Collider>();if(c)DisposeObject(c);
+    }
+    void Lamp(Transform root,Vector3 p,Vector3 target,float intensity,Color color){
+        var node=new GameObject("Garage overhead light");node.transform.SetParent(root,false);node.transform.localPosition=p;node.transform.LookAt(root.TransformPoint(target));var l=node.AddComponent<Light>();l.type=LightType.Spot;l.cullingMask=1<<Layer;l.range=18;l.spotAngle=100;l.intensity=intensity;l.color=color;l.shadows=LightShadows.Soft;l.shadowBias=.025f;l.shadowNormalBias=.12f;
+    }
+    static void DisposeObject(UnityEngine.Object obj){if(Application.isPlaying)Destroy(obj);else DestroyImmediate(obj);}
+    public void Build(SeasonRoster roster,Weekend weekend,bool render=true){
+        transform.position=new Vector3(7000,0,7000);
+        for(int i=0;i<2;i++){
+            int id=roster.playerSlot(i);var t=roster.slotTeam(id/2);Color col=Color.white;ColorUtility.TryParseHtmlString("#"+t.color,out col);
+            Transform b=new GameObject("Pit garage "+roster.slotDriver(id).number).transform;b.SetParent(transform,false);b.localPosition=new Vector3(i*28,0,0);bays[i]=b;
+            var floor=Mat("Epoxy pit floor",new Color(.23f,.26f,.29f),.22f,.54f);
+            var wall=Mat("Garage panels",new Color(.065f,.08f,.106f),.15f,.36f);
+            var metal=Mat("Cabinet graphite",new Color(.21f,.24f,.29f),.48f,.42f);
+            var bright=Mat("Bay markings",Color.Lerp(col,Color.white,.20f),.1f,.4f);
+            var glass=Mat("Engineering display",new Color(.12f,.40f,.57f),.12f,.8f);glass.EnableKeyword("_EMISSION");glass.SetColor("_EmissionColor",new Color(.055f,.24f,.38f));
+            var light=Mat("Ceiling strips",new Color(.75f,.83f,.90f));light.EnableKeyword("_EMISSION");light.SetColor("_EmissionColor",new Color(1.8f,2.1f,2.4f));
+            Box(b,"Pit bay floor",new Vector3(0,-.10f,0),new Vector3(7,.20f,12),floor);
+            Box(b,"Rear garage wall",new Vector3(0,2,-5.6f),new Vector3(7,4,.20f),wall);
+            Box(b,"Left partition",new Vector3(-3.55f,2,-.4f),new Vector3(.20f,4,10.4f),wall);
+            Box(b,"Right partition",new Vector3(3.55f,2,-.4f),new Vector3(.20f,4,10.4f),wall);
+            Box(b,"Team color strip",new Vector3(0,2.9f,-5.47f),new Vector3(6.9f,.17f,.04f),bright);
+            Box(b,"Rear engineer desk",new Vector3(0,.75f,-4.65f),new Vector3(5.65f,1.5f,.85f),metal);
+            for(int j=0;j<5;j++){
+                Box(b,"Monitor "+j,new Vector3(-2.25f+j*1.12f,1.85f,-4.65f),new Vector3(.96f,.58f,.12f),glass);
+                Box(b,"Ceiling panel "+j,new Vector3(0,3.85f,-4.4f+j*2.1f),new Vector3(5.9f,.075f,.16f),light);
+            }
+            for(int j=0;j<2;j++){
+                float x=j==0?-1.32f:1.32f;Box(b,"Parking box edge",new Vector3(x,.003f,0),new Vector3(.06f,.006f,6.2f),bright);
+                Box(b,"Tyre trolley",new Vector3(j==0?-2.7f:2.7f,.46f,-3.0f),new Vector3(.81f,.92f,1.15f),metal);
+            }
+            Lamp(b,new Vector3(2.5f,3.7f,3),new Vector3(0,.45f,0),3.1f,new Color(.88f,.94f,1));Lamp(b,new Vector3(-2.5f,3.7f,-1),new Vector3(0,.65f,0),2.5f,new Color(1,.92f,.82f));
+            var model=ChassisCatalog.ForTeam(t.id);var prefab=Resources.Load<GameObject>("Gridforge/"+model);if(!prefab)throw new InvalidOperationException("Garage rig missing: "+model);
+            var rig=new VehicleRig(prefab,b,roster.slotDriver(id).name,model);cars[i]=rig;rig.root.localPosition=new Vector3(0,-rig.groundBind+.014f,0);rig.Paint(col,t.id);rig.SetAero(0);for(int k=0;k<4;k++)rig.SetWheelPose(k,0,0,0);rig.SetCompound(weekend.drivers[i].compound[0]);
+            foreach(var child in rig.root.GetComponentsInChildren<Transform>(true))child.gameObject.layer=Layer;
+            var cam=new GameObject("Driver pit box camera").AddComponent<Camera>();cam.transform.SetParent(b,false);cam.transform.localPosition=new Vector3(2.8f,2.1f,6.0f);cam.transform.LookAt(b.TransformPoint(new Vector3(0,.66f,-.12f)));
+            cam.cullingMask=1<<Layer;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.05f,.07f,.09f);cam.fieldOfView=48;cam.nearClipPlane=.12f;cam.farClipPlane=17;cam.allowHDR=false;cam.enabled=false;
+            var rt=new RenderTexture(768,594,24,RenderTextureFormat.ARGB32){name="Live garage driver "+i,antiAliasing=2};textures[i]=rt;cameras[i]=cam;if(render&&SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null){rt.Create();cam.targetTexture=rt;cam.Render();}
+        }
+    }
+    public void Refresh(int i,int tyre){if(cars[i]!=null&&cars[i].Compound!=tyre){cars[i].SetCompound(tyre);if(textures[i]!=null&&textures[i].IsCreated())cameras[i].Render();}}
+    void OnDestroy(){for(int i=0;i<2;i++){if(cameras[i])cameras[i].targetTexture=null;if(textures[i]){textures[i].Release();DisposeObject(textures[i]);}}foreach(var m in materials)if(m)DisposeObject(m);}
+}
+}

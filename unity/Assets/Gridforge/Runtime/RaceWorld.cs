@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 namespace Gridforge.UnityApp {
 public sealed class RaceWorld : MonoBehaviour {
     RaceSim race;Track track;Camera cam;Light sun;Transform root;
-    Transform[] cars;VehicleRig[] rigs;Point3[] lastVisualPosition;Vector3[,] lastWheelContacts;float[] lastVisualDistance;bool[] hasVisualPosition;readonly Vector3[] contacts=new Vector3[4];float[] visualYaw,visualPitch,visualRoll;float[,] visualSteer,visualSuspension;int shotIndex=int.MinValue;Vector3 shotPosition;float shotAge;
+    Transform[] cars;VehicleRig[] rigs;Point3[] lastVisualPosition;Vector3[,] lastWheelContacts;float[] lastVisualDistance;bool[] hasVisualPosition;readonly Vector3[] contacts=new Vector3[4];float[] visualYaw,visualPitch,visualRoll,visualHeave,visualSlope,visualCurvature;CarContactShadow[] contactShadows;Material contactMaterial;Camera rearMirrorCamera;RenderTexture rearMirrorTexture;int mirrorFocus=-1;float nextMirror;float[,] visualSteer,visualSuspension;int shotIndex=int.MinValue;Vector3 shotPosition;float shotAge;
     Material road,grass,white,red,runoff,barrier;readonly List<Mesh> meshes=new List<Mesh>();readonly List<Material> materials=new List<Material>();
     struct PavementSlot { public Renderer renderer;public int slot,colorId;public int? roughnessId;public Color sourceColor;public bool inverseRoughness; }
     readonly List<PavementSlot> authoredPavement=new List<PavementSlot>();readonly List<Light> floodlights=new List<Light>();const int CarLayer=28;
@@ -15,7 +15,7 @@ public sealed class RaceWorld : MonoBehaviour {
     public bool BahrainVisualActive=>bahrainLook!=null&&skyMaterial;
     public int AuthoredPavementSlots=>authoredPavement.Count;
     readonly OrbitView orbit=new OrbitView();const int CameraObstacleLayer=29;
-    int focus,cameraMode;bool snap=true,daylight;float snapshotDuration=.05f;
+    EngineAudio engineAudio;int focus,cameraMode;bool snap=true,daylight;float snapshotDuration=.05f;
     public int SpawnedCars { get; private set; }
     public int VisibleCars { get { int n=0;if(cars!=null)foreach(var c in cars)if(c&&c.gameObject.activeSelf)n++;return n; } }
     public bool Ready { get; private set; }
@@ -49,7 +49,7 @@ public sealed class RaceWorld : MonoBehaviour {
             throw new InvalidOperationException("Required independent chassis missing: "+name);
         progress("Preparing circuit geometry…");yield return null;
         race=r;track=r.track;cam=camera;focus=r.roster.playerSlot(0);root=new GameObject("Circuit and cars").transform;root.SetParent(transform,false);
-        sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(root,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(42,-38,0);sun.intensity=1.35f;sun.color=new Color(1f,.94f,.84f);sun.shadows=LightShadows.Soft;sun.shadowBias=.10f;sun.shadowNormalBias=.35f;
+        sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(root,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(42,-38,0);sun.intensity=1.35f;sun.color=new Color(1f,.94f,.84f);sun.shadows=LightShadows.Soft;sun.shadowBias=.035f;sun.shadowNormalBias=.14f;sun.shadowStrength=.86f;
         RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.ambientLight=new Color(.54f,.60f,.67f);RenderSettings.fog=true;RenderSettings.fogColor=new Color(.69f,.76f,.82f);RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogStartDistance=180;RenderSettings.fogEndDistance=900;
         if(track.key=="bahrain"){
             if(!circuitPrefab)throw new InvalidOperationException("Authored Bahrain model is missing");
@@ -79,7 +79,7 @@ public sealed class RaceWorld : MonoBehaviour {
                     if(!roughnessId.HasValue){roughnessId=FirstProperty(m,"_Smoothness","_Glossiness");inverse=true;}
                     if(!colorId.HasValue)throw new InvalidOperationException("Bahrain pavement material has no base color: "+m.name);
                     authoredPavement.Add(new PavementSlot{renderer=renderer,slot=j,colorId=colorId.Value,sourceColor=m.GetColor(colorId.Value),roughnessId=roughnessId,inverseRoughness=inverse});
-                    renderer.shadowCastingMode=ShadowCastingMode.Off;
+                    renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=true;
                 }
             }
             if(!track.AuthoredSurface)throw new InvalidOperationException("Authored driving surface atlas missing");
@@ -101,6 +101,7 @@ public sealed class RaceWorld : MonoBehaviour {
         for(int i=0;i<r.roster.teamCount();i++){float d=track.pitEntry+track.PitBox(r.roster.tuning,i,r.roster.teamCount());Strip("Pit box",d-2,.25f,-1.18f,1.18f,.09f,white,true);}
         }
         yield return null;
+        contactMaterial=Resources.Load<Material>("Gridforge/ContactShadow");
         InitCars();
         for(int i=0;i<r.cars.Length;i++){
             progress("Preparing starting grid… "+(i+1)+"/"+r.cars.Length);
@@ -108,6 +109,7 @@ public sealed class RaceWorld : MonoBehaviour {
             SpawnedCars=i+1;yield return null;
         }
         progress("Preparing broadcast camera…");yield return null;
+        if(Application.isPlaying){engineAudio=gameObject.AddComponent<EngineAudio>();engineAudio.Build();}
         Physics.SyncTransforms();cam.clearFlags=bahrainLook!=null?CameraClearFlags.Skybox:CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.62f,.73f,.81f);cam.nearClipPlane=.65f;cam.farClipPlane=1800;cam.useOcclusionCulling=false;cam.layerCullDistances=new float[32];cam.fieldOfView=48;UpdateWorld(1);Ready=true;
     }
     static int? FirstProperty(Material m,params string[] names){foreach(string name in names)if(m.HasProperty(name))return Shader.PropertyToID(name);return null;}
@@ -117,7 +119,7 @@ public sealed class RaceWorld : MonoBehaviour {
     public void SetDaylight(bool day){
         if(daylight==day)return;daylight=day;lastWet=-1;foreach(var l in floodlights)l.enabled=!day;
     }
-    public void SetCarVisible(int id,bool visible){if(cars!=null&&id>=0&&id<cars.Length&&cars[id]&&cars[id].gameObject.activeSelf!=visible){cars[id].gameObject.SetActive(visible);hasVisualPosition[id]=false;}}
+    public void SetCarVisible(int id,bool visible){if(cars!=null&&id>=0&&id<cars.Length&&cars[id]&&cars[id].gameObject.activeSelf!=visible){cars[id].gameObject.SetActive(visible);if(contactShadows!=null&&contactShadows[id])contactShadows[id].gameObject.SetActive(visible);hasVisualPosition[id]=false;}}
     public void BindSimulation(RaceSim replacement,float snapshotSeconds=.05f){
         if(!Ready||replacement.track!=track||replacement.cars.Length!=cars.Length||replacement.roster!=race.roster)throw new InvalidOperationException("Cannot reuse incompatible world");
         race=replacement;snapshotDuration=snapshotSeconds;focus=replacement.roster.playerSlot(0);snap=true;shotIndex=int.MinValue;SetDaylight(false);Array.Clear(hasVisualPosition,0,hasVisualPosition.Length);
@@ -185,12 +187,14 @@ public sealed class RaceWorld : MonoBehaviour {
         MakeMesh("Geographic elevation terrain",v,tri,uv,grass);
     }
     void InitCars(){
-        int n=race.cars.Length;cars=new Transform[n];rigs=new VehicleRig[n];lastVisualPosition=new Point3[n];lastVisualDistance=new float[n];hasVisualPosition=new bool[n];visualYaw=new float[n];visualPitch=new float[n];visualRoll=new float[n];visualSteer=new float[n,4];visualSuspension=new float[n,4];lastWheelContacts=new Vector3[n,4];
+        int n=race.cars.Length;cars=new Transform[n];rigs=new VehicleRig[n];lastVisualPosition=new Point3[n];lastVisualDistance=new float[n];hasVisualPosition=new bool[n];visualYaw=new float[n];visualPitch=new float[n];visualRoll=new float[n];visualHeave=new float[n];visualSlope=new float[n];visualCurvature=new float[n];contactShadows=new CarContactShadow[n];visualSteer=new float[n,4];visualSuspension=new float[n,4];lastWheelContacts=new Vector3[n,4];
     }
     void SpawnCar(int i,GameObject prefab){
         var rig=new VehicleRig(prefab,root,race.driverName(i),ChassisCatalog.ForTeam(race.roster.slotTeam(i/2).id));rigs[i]=rig;cars[i]=rig.root;foreach(var t in rig.root.GetComponentsInChildren<Transform>(true))t.gameObject.layer=CarLayer;
         ColorUtility.TryParseHtmlString("#"+race.roster.slotTeam(i/2).color,out var color);rig.Paint(color,race.roster.slotTeam(i/2).id);
         rig.SetCompound(race.cars[i].tyre);
+        if(contactMaterial){var shadow=new GameObject("Projected tyre and floor contact "+i);shadow.transform.SetParent(root,false);var patch=shadow.AddComponent<CarContactShadow>();patch.Build(contactMaterial);contactShadows[i]=patch;}
+
         // Cars cast stable shadows onto the road; do not self-shadow thin, closely
         // spaced imported aero panels with a moving low-resolution mobile depth map.
         foreach(var renderer in rig.root.GetComponentsInChildren<Renderer>(true))renderer.receiveShadows=false;
@@ -202,14 +206,17 @@ public sealed class RaceWorld : MonoBehaviour {
         bool follows=track.HasKerbAtlas&&c.pit<2&&Mathf.Abs(c.prevLane)<=track.width*.5f&&Mathf.Abs(c.lane)<=track.width*.5f;
         float LaneAt(float a,float station)=>VehicleMotion.RenderLane(track,station,c.prevD,c.d,c.prevLane,c.lane,c.prevLaneVelocity,c.laneVelocity,snapshotDuration,a,follows);
         float d=DistanceAt(alpha),lane=LaneAt(alpha,d);
-        float lo=Mathf.Max(0,alpha-.025f),hi=Mathf.Min(1,alpha+.025f),d0=DistanceAt(lo),d1=DistanceAt(hi);
-        float slope=d1-d0>.002f?Mathf.Clamp((LaneAt(hi,d1)-LaneAt(lo,d0))/(d1-d0),-.42f,.42f):0;
-        float yaw=VehicleMotion.PathHeading(track,d,lane,slope,follows);
-        var centre=PosePoint(d,lane);var origin=V(centre);
+        float displaySpeed=VehicleMotion.Lerp(c.prevSpeed,c.speed,alpha);
+        float lo=Mathf.Max(0,alpha-.30f),hi=Mathf.Min(1,alpha+.30f),d0=DistanceAt(lo),d1=DistanceAt(hi);
+        float secant=d1-d0>.025f?Mathf.Clamp((LaneAt(hi,d1)-LaneAt(lo,d0))/(d1-d0),-.30f,.30f):0;
+        float slopeTarget=c.pit>=2?secant:VehicleMotion.StableSlope(c.prevD,c.d,c.prevLaneVelocity,c.laneVelocity,c.prevSpeed,c.speed,alpha,secant);
         bool fresh=!hasVisualPosition[id]||d<lastVisualDistance[id]-.02f;
+        visualSlope[id]=fresh?slopeTarget:VehicleMotion.Follow(visualSlope[id],slopeTarget,dt,12f,1.2f);
+        float slope=visualSlope[id],yaw=VehicleMotion.PathHeading(track,d,lane,slope,follows);
+        var centre=PosePoint(d,lane);var origin=V(centre);
         // Track the path tangent rather than rotating the entire car towards the
         // next sample's centreline. A short damping interval suppresses residual jitter.
-        visualYaw[id]=fresh?yaw:Mathf.LerpAngle(visualYaw[id],yaw,1-Mathf.Exp(-dt*38));
+        visualYaw[id]=fresh?yaw:Mathf.LerpAngle(visualYaw[id],yaw,1-Mathf.Exp(-dt*25));
         float headingDelta=VehicleMotion.SignedAngle(visualYaw[id]-track.yaw(d))*Mathf.Deg2Rad;
         float cos=Mathf.Cos(headingDelta),sin=Mathf.Sin(headingDelta);
         for(int k=0;k<4;k++){
@@ -229,22 +236,27 @@ public sealed class RaceWorld : MonoBehaviour {
         Quaternion attitude=Quaternion.Euler(0,visualYaw[id],0)*Quaternion.Euler(-visualPitch[id],0,visualRoll[id]);
         float meanY=0,meanZ=0;for(int k=0;k<4;k++){meanY+=contacts[k].y*.25f;meanZ+=rig.wheels[k].bindPosition.z*.25f;}
         var centerAtAxles=attitude*new Vector3(0,rig.groundBind,meanZ);
-        origin.y=meanY-centerAtAxles.y+.028f;
+        float heave=meanY-centerAtAxles.y+.026f;
+        visualHeave[id]=fresh?heave:VehicleMotion.Follow(visualHeave[id],heave,dt,24f,4.5f);
+        origin.y=visualHeave[id];
+
         // Never flip the assembled chassis to an unreliable cross-product normal.
         rig.root.SetPositionAndRotation(origin,attitude);
         lastVisualPosition[id]=centre;lastVisualDistance[id]=d;hasVisualPosition[id]=true;
         rig.SetCompound(c.tyre);
-        float displaySpeed=VehicleMotion.Lerp(c.prevSpeed,c.speed,alpha);
+        if(contactShadows[id])contactShadows[id].Place(track,d,lane,visualYaw[id]-track.yaw(d),rig);
+        float curvature=displaySpeed>.35f?VehicleMotion.VisualCurvature(track,d,lane,slope,displaySpeed,follows):0;
+        visualCurvature[id]=fresh?curvature:VehicleMotion.Follow(visualCurvature[id],curvature,dt,15f,.25f);
         for(int k=0;k<4;k++){
             var w=rig.wheels[k];
-            float steerTarget=k<2&&displaySpeed>.35f?VehicleMotion.PathSteering(track,d,lane,slope,rig.wheelbase,rig.halfTrack,Mathf.Sign(w.bindPosition.x),follows):0;
-            visualSteer[id,k]=fresh?steerTarget:Mathf.Lerp(visualSteer[id,k],steerTarget,1-Mathf.Exp(-dt*24));
+            float steerTarget=k<2&&displaySpeed>.35f?VehicleMotion.Ackermann(visualCurvature[id],rig.wheelbase,rig.halfTrack,Mathf.Sign(w.bindPosition.x)):0;
+            visualSteer[id,k]=fresh?steerTarget:VehicleMotion.Follow(visualSteer[id,k],steerTarget,dt,17f,125f);
             var hub=rig.root.TransformPoint(w.bindPosition);
             float suspension=contacts[k].y+w.radius-hub.y+.028f;
             float traveled=fresh?0:Vector2.Distance(new Vector2(contacts[k].x,contacts[k].z),new Vector2(lastWheelContacts[id,k].x,lastWheelContacts[id,k].z));
             lastWheelContacts[id,k]=contacts[k];
-            w.angle=VehicleMotion.SpinByTravel(w.angle,traveled,w.radius);
-            visualSuspension[id,k]=fresh?suspension:Mathf.Lerp(visualSuspension[id,k],suspension,1-Mathf.Exp(-dt*18f));
+            w.angle=VehicleMotion.SpinByTravel(w.angle,displaySpeed<.10f?0:traveled,w.radius);
+            visualSuspension[id,k]=fresh?suspension:VehicleMotion.Follow(visualSuspension[id,k],Mathf.Clamp(suspension,-.055f,.055f),dt,19f,.65f);
             rig.SetWheelPose(k,visualSteer[id,k],w.angle,visualSuspension[id,k]);
         }
         float wing=VehicleMotion.Lerp(c.prevWing,c.wing,alpha);rig.SetAeroPackage(track.key,race.aeroSession);rig.SetAero(wing);
@@ -253,25 +265,27 @@ public sealed class RaceWorld : MonoBehaviour {
         rig.lights.Set(signal.rear,signal.amber);
     }
     public void Focus(int car){if(focus!=car){focus=car;snap=true;shotIndex=int.MinValue;}}
-    public void CycleCamera(){cameraMode=(cameraMode+1)%6;snap=true;shotIndex=int.MinValue;}
+    public void CycleCamera(){cameraMode=(cameraMode+1)%CameraNames.Length;snap=true;shotIndex=int.MinValue;}
     public void ResetOrbit(){cameraMode=5;orbit.Reset();snap=true;}
     public void AdjustOrbit(float yaw,float pitch,float zoom){if(cameraMode!=5){cameraMode=5;orbit.Reset();snap=true;}orbit.Rotate(yaw,pitch);orbit.Zoom(zoom);}
-    static readonly string[] CameraNames={"TRACKSIDE","CHASE","ONBOARD","AERIAL","REAR WING","FREE ORBIT"};public string CameraName=>CameraNames[cameraMode];
+    static readonly string[] CameraNames={"TRACKSIDE","CHASE","ONBOARD","AERIAL","REAR WING","FREE ORBIT","REAR-FACING ONBOARD","FRONT TRACKING"};public string CameraName=>CameraNames[cameraMode];
     public void UpdateWorld(float alpha){
         if(race==null)return;
         float wet=race.wetness;if(road)road.color=Color.Lerp(new Color(.23f,.25f,.27f),new Color(.12f,.14f,.17f),wet);if(bahrainLook!=null)ApplyBahrainWeather(wet);else sun.intensity=Mathf.Lerp(1.35f,.65f,wet);
         for(int i=0;i<cars.Length;i++){if(race.cars[i].cooldownDone&&cars[i].gameObject.activeSelf)SetCarVisible(i,false);if(cars[i].gameObject.activeSelf)PoseCar(i,alpha);}
         if(focus<0||focus>=cars.Length||!cars[focus].gameObject.activeSelf){
             var p0=track.lanePoint(track.pitExit-85,track.width*.5f+10);var p1=track.point(track.pitExit+30);
-            cam.transform.position=V(p0)+Vector3.up*11;cam.transform.LookAt(V(p1)+Vector3.up*1.2f);cam.fieldOfView=53;snap=true;return;
+            cam.transform.position=V(p0)+Vector3.up*11;cam.transform.LookAt(V(p1)+Vector3.up*1.2f);cam.fieldOfView=53;snap=true;if(engineAudio)engineAudio.Set("",0,0,.05f,200,false,false);return;
         }
-        cam.nearClipPlane=cameraMode==2?.22f:.75f;cam.farClipPlane=1800;
+        cam.nearClipPlane=cameraMode==2||cameraMode==6?.12f:.55f;cam.farClipPlane=1800;
         Vector3 target=cars[focus].position,forward=cars[focus].forward,right=cars[focus].right;
         Vector3 p;float dt=Mathf.Max(.001f,Time.unscaledDeltaTime);shotAge+=dt;
         bool cut=snap;
         if(bahrainLook!=null){
             var c=bahrainLook.camera;
             switch(cameraMode){
+                case 6:p=target-forward*2.18f+Vector3.up*1.20f;target=p-forward*32+Vector3.up*.20f;cam.fieldOfView=75;break;
+                case 7:p=target+forward*8.4f+Vector3.up*1.85f;target+=Vector3.up*.72f;cam.fieldOfView=52;break;
                 case 5:p=target+cars[focus].rotation*V(orbit.Offset());target+=Vector3.up*.69f;cam.fieldOfView=49;break;
                 case 1:p=target-forward*c.chaseDistance+Vector3.up*c.chaseHeight;target+=forward*c.chaseLookAhead+Vector3.up*.65f;cam.fieldOfView=c.chaseFov;break;
                 // Low car-relative view, framed on the rear wing and both rear tyres.
@@ -297,16 +311,32 @@ public sealed class RaceWorld : MonoBehaviour {
                     float telephoto=Mathf.Clamp(2*Mathf.Atan(12f/Mathf.Max(12,Vector3.Distance(p,target)))*Mathf.Rad2Deg,18,54);
                     cam.fieldOfView=cut?telephoto:Mathf.Lerp(cam.fieldOfView,telephoto,1-Mathf.Exp(-dt*7));break;
             }
-        }else switch(cameraMode){case 5:p=target+cars[focus].rotation*V(orbit.Offset());target+=Vector3.up*.69f;cam.fieldOfView=49;break;case 1:p=target-forward*10+Vector3.up*3.4f;target+=forward*2+Vector3.up*.65f;cam.fieldOfView=49;break;case 4:p=target-forward*7.8f+Vector3.up*1.72f;target+=forward*.2f+Vector3.up*.75f;cam.fieldOfView=49;break;case 2:p=target+Vector3.up*1.5f-forward*.7f;target+=forward*35;cam.fieldOfView=62;break;case 3:p=target+Vector3.up*42-forward*15;cam.fieldOfView=52;break;default:p=target-forward*18+right*(track.width*.5f+10)+Vector3.up*5;target+=forward*2;cam.fieldOfView=48;break;}
-        if(cameraMode!=2&&cameraMode!=3)p=SafeCameraPosition(p,target);
+        }else switch(cameraMode){case 6:p=target-forward*2.18f+Vector3.up*1.20f;target=p-forward*32+Vector3.up*.2f;cam.fieldOfView=75;break;case 7:p=target+forward*8.4f+Vector3.up*1.85f;target+=Vector3.up*.72f;cam.fieldOfView=52;break;case 5:p=target+cars[focus].rotation*V(orbit.Offset());target+=Vector3.up*.69f;cam.fieldOfView=49;break;case 1:p=target-forward*10+Vector3.up*3.4f;target+=forward*2+Vector3.up*.65f;cam.fieldOfView=49;break;case 4:p=target-forward*7.8f+Vector3.up*1.72f;target+=forward*.2f+Vector3.up*.75f;cam.fieldOfView=49;break;case 2:p=target+Vector3.up*1.5f-forward*.7f;target+=forward*35;cam.fieldOfView=62;break;case 3:p=target+Vector3.up*42-forward*15;cam.fieldOfView=52;break;default:p=target-forward*18+right*(track.width*.5f+10)+Vector3.up*5;target+=forward*2;cam.fieldOfView=48;break;}
+        if(cameraMode!=2&&cameraMode!=3&&cameraMode!=6)p=SafeCameraPosition(p,target);
         float smoothing=bahrainLook!=null?bahrainLook.camera.smoothing:12;
         // Purposeful fixed broadcast cuts; rotations track the subject with damping.
         bool far=Vector3.Distance(cam.transform.position,p)>210;
-        Vector3 desired=cut||far||cameraMode==0||cameraMode==2||cameraMode==4?p:Vector3.Lerp(cam.transform.position,p,1-Mathf.Exp(-dt*Mathf.Max(8,smoothing)));
-        cam.transform.position=cameraMode==2||cameraMode==3?desired:SafeCameraPosition(desired,target);
+        Vector3 desired=cut||far||cameraMode==0||cameraMode==2||cameraMode==4||cameraMode==6||cameraMode==7?p:Vector3.Lerp(cam.transform.position,p,1-Mathf.Exp(-dt*Mathf.Max(8,smoothing)));
+        cam.transform.position=cameraMode==2||cameraMode==3||cameraMode==6?desired:SafeCameraPosition(desired,target);
         var direction=target-cam.transform.position;
-        if(direction.sqrMagnitude>.01f){var aim=Quaternion.LookRotation(direction,Vector3.up);cam.transform.rotation=cut||cameraMode==2||cameraMode==4?aim:Quaternion.Slerp(cam.transform.rotation,aim,1-Mathf.Exp(-dt*28f));}
-        snap=false;
+        if(direction.sqrMagnitude>.01f){var aim=Quaternion.LookRotation(direction,Vector3.up);cam.transform.rotation=cut||cameraMode==2||cameraMode==4||cameraMode==6||cameraMode==7?aim:Quaternion.Slerp(cam.transform.rotation,aim,1-Mathf.Exp(-dt*28f));}
+        if(engineAudio){var r=race.cars[focus];engineAudio.Set(race.roster.slotTeam(focus/2).id,r.speed,r.prevSpeed,snapshotDuration,Vector3.Distance(cam.transform.position,cars[focus].position),race.time>0||race.presentationTime>0,PlayerPrefs.GetInt("engineAudio",1)==1);}
+        UpdateMirror(dt);snap=false;
+    }
+    void UpdateMirror(float dt){
+        if(!Application.isPlaying||focus<0||focus>=rigs.Length)return;
+        if(mirrorFocus!=focus){if(mirrorFocus>=0)rigs[mirrorFocus].SetMirror(null,Vector3.back,Vector3.right);mirrorFocus=focus;nextMirror=0;}
+        nextMirror-=dt;if(nextMirror>0)return;nextMirror=.16f;
+        if(!rearMirrorCamera){
+            var o=new GameObject("Selected driver's rear reflection camera");o.transform.SetParent(root,false);
+            rearMirrorCamera=o.AddComponent<Camera>();rearMirrorCamera.enabled=false;rearMirrorCamera.nearClipPlane=.30f;rearMirrorCamera.farClipPlane=240;rearMirrorCamera.fieldOfView=68;rearMirrorCamera.clearFlags=CameraClearFlags.SolidColor;rearMirrorCamera.allowHDR=false;
+            rearMirrorTexture=new RenderTexture(384,192,16,RenderTextureFormat.ARGB32){name="Rear mirror reflection",antiAliasing=1};rearMirrorTexture.Create();rearMirrorCamera.targetTexture=rearMirrorTexture;
+        }
+        var focal=cars[focus];rearMirrorCamera.backgroundColor=cam.backgroundColor;
+        rearMirrorCamera.transform.position=focal.position-focal.forward*2.75f+Vector3.up*1.02f;rearMirrorCamera.transform.rotation=Quaternion.LookRotation(-focal.forward,Vector3.up);
+        // Do not sample a render target while writing to it. Temporarily clear live mirror binding.
+        rigs[focus].SetMirror(null,Vector3.back,Vector3.right);
+        rearMirrorCamera.Render();rigs[focus].SetMirror(rearMirrorTexture,-focal.forward,rearMirrorCamera.transform.right);
     }
     Vector3 SafeCameraPosition(Vector3 desired,Vector3 aim){
         if(cars==null||focus<0||focus>=cars.Length)return desired;
@@ -344,7 +374,7 @@ public sealed class RaceWorld : MonoBehaviour {
         }
         snap=true;shotIndex=int.MinValue;
     }
-    void OnDestroy(){if(skybox&&skybox.material==skyMaterial){skybox.material=null;skybox.enabled=false;}foreach(var m in meshes)Release(m);foreach(var m in materials)Release(m);RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.fog=false;}
+    void OnDestroy(){if(rearMirrorCamera)rearMirrorCamera.targetTexture=null;if(rearMirrorTexture){rearMirrorTexture.Release();Destroy(rearMirrorTexture);}if(skybox&&skybox.material==skyMaterial){skybox.material=null;skybox.enabled=false;}foreach(var m in meshes)Release(m);foreach(var m in materials)Release(m);RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.fog=false;}
     static void Release(UnityEngine.Object o){if(!o)return;if(Application.isPlaying)Destroy(o);else DestroyImmediate(o);}
 }
 }
