@@ -45,11 +45,16 @@ jobs:
               print('LARGEST OBJECTS')
               for g in sorted(groups,key=lambda g:int(g.get('numvert',0)),reverse=True)[:35]:print(json.dumps(g))
               print('MESH MATERIAL GROUP COUNTS',collections.Counter(g.get('texture','') for g in groups).most_common(60))
-              root=ET.fromstring(z.read('Dilmun/Dilmun.xml'))
+              xml=z.read('Dilmun/Dilmun.xml').decode('utf-8',errors='replace')
+              # External TORCS defaults are irrelevant for reading the segment geometry.
+              xml=re.sub(r'&(?:default-surfaces|default-objects);', '', xml)
+              root=ET.fromstring(xml)
+              print('ROAD OBJECTS (sample)')
+              for g in [g for g in groups if 'asphalt' in g.get('texture','')][:50]: print(json.dumps(g))
               print('XML TOP-LEVEL')
               for item in root.findall('section'):
                   print(item.attrib,[(c.tag,c.attrib) for c in list(item)[:18]])
-              print('XML HEADER:\n'+z.read('Dilmun/Dilmun.xml').decode('utf-8',errors='replace')[:10000])
+              print('XML HEADER:\n'+xml[:10000])
               pathlib.Path('report').mkdir(exist_ok=True)
               pathlib.Path('report/objects.json').write_text(json.dumps(groups,indent=2))
               pathlib.Path('report/Dilmun.xml').write_bytes(z.read('Dilmun/Dilmun.xml'))
