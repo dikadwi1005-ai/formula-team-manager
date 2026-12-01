@@ -136,8 +136,8 @@ static class Program {
     int n=360;float radius=34;var path=new float[n*3];
     for(int i=0;i<n;i++){float theta=(float)i/n*2*MathF.PI;path[i*3]=radius*(1-MathF.Cos(theta));path[i*3+1]=-radius*MathF.Sin(theta);}
     var track=new Track("qa",new VenueData{key="qa",name="Right turn",location="Test",country="Test",style="test",length=2*MathF.PI*radius,width=12,laps=1,path=path,banks=new float[n],pit=new float[]{1,30,50}});
-    float sign=VehicleMotion.Steering(track,10,0,0,3.38f,.736f,0);
-    Check(sign>0&&sign<15&&track.routeCurvature(10)<0,"actual path tangent corrects previously reversed curvature steering");
+    float pathSteer=VehicleMotion.Steering(track,10,0,0,3.38f,.736f,0);
+    Check(pathSteer>0&&pathSteer<15&&track.routeCurvature(10)<0,"actual path tangent corrects previously reversed curvature steering");
  }
  static void RouteMotionChecks(Track track){
     bool finite=true,bounded=true;float last=VehicleMotion.Steering(track,-1,track.preferredLane(-1),0,3.38f,.736f,0);
