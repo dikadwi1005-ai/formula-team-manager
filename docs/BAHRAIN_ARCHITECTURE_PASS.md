@@ -18,3 +18,6 @@ Scope: Bahrain only, independent reconstruction from real architectural referenc
 
 ## Candidate preflight
 Local geometry review of the pinned author source (with previously converted shared concrete/barrier images used only for temporary QA): 85,034 triangles, 22,826 new independent architecture triangles, 50 new architecture batches, 326 total batches, 39 garages, 8 tower floors, 13 mapped palms, 110 tall source poles, 1,980 emissive source fixture faces, 2,436 source canopy faces remapped; 306 simple old pit triangles replaced. Actual pavement POSITION buffers are byte-identical across all 53 road/pit batches to the previous 0.6.3 artifact; route/pit JSON also byte-identical. Independent projection: 2,794 road and 4,464 pit triangles, zero misses. Final CI uses the original hash-pinned common textures, not temporary QA conversions. New build and preview verification pending.
+
+### Signage and runoff correction
+Seven original artist texture atlases are modified in-place to remove fictional venue name/branding and use original typography for Bahrain International Circuit / Bahrain Grand Prix; blue/sand painted runoff palette is derived from real circuit photography. Atlas frame components and UV placement retained; no game-derived art or exact official sponsor logos reproduced.

@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageFilter
-from bahrain_architecture import Architecture, material as architecture_material
+from bahrain_architecture import Architecture, material as architecture_material, venue_texture
 
 LOOK=json.loads((Path(__file__).resolve().parents[2]/"assets/data/bahrain-look.json").read_text())
 
@@ -198,6 +198,7 @@ class GLB:
         self.mat_cache={}
         self.entries={s.casefold():s for s in archive.namelist()}
         self.texture_pixels=0
+        self.repainted_textures=[]
 
     def view(self,raw,target=None):
         while len(self.binary)%4:self.binary.append(0)
@@ -228,6 +229,8 @@ class GLB:
             digest=hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()
             assert digest==SHARED_TEXTURES[name], f"Shared texture changed: {name}"
         im=Image.open(io.BytesIO(raw)).convert("RGBA")
+        im,repainted=venue_texture(im,name)
+        if repainted:self.repainted_textures.append(name)
         im.thumbnail((2048,2048),Image.Resampling.LANCZOS)
         self.texture_pixels+=im.width*im.height
         if "asphalt" in name.lower():self.source_pixels[name]=im.convert("L")
@@ -390,7 +393,7 @@ class GLB:
         js+=b" "*((-len(js))%4)
         data=struct.pack("<4sII",b"glTF",2,12+8+len(js)+8+len(self.binary))+struct.pack("<I4s",len(js),b"JSON")+js+struct.pack("<I4s",len(self.binary),b"BIN\0")+self.binary
         out.write_bytes(data)
-        return dict(triangles=triangles+arch_report['architecture_triangles'],source_triangles_retained=triangles,degenerate=degenerate,mesh_batches=len(self.doc['meshes']),**arch_report,materials=len(self.doc["materials"]),normal_textures=len(self.normal_cache),corrected_sign_uv_faces=corrected_signs,textures=len(self.doc["textures"]),texture_pixels=self.texture_pixels,glb_bytes=len(data),texture_rgba_memory_estimate=round(self.texture_pixels*4/1048576,2))
+        return dict(triangles=triangles+arch_report['architecture_triangles'],source_triangles_retained=triangles,degenerate=degenerate,mesh_batches=len(self.doc['meshes']),**arch_report,materials=len(self.doc["materials"]),normal_textures=len(self.normal_cache),corrected_sign_uv_faces=corrected_signs,repainted_textures=self.repainted_textures,textures=len(self.doc["textures"]),texture_pixels=self.texture_pixels,glb_bytes=len(data),texture_rgba_memory_estimate=round(self.texture_pixels*4/1048576,2))
 
 
 def main():
@@ -432,7 +435,7 @@ def main():
         assert report["comparison"]["rotation"]["direction"]==1, "Wrong travel direction"
         (args.out/"bahrain_authored_route.json").write_text(json.dumps(route,separators=(",",":")))
         (args.out/"geometry_report.json").write_text(json.dumps(report,indent=2))
-        (args.out/"ATTRIBUTION.txt").write_text(f"Dilmun (Grand Prix of Bahrain), {AUTHOR}, March 2023.\nOriginal author source: {SOURCE}\nFree Art License: {LICENSE}\nModified: AC3D-to-glTF conversion, corrected axis handedness, sub-metre seam snap, material/texture batching, mobile texture limits, source-derived asphalt micro-normal maps with tangent basis, restored front-facing signage UV orientation, original pit building replaced with reference-based independent 39-bay architecture, mapped eight-floor tower and team facilities (OpenStreetMap contributors, ODbL), white canopy material on existing roofs, emissive original pole lenses, vertex-colored desert surround, sampled centerline and pit positions. Shared concrete.png and tr-barrier.png are from Speed Dreams project common artwork, mirrored at https://github.com/argos-research/speed-dreams/tree/master/data/data/textures ; exact upstream Git blobs recorded in converter. Source art remains separately available from the author.\n")
+        (args.out/"ATTRIBUTION.txt").write_text(f"Dilmun (Grand Prix of Bahrain), {AUTHOR}, March 2023.\nOriginal author source: {SOURCE}\nFree Art License: {LICENSE}\nModified: AC3D-to-glTF conversion, corrected axis handedness, sub-metre seam snap, material/texture batching, mobile texture limits, source-derived asphalt micro-normal maps with tangent basis, restored front-facing signage UV orientation, original pit building replaced with reference-based independent 39-bay architecture, mapped eight-floor tower and team facilities (OpenStreetMap contributors, ODbL), white canopy material on existing roofs, emissive original pole lenses, vertex-colored desert surround, independently lettered real venue name panels and source runoff recolor, sampled centerline and pit positions. Shared concrete.png and tr-barrier.png are from Speed Dreams project common artwork, mirrored at https://github.com/argos-research/speed-dreams/tree/master/data/data/textures ; exact upstream Git blobs recorded in converter. Source art remains separately available from the author.\n")
         summary={k:v for k,v in report.items() if k!="pit_sections"}
         print(json.dumps(summary,indent=2))
         print("PIT TEXTURE RANGES")

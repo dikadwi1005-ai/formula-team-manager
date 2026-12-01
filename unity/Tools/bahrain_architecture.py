@@ -39,6 +39,56 @@ def material(glb,name):
     cache[name]=len(glb.doc["materials"]);glb.doc["materials"].append(m)
     return cache[name]
 
+def venue_texture(image,name):
+    """Repaint only authored sign/paint layers; retain atlas regions and source UV.
+    Plain original typography for geographic identity, not copied logos.
+    """
+    im=image.copy();w,h=im.size
+    font_path=Path(__file__).resolve().parents[2]/"assets/fonts/condensed.ttf"
+    dr=ImageDraw.Draw(im)
+    def centered(text,box,color,max_size):
+        x0,y0,x1,y1=box;size=max_size
+        while size>10:
+            f=ImageFont.truetype(str(font_path),size)
+            l,t,r,b=dr.textbbox((0,0),text,font=f)
+            if r-l<=x1-x0-4 and b-t<=y1-y0-2:break
+            size-=1
+        dr.text(((x0+x1-r+l)/2-l,(y0+y1-b+t)/2-t),text,font=f,fill=color)
+    if name in {"BannerTex10.png","BannerTex12.png","BannerTex1.png"}:
+        # upper half is signage; the lower atlas contains frame and gantry components.
+        band=int(h*.47)
+        palette={"BannerTex10.png":((15,43,70,255),"BAHRAIN INTERNATIONAL CIRCUIT"),
+                 "BannerTex12.png":((42,47,52,255),"BAHRAIN GRAND PRIX"),
+                 "BannerTex1.png":((21,54,73,255),"BAHRAIN")}
+        bg,label=palette[name];dr.rectangle((0,0,w,band),fill=bg)
+        dr.rectangle((0,band-int(h*.018),w,band),fill=(212,183,123,255))
+        centered(label,(int(w*.035),int(h*.035),int(w*.965),int(h*.265)),(246,247,245,255),int(h*.17))
+        return im,True
+    if name=="pylon3.png":
+        # preserve the source metallic frame and atlas; only the interior name plate changes.
+        x0,y0,x1,y1=int(w*.194),int(h*.790),int(w*.793),int(h*.963)
+        dr.rectangle((x0,y0,x1,y1),fill=(19,40,57,255))
+        centered("BAHRAIN INTERNATIONAL CIRCUIT",(x0+2,y0+1,x1-2,y1-1),(252,247,230,255),int(h*.13))
+        return im,True
+    if name=="DilmunRunoff.png":
+        # remove the fictional painted text with a patch from the same source texture.
+        x0,y0,x1,y1=int(w*.13),int(h*.59),int(w*.87),int(h*.82)
+        patch=im.crop((x0,int(h*.20),x1,int(h*.20)+(y1-y0)))
+        im.paste(patch,(x0,y0));dr=ImageDraw.Draw(im)
+        centered("BAHRAIN",(x0,y0,x1,y1),(222,221,203,255),int(h*.16))
+        return im,True
+    if name in {"DilmunRunoff2.png","DilmunRunoff3.png"}:
+        # Retain individual authored painted zones and surface grain; harmonize to
+        # the blue/sand runoff palette visible in the real circuit reference.
+        a=np.array(im,dtype=np.float32);rgb=a[:,:,:3]
+        mask=rgb.max(2)-rgb.min(2)>18
+        luminance=rgb.mean(2);base=np.where((rgb[:,:,2]>rgb[:,:,0])[:,:,None],np.array([21,72,116]),np.array([173,143,85]))
+        delta=(luminance-np.median(luminance))*.43
+        out=np.clip(base+delta[:,:,None],0,255)
+        rgb[mask]=out[mask];a[:,:,:3]=rgb
+        return Image.fromarray(a.astype(np.uint8),"RGBA"),True
+    return image,False
+
 def garage_number_atlas(glb,count):
     cols,rows=8,5;cell=64
     im=Image.new("RGB",(cols*cell,rows*cell),(20,25,29));dr=ImageDraw.Draw(im)
