@@ -51,6 +51,12 @@ public static class RaceStartupCheck {
         try{
             var wk=new Weekend(track,12,wet,roster);
             Require(wk.stockValid(0)&&wk.stockValid(1)&&wk.dryRule(0)&&wk.dryRule(1),"default strategy invalid");
+            var flow=new WeekendFlow(wk);
+            for(int s=0;s<6;s++){
+                var session=flow.OpenNext();for(int i=0;i<2;i++)session.Release(roster.playerSlot(i));
+                session.Advance(session.duration+600);Require(flow.CloseSession(),"timed session did not finish");
+            }
+            Require(flow.RaceReady,"managed qualifying grid unavailable");
             var race=new RaceSim(track,wk.laps,wk.drivers[0].compound[0],wk.drivers[1].compound[0],wet,27,roster);
             wk.apply(race);
             int yields=0;
@@ -77,6 +83,12 @@ public static class RaceStartupCheck {
                 Require(Mathf.Abs(RenderSettings.fogEndDistance-BahrainLook.Blend(look.dry.fogEnd,look.wet.fogEnd,race.wetness))<.1f,"Bahrain weather visibility mismatch");
                 Debug.Log("PASS Bahrain coherent presentation: "+world.AuthoredPavementSlots+" source pavement slots, 4 camera modes, weather horizon");
             }else Require(!world.BahrainVisualActive&&camera.clearFlags==CameraClearFlags.SolidColor,"Bahrain visual profile leaked to other venue");
+            var formation=new FormationLap(race);
+            var initialOrder=(int[])race.order.Clone();var initialDistances=race.cars.Select(c=>c.d).ToArray();
+            for(int i=0;i<6000&&!formation.Complete;i++){formation.Advance(.1f);if(i%100==0)world.UpdateWorld(1f);}
+            Require(formation.Complete&&race.time==0&&race.order.SequenceEqual(initialOrder)&&race.cars.Select(c=>c.d).SequenceEqual(initialDistances),"formation failed to restore starting grid");
+            world.UpdateWorld(1f);
+            Debug.Log("PASS formation lap world updates: "+track.key+" / "+roster.carCount()+" cars");
             wk.update(race);race.tick(.1f);world.UpdateWorld(1f);
             var p=camera.transform.position;
             Require(!float.IsNaN(p.x)&&!float.IsNaN(p.y)&&!float.IsNaN(p.z)&&!float.IsInfinity(p.x)&&!float.IsInfinity(p.y)&&!float.IsInfinity(p.z)&&race.time>.0f,"camera or first tick invalid");

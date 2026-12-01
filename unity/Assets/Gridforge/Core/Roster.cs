@@ -5,7 +5,7 @@ namespace Gridforge.Core {
 [Serializable] public sealed class DriverIdentity {public string id,name;public int number;}
 [Serializable] public sealed class TeamIdentity {public string id,name,code,color;public float strength;public DriverIdentity[] drivers;}
 [Serializable] public sealed class RosterData {public int schemaVersion,seasonYear;public TeamIdentity[] teams;}
-[Serializable] public sealed class GridTuning {public int schemaVersion,pageSize,minName,maxName,minCode,maxCode,minNumber,maxNumber,startingMorale,startingStaff,startingFacility;public float gridStart,gridSpacing,gridLane,pitStart,pitSpacing,minPitBoxSpacing,newTeamStrength;public double startingBalance;public RacingLineTuning bahrainLine;}
+[Serializable] public sealed class GridTuning {public int schemaVersion,pageSize,minName,maxName,minCode,maxCode,minNumber,maxNumber,startingMorale,startingStaff,startingFacility;public float gridStart,gridSpacing,gridLane,pitStart,pitSpacing,minPitBoxSpacing,newTeamStrength;public double startingBalance;public RacingLineTuning bahrainLine;public WeekendSessionTuning weekendSessions;}
 public sealed class SeasonRoster {
     private readonly TeamIdentity[] teams;private readonly int[] sourceBySlot,slotBySource;
     public readonly int selectedSource;public readonly GridTuning tuning;

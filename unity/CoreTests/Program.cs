@@ -14,6 +14,61 @@ static class Program {
  static IEnumerator LaunchSteps(bool fail,Action onDispose){
     try{yield return null;yield return "grid";if(fail)throw new InvalidOperationException("model missing");yield return "camera";}finally{onDispose();}
  }
+ static void ManagedWeekendChecks(Track bh,SeasonRoster standard,SeasonRoster custom){
+    // Managed weekend: no automatic player laps, full session clock, category elimination and final grid.
+    var first=new WeekendFlow(new Weekend(bh,57,true,standard)).OpenNext();
+    var second=new WeekendFlow(new Weekend(bh,57,true,standard)).OpenNext();
+    first.Advance(600);second.Advance(600);
+    Check(first.cars.Zip(second.cars,(a,b)=>a.best==b.best&&a.distance==b.distance&&a.phase==b.phase).All(x=>x),"timed sessions seed repeatability");
+    Check(float.IsPositiveInfinity(first.cars[standard.playerSlot(0)].best),"garage player cannot receive a synthetic time");
+    Console.WriteLine("TRACK SESSION REFERENCE (seconds): "+first.ReferenceTime.ToString("F2"));
+
+    foreach(var field in new[]{standard,custom}){
+      var managed=new Weekend(bh,57,true,field);var flow=new WeekendFlow(managed);
+      Check(!flow.RaceReady&&!flow.CloseSession(),"managed race gate before FP1 "+field.carCount());
+      bool blocked=false;try{managed.apply(new RaceSim(bh,57,1,1,false,2026,field));}catch(InvalidOperationException){blocked=true;}
+      Check(blocked,"race core refuses unqualified grid "+field.carCount());
+      int p1=field.playerSlot(0),p2=field.playerSlot(1);
+      for(int session=0;session<6;session++){
+        var live=flow.OpenNext();
+        Check(live.index==session&&live.duration==WeekendFlow.Duration[session]&&flow.OpenNext()==live&&!flow.CloseSession(),"managed session order and gate "+WeekendFlow.Names[session]+" "+field.carCount());
+        int expected=session<=3?field.carCount():session==4?16:10;
+        Check(live.Ranked().Length==expected,"managed entrants "+WeekendFlow.Names[session]+" "+field.carCount());
+        if(session==0){
+          live.Advance(90);
+          Check(live.cars[p1].phase==WeekendFlow.Phase.Garage&&float.IsPositiveInfinity(live.cars[p1].best),"no synthetic player time");
+          Check(live.Configure(p1,1,3,2)&&live.Release(p1)&&!live.Release(p1),"player sends configured practice run");
+          live.Advance(2);
+          Check(live.cars[p1].OnTrack&&live.cars[p1].distance!=bh.pitExit&&live.cars[p1].laps==0,"managed position advances along circuit");
+          live.Advance((int)Math.Ceiling(live.ReferenceTime*2.6f));
+          Check(live.cars[p1].laps>=1&&float.IsFinite(live.cars[p1].best)&&live.cars[p1].wear<100,"managed practice collects timed lap and tyre wear");
+          Check(live.Box(p1),"player requests return to garage");
+          live.Advance((int)Math.Ceiling(live.ReferenceTime*2.8f));
+          Check(live.cars[p1].phase==WeekendFlow.Phase.Garage,"managed return to garage");
+        }
+        foreach(int id in new[]{p1,p2})if(live.cars[id].phase==WeekendFlow.Phase.Garage){
+          live.Configure(id,0,session<3?5:1,2);live.Release(id);
+        }
+        live.Advance(live.duration+600);
+        Check(live.Finished&&live.Remaining==0&&live.cars.All(c=>!c.OnTrack),"chequered flag clears track "+WeekendFlow.Names[session]+" "+field.carCount());
+        var classification=live.Ranked();Check(classification.Select(id=>live.cars[id].best).SequenceEqual(classification.Select(id=>live.cars[id].best).OrderBy(x=>x)),"session timing sorted "+WeekendFlow.Names[session]+" "+field.carCount());
+        Check(flow.CloseSession()&&flow.RaceReady==(session==5),"only Q3 commits race grid "+WeekendFlow.Names[session]+" "+field.carCount());
+      }
+      Check(managed.grid.Distinct().Count()==field.carCount()&&managed.grid.Take(10).SequenceEqual(flow.sessions[5].Ranked())&&managed.grid.Skip(10).Take(6).SequenceEqual(flow.sessions[4].Ranked().Skip(10))&&managed.grid.Skip(16).SequenceEqual(flow.sessions[3].Ranked().Skip(16)),"knockout grid grouping "+field.carCount());
+      Check(managed.practiceDone&&managed.qualified&&managed.qualifying.Any(float.IsFinite),"session grid finalized "+field.carCount());
+      var managedRace=new RaceSim(bh,57,1,1,false,2026,field);managed.apply(managedRace);
+      Check(managedRace.order.SequenceEqual(managed.grid),"managed qualifying grid carried to race "+field.carCount());
+      var formation=new FormationLap(managedRace);var originalGrid=managedRace.cars.Select(c=>c.d).ToArray();var originalLanes=managedRace.cars.Select(c=>c.lane).ToArray();
+      var originalWear=managedRace.cars.Select(c=>c.wear).ToArray();bool separated=true,moved=false;
+      int formationTicks=0;while(!formation.Complete&&formationTicks++<5000){
+        formation.Advance(.1f);moved|=formation.Progress>1000;
+        for(int i=1;i<managedRace.order.Length;i++)separated&=managedRace.cars[managedRace.order[i-1]].d>managedRace.cars[managedRace.order[i]].d;
+      }
+      Check(formation.Complete&&moved&&separated&&formation.Elapsed>100,"formation lap travels circuit and preserves starting order "+field.carCount());
+      Check(managedRace.time==0&&managedRace.passes==0&&managedRace.cars.All(c=>c.lap==0&&c.stops==0&&c.speed==0)&&managedRace.cars.Select(c=>c.d).SequenceEqual(originalGrid)&&managedRace.cars.Select(c=>c.lane).SequenceEqual(originalLanes)&&managedRace.cars.Select(c=>c.wear).SequenceEqual(originalWear),"formation returns to grid without scoring or modifying race wear "+field.carCount());
+      managedRace.tick(.1f);Check(managedRace.time>0&&managedRace.order.Distinct().Count()==field.carCount(),"race starts only after formation "+field.carCount());
+    }
+ }
  static void Main(string[] args){
     string assets=Path.GetFullPath(args.Length>0?args[0]:"assets");
     var look=Data<BahrainLook>(assets+"/data/bahrain-look.json");look.Validate();
@@ -38,6 +93,11 @@ static class Program {
     Check(custom.sourceTeam(11).name=="Apex GP"&&custom.slotDriver(custom.playerSlot(0)).name=="A. Morgan","custom mapping");
     Check(Enumerable.Range(0,24).All(i=>custom.slotForSourceDriver(custom.sourceDriverIndex(i))==i),"round-trip stable slots");
     bool rejected=false;try{standard.withCustom(SeasonRoster.createCustom(tuning,"Apex GP","MER","30B49A","A. Morgan",2,"R. Silva",4));}catch(ArgumentException){rejected=true;}Check(rejected,"duplicate team code rejected");
+    if(args.Length>1&&args[1]=="--managed-only"){
+      ManagedWeekendChecks(ReadTrack(assets+"/tracks","bahrain",tuning.bahrainLine),standard,custom);
+      if(args.Length>2)ManagedWeekendChecks(new Track("bahrain",Data<VenueData>(args[2]),tuning.bahrainLine),standard,custom);
+      Console.WriteLine("TOTAL PASS "+count);return;
+    }
     var calendar=JsonSerializer.Deserialize<VenueData[]>(File.ReadAllText(assets+"/tracks/calendar.track"),json);
     Check(calendar.Length==25,"25 geographic venue datasets");
     var active=ActiveCalendar.FromLegacy(calendar);
@@ -71,6 +131,7 @@ static class Program {
     }
     // Preserve the original 45 checks on the unchanged legacy paths; validate the opt-in live Bahrain separately.
     var bh=ReadTrack(assets+"/tracks","bahrain",tuning.bahrainLine);
+    ManagedWeekendChecks(bh,standard,custom);
     var line=bh.racingLine;var cfg=tuning.bahrainLine;
     Check(line!=null&&line.Count==(int)Math.Ceiling(bh.length/cfg.sampleMeters)&&Math.Abs(line.measuredCenterLength-bh.length)<bh.length*.01f,"Bahrain 2m arc-length geometry");
     Check(line.lineCurvatureEnergy<=line.centerCurvatureEnergy&&line.measuredLineLength>bh.length*.95f&&line.measuredLineLength<bh.length*1.05f,"Bahrain curvature objective");
@@ -114,6 +175,7 @@ static class Program {
     Check(c.record(0,result,classified)&&c.constructorPoints(11)==43&&!c.record(0,result,classified),"points and double record guard");
     if(args.Length>1){
       var author=Data<VenueData>(args[1]);var authored=new Track("bahrain",author,tuning.bahrainLine);
+      ManagedWeekendChecks(authored,standard,custom);
       Check(author.pitBoxes!=null&&author.pitBoxes.Length==2&&author.pit[0]==1&&author.width==14,"authored Bahrain source road and pit geometry");
       float signed=0;for(int i=0;i<authored.n;i++){var a=authored.path[i];var b=authored.path[(i+1)%authored.n];signed+=a.x*b.z-a.z*b.x;}
       Check(signed<0&&authored.pitSide==1,"Bahrain clockwise lap and pit on right");

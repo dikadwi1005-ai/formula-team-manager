@@ -45,5 +45,31 @@
     "carGap": 6.2,
     "laneClearance": 2.05,
     "maxHeadingSlope": 0.16
+  },
+  "weekendSessions": {
+    "teamSecondsPerStrength": 55,
+    "setupSeconds": 2.6,
+    "fuelSecondsPerLap": 0.42,
+    "paceSeconds": 0.55,
+    "wearSecondsPerPercent": 0.022,
+    "evolutionSeconds": 0.9,
+    "randomSeconds": 0.7,
+    "experienceSecondsPerLap": 0.035,
+    "wetSlickSeconds": 27,
+    "wetTyreSeconds": 10,
+    "dryWetTyreSeconds": 5,
+    "trafficRange": 85,
+    "trafficSlowdown": 0.045,
+    "outLapFactor": 1.24,
+    "inLapFactor": 1.28,
+    "minimumLapRatio": 0.9,
+    "fullFamiliarityLaps": 12,
+    "compoundSeconds": [
+      0,
+      0.7,
+      1.5,
+      3.5,
+      5
+    ]
   }
 }
