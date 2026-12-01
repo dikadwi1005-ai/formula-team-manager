@@ -65,7 +65,7 @@ jobs:
     name: Render Bahrain source art dry and wet
     needs: authored
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -170,6 +170,6 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.18' || 'gridforge-unity-android-test-0.6.18' }}
-          path: '**/Gridforge-Pitwall-Unity-0.6.18.apk'
+          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.19' || 'gridforge-unity-android-test-0.6.19' }}
+          path: '**/Gridforge-Pitwall-Unity-0.6.19.apk'
           if-no-files-found: error

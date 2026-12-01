@@ -13,7 +13,9 @@ Shader "Gridforge/Tyre Sidewall" {
  v vert(app i){v o;o.pos=UnityObjectToClipPos(i.vertex);o.uv=i.uv;float3 n=UnityObjectToWorldNormal(i.normal);o.shade=.70+.30*abs(n.y*.7+n.z*.3);UNITY_TRANSFER_FOG(o,o.pos);return o;}
  fixed4 frag(v i):SV_Target{
    float a=tex2D(_MainTex,i.uv).a;
-   float b=(tex2D(_MainTex,i.uv+float2(.034,0)).a+tex2D(_MainTex,i.uv-float2(.034,0)).a+tex2D(_MainTex,i.uv+float2(.067,0)).a+tex2D(_MainTex,i.uv-float2(.067,0)).a)*.25;
+   // At speed the lettering becomes a faint continuous circumferential exposure,
+   // not four separate shifted copies which strobe as the tyre rolls.
+   float b=.12*smoothstep(.08,.30,i.uv.y)*(1-smoothstep(.70,.92,i.uv.y));
    a=lerp(a,b,_Blur)*.96;fixed4 c=fixed4(_Color.rgb*i.shade,a);UNITY_APPLY_FOG(i.fogCoord,c);return c;
  }
  ENDCG

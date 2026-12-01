@@ -83,3 +83,6 @@ Team-specific closed wheel faces and relief profiles, pit bay geometry, timing t
 
 ## v0.6.18 — recorded race audio and original rim detailing
 The offline sound bank is sourced from real recorded sounds, not from F1 Manager or another racing game's assets. Details, modifications and attribution are in assets/audio/ATTRIBUTION.txt. Supplier identity is unverified: the F1 sources are generic 2024 track recordings and should not be described as exact 2026 team engine sounds. The new original tyre sidewall text graphic uses the bundled open font; no photograph or game texture is reproduced.
+
+## v0.6.19 — five-family recorded power-unit playback
+15 mono 44.1 kHz PCM loops derived from distinct parts of the existing CC BY 4.0 field recordings, not proprietary game sounds and not verified manufacturer samples. See assets/audio/ATTRIBUTION.txt and manifest.json. The three original short loops are retained as archived source assets only; the APK uses the new bank.

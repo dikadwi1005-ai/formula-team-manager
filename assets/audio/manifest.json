@@ -1,34 +1,199 @@
 {
+  "audi_high.wav": {
+    "family_is_approximation": true,
+    "recorded_source": "f1_pass_b.ogg",
+    "reference_rpm": 11000,
+    "seconds": 0.6361,
+    "sha256": "2e6e55e49cd96f883cd989887cdb221924001d0b61a923b83cf0d6287399b163",
+    "source_range_s": [
+      3.15,
+      3.96
+    ]
+  },
+  "audi_low.wav": {
+    "family_is_approximation": true,
+    "recorded_source": "f1_pass_b.ogg",
+    "reference_rpm": 6000,
+    "seconds": 1.282,
+    "sha256": "e8bc1976e442e40b91a96d581d329e1860c703d1efd035392458b76219aa42eb",
+    "source_range_s": [
+      3.15,
+      3.96
+    ]
+  },
+  "audi_mid.wav": {
+    "family_is_approximation": true,
+    "recorded_source": "f1_pass_b.ogg",
+    "reference_rpm": 8500,
+    "seconds": 0.8653,
+    "sha256": "237c5e4fa05708ca16383c10c71bbe9d08b7b63b8ff9616773ceb09f4c487d2e",
+    "source_range_s": [
+      3.15,
+      3.96
+    ]
+  },
   "engine_high.wav": {
-    "sha256": "727931fa545e89cbac1371ebe8d84ec8baf2217ff5cd0e93658f0c22b56043a3",
-    "seconds": 0.276
+    "seconds": 0.276,
+    "sha256": "727931fa545e89cbac1371ebe8d84ec8baf2217ff5cd0e93658f0c22b56043a3"
   },
   "engine_low.wav": {
-    "sha256": "406923636ab0b8cc74e23ae9823a75672083b3557569145ec232c1fbf7ec58d2",
-    "seconds": 0.276
+    "seconds": 0.276,
+    "sha256": "406923636ab0b8cc74e23ae9823a75672083b3557569145ec232c1fbf7ec58d2"
   },
   "engine_mid.wav": {
-    "sha256": "998169782d3c33542f6ab139191601c6c59942138787da049e9d5ae291c055eb",
-    "seconds": 0.266
+    "seconds": 0.266,
+    "sha256": "998169782d3c33542f6ab139191601c6c59942138787da049e9d5ae291c055eb"
   },
   "f1_pass_a.ogg": {
-    "sha256": "9059cc715b3133b864820a93c9a0beaa595b7d276ff0579d0d73d298ac02ff36",
-    "seconds": 4.9145
+    "seconds": 4.9145,
+    "sha256": "9059cc715b3133b864820a93c9a0beaa595b7d276ff0579d0d73d298ac02ff36"
   },
   "f1_pass_b.ogg": {
-    "sha256": "6d6fc0077648860496d9fb59dd5bd3cbf132f30f7c9245c4ac620dadf60ab84f",
-    "seconds": 9.5157
+    "seconds": 9.5157,
+    "sha256": "6d6fc0077648860496d9fb59dd5bd3cbf132f30f7c9245c4ac620dadf60ab84f"
+  },
+  "ferrari_high.wav": {
+    "family_is_approximation": true,
+    "recorded_source": "f1_pass_a.ogg",
+    "reference_rpm": 11000,
+    "seconds": 0.629,
+    "sha256": "974015053385d0d1956e2e3cc9af91c988b2e2f9e96b93722433cb5d42bd5ead",
+    "source_range_s": [
+      2.57,
+      3.37
+    ]
+  },
+  "ferrari_low.wav": {
+    "family_is_approximation": true,
+    "recorded_source": "f1_pass_a.ogg",
+    "reference_rpm": 6000,
+    "seconds": 1.2802,
+    "sha256": "89a9449f7f9be1b16d0ce1905f992565c7278f74402addc1f2b81a75d70d83d4",
+    "source_range_s": [
+      2.57,
+      3.37
+    ]
+  },
+  "ferrari_mid.wav": {
+    "family_is_approximation": true,
+    "recorded_source": "f1_pass_a.ogg",
+    "reference_rpm": 8500,
+    "seconds": 0.8543,
+    "sha256": "8d5da68763d12b64f0fcfd64a14cf20acc63bbb42aea16ea0db874496f7d0ff7",
+    "source_range_s": [
+      2.57,
+      3.37
+    ]
   },
   "grandstand.ogg": {
-    "sha256": "4cb50448fc235bd8c1d77c2a1498552e5fba268e99d1c38b075594591a533217",
-    "seconds": 11.2
+    "seconds": 11.2,
+    "sha256": "4cb50448fc235bd8c1d77c2a1498552e5fba268e99d1c38b075594591a533217"
+  },
+  "honda_high.wav": {
+    "family_is_approximation": true,
+    "recorded_source": "f1_pass_b.ogg",
+    "reference_rpm": 11000,
+    "seconds": 0.6105,
+    "sha256": "396a6e53b61944ea11216cceb12e2f4887d13633923f30d6ce3350a433321bb3",
+    "source_range_s": [
+      1.72,
+      2.53
+    ]
+  },
+  "honda_low.wav": {
+    "family_is_approximation": true,
+    "recorded_source": "f1_pass_b.ogg",
+    "reference_rpm": 6000,
+    "seconds": 1.2322,
+    "sha256": "c2b76c101f4fde460e33c59118f484b3455b043f1052c80994d0fd88edc3b625",
+    "source_range_s": [
+      1.72,
+      2.53
+    ]
+  },
+  "honda_mid.wav": {
+    "family_is_approximation": true,
+    "recorded_source": "f1_pass_b.ogg",
+    "reference_rpm": 8500,
+    "seconds": 0.8276,
+    "sha256": "4df992260b636afc618fb276e7dbf2b5cb23cc99b0c4433aa635dd03fb315242",
+    "source_range_s": [
+      1.72,
+      2.53
+    ]
+  },
+  "mercedes_high.wav": {
+    "family_is_approximation": true,
+    "recorded_source": "f1_pass_a.ogg",
+    "reference_rpm": 11000,
+    "seconds": 0.6065,
+    "sha256": "003b25e76bc331f06913ffae70e8ca659916b4cd6ee4865096d8394caad5d3ed",
+    "source_range_s": [
+      0.32,
+      1.09
+    ]
+  },
+  "mercedes_low.wav": {
+    "family_is_approximation": true,
+    "recorded_source": "f1_pass_a.ogg",
+    "reference_rpm": 6000,
+    "seconds": 1.2117,
+    "sha256": "62c79287bfddc9958eb89af2456f434023f60b21d53d871d545af541d4355883",
+    "source_range_s": [
+      0.32,
+      1.09
+    ]
+  },
+  "mercedes_mid.wav": {
+    "family_is_approximation": true,
+    "recorded_source": "f1_pass_a.ogg",
+    "reference_rpm": 8500,
+    "seconds": 0.8129,
+    "sha256": "febd27d5c6b8bcc7af4a3884571d5280ac76a9b8ef2e9e38e793b64622d19fac",
+    "source_range_s": [
+      0.32,
+      1.09
+    ]
+  },
+  "rbpt_ford_high.wav": {
+    "family_is_approximation": true,
+    "recorded_source": "f1_pass_b.ogg",
+    "reference_rpm": 11000,
+    "seconds": 0.6207,
+    "sha256": "535172adeb786eabac2e70e457b8389c3b8e03ca94fa527cf868a16d5608253b",
+    "source_range_s": [
+      0.08,
+      0.88
+    ]
+  },
+  "rbpt_ford_low.wav": {
+    "family_is_approximation": true,
+    "recorded_source": "f1_pass_b.ogg",
+    "reference_rpm": 6000,
+    "seconds": 1.2539,
+    "sha256": "3def4d4b19555ff979bb39fe5db0a99a97c84af40bbeb9c4bc3f56e0a184add7",
+    "source_range_s": [
+      0.08,
+      0.88
+    ]
+  },
+  "rbpt_ford_mid.wav": {
+    "family_is_approximation": true,
+    "recorded_source": "f1_pass_b.ogg",
+    "reference_rpm": 8500,
+    "seconds": 0.8429,
+    "sha256": "46d41d8429201ef5e7df56f2e017d143f16c9df0db6980a0b6458680a2e28888",
+    "source_range_s": [
+      0.08,
+      0.88
+    ]
   },
   "tyre_lock.ogg": {
-    "sha256": "85fba4fc0d31b4c0c6821837cec278c9cf82da125ef93f7827bc04b615f27f77",
-    "seconds": 2.8
+    "seconds": 2.8,
+    "sha256": "85fba4fc0d31b4c0c6821837cec278c9cf82da125ef93f7827bc04b615f27f77"
   },
   "wheelgun.ogg": {
-    "sha256": "962bd44ef46d1e020a122e3cf1886545b82dd56f8d8d4ebfbeed881fa22549a7",
-    "seconds": 1.1
+    "seconds": 1.1,
+    "sha256": "962bd44ef46d1e020a122e3cf1886545b82dd56f8d8d4ebfbeed881fa22549a7"
   }
 }

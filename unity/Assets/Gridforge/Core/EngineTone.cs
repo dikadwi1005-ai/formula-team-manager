@@ -1,6 +1,6 @@
 using System;
 namespace Gridforge.Core {
-/// <summary>Independent V6 hybrid synth parameters, not recordings or OEM ECU telemetry.</summary>
+/// <summary>Playback RPM and supplier routing, not OEM ECU telemetry.</summary>
 public static class EngineTone {
     public static int Family(string team){
         switch(team){case "team-ferrari":case "team-haas":case "team-cadillac":return 1;
@@ -11,6 +11,14 @@ public static class EngineTone {
     }
     static readonly float[] SpeedCeiling={24,36,47,58,69,79,88,98};
     public static int Gear(float speed){for(int i=0;i<SpeedCeiling.Length;i++)if(speed<SpeedCeiling[i])return i+1;return 8;}
+    // Shift threshold includes a deadband to avoid repeated up/down shifts at
+    // every 20Hz simulation sample near a gear boundary.
+    public static int GearWithHysteresis(float speed,int previous){
+        int g=Math.Max(1,Math.Min(8,previous));
+        while(g<8&&speed>SpeedCeiling[g-1]+.65f)g++;
+        while(g>1&&speed<SpeedCeiling[g-2]-1.7f)g--;
+        return g;
+    }
     public static float Rpm(float speed,int gear){
         gear=Math.Max(1,Math.Min(8,gear));float max=SpeedCeiling[gear-1];
         return RaceSim.clamp(Math.Max(4200,11500*speed/max),4200,11900);

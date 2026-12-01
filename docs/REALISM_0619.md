@@ -1,0 +1,8 @@
+# Gridforge v0.6.19
+- Race audio: five supplier routing families (custom teams default to Mercedes), each with three distinct, phase-correlated PCM recordings. Generic 2024 licensed source segments, not manufacturer-authenticated 2026 recordings. See `assets/audio/ATTRIBUTION.txt` and `manifest.json`. Real licensed replacement WAVs must be mono, 44.1 kHz signed 16-bit PCM, calibrated at 6000/8500/11000 RPM, with seamless loops and explicit redistribution rights. The mod sound banks discussed are not included.
+- Smooth RPM/load and gear hysteresis, near-car spatial mix, stationary camera Doppler, onboard focus, no extra one-shot pass-by over engine playback. Runtime imports only the 15 active engine loops and existing ambience/effects.
+- Periodic road frame also smooths the preferred racing line; one continuous rack, physical Ackermann and speed-dependent inner-wheel angle, independent rigid roll, reduced sidewall lettering strobe. Track scoring/simulation and the source car geometry remain unchanged.
+- One physical shadow-casting sun, no second projected blob under cars. Small mobile shadow bias and cascade adjustments; transparent tyre graphics do not cast shadows.
+- Timing tower width 184 -> 196, rows 22 -> 23, header 31 -> 33. 22 and 24-car grids fit without pagination. Slightly enlarged text, compact driver chips and buttons. The permanent timing tower and its opacity remain unchanged.
+- Android version code 79, bundle version 0.6.19. Existing permanent signing configuration and application ID unchanged.
+- Local checks: PCM hashes/format/headroom/seams, five independent source segments. CI: authored assets, C# regression, Unity startup and rig checks, Android APK build. Actual on-device motion, sound and shadow appearance need a device test.

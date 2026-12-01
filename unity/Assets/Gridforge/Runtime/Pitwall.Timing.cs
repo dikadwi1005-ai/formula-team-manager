@@ -31,11 +31,11 @@ public sealed partial class Pitwall {
             var hit=rt.gameObject.AddComponent<Button>();hit.targetGraphic=bg;hit.onClick.AddListener(()=>focus(index));
             var mark=Rect(rt,"Team identity",178,173,170,654).gameObject.AddComponent<TimingTeamMark>();mark.raycastTarget=false;
             rows[i]=new TowerRow{root=rt.gameObject,background=bg,mark=mark,
-                position=TimingText(rt,"",5,0,166,900,14,White,TextAnchor.MiddleCenter,true),
-                code=TimingText(rt,"",379,0,335,900,16,White),
-                fast=TimingText(rt,"",695,0,174,900,11,FastPurple,TextAnchor.MiddleCenter),
-                gap=TimingText(rt,"",858,0,510,900,14,White,TextAnchor.MiddleRight,true),
-                tyre=TimingText(rt,"",1360,0,212,900,15,White,TextAnchor.MiddleCenter,true)};
+                position=TimingText(rt,"",5,0,166,900,15,White,TextAnchor.MiddleCenter,true),
+                code=TimingText(rt,"",379,0,335,900,17,White),
+                fast=TimingText(rt,"",695,0,174,900,12,FastPurple,TextAnchor.MiddleCenter),
+                gap=TimingText(rt,"",858,0,510,900,15,White,TextAnchor.MiddleRight,true),
+                tyre=TimingText(rt,"",1360,0,212,900,16,White,TextAnchor.MiddleCenter,true)};
         }
         footer=null;return rows;
     }

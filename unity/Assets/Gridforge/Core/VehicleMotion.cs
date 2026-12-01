@@ -32,7 +32,7 @@ public static class VehicleMotion {
         float direct=InterpolateRate(l0,l1,v0,v1,duration,alpha);
         if(referenceWeight<=0)return RaceSim.clamp(direct/speed,-.38f,.38f);
         float ref0=track.preferredLane(d0),ref1=track.preferredLane(d1);
-        float residual=InterpolateRate(l0-ref0,l1-ref1,v0-track.PreferredSlope(d0)*s0,v1-track.PreferredSlope(d1)*s1,duration,alpha);
+        float residual=InterpolateRate(l0-ref0,l1-ref1,v0-track.PreferredSlope(d0)*(d1-d0)/duration,v1-track.PreferredSlope(d1)*(d1-d0)/duration,duration,alpha);
         return RaceSim.clamp(Lerp(direct/speed,residual/speed+track.PreferredSlope(d),referenceWeight),-.38f,.38f);
     }
     // Both wheel hubs share the same rigid rack: angular rotation derives from
@@ -100,6 +100,14 @@ public static class VehicleMotion {
         float span=RaceSim.clamp(4.5f+speed*.055f,5,9);
         var a=PathPoint(track,d,lane,slope,-span,followReference);var b=track.lanePoint(d,lane);var c=PathPoint(track,d,lane,slope,span,followReference);
         return SignedAngle(Heading(b,c)-Heading(a,b))/RadToDeg/Math.Max(.2f,(HorizontalDistance(a,b)+HorizontalDistance(b,c))*.5f);
+    }
+    // The inner upright must never exceed the physical steering lock.
+    // Use one curvature bound for both uprights (rather than separately clipping toes).
+    public static float BoundRackCurvature(float curvature,float wheelbase,float halfTrack,float speed){
+        float limit=32-20*Track.Smooth01((speed-8)/65f);
+        float tangent=(float)Math.Tan(limit/RadToDeg);
+        float bound=tangent/Math.Max(.1f,wheelbase+halfTrack*tangent);
+        return RaceSim.clamp(curvature,-bound,bound);
     }
     public static float Ackermann(float signedCurvature,float wheelbase,float halfTrack,float side){
         // Positive curvature turns right, so the +X tyre is the inside tyre.

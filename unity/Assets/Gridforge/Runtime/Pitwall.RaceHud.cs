@@ -30,14 +30,14 @@ public sealed partial class Pitwall {
     }
     void CompactControls(RaceWorld target,Func<int> rate,Action<int> setRate,int[] rates,bool allowQuit){
         // Only four small controls, in the corner. All choices open on demand.
-        compactSpeedText=ButtonText(HudButton(screen,"1×",1212,12,93,44,()=>{
+        compactSpeedText=ButtonText(HudButton(screen,"1×",1212,12,93,48,()=>{
             if(hudPopup&&hudPopup.name=="Speed options"){CloseHudPopup();return;}
             var p=HudPopup("Speed options",1182,62,151,51*rates.Length+8);p.name="Speed options";
             for(int i=0;i<rates.Length;i++){int r=rates[i];float y=(i*51+4)*H/(51*rates.Length+8);
                 HudButton(p,r==0?"PAUSE":r+"×",40,y,1520,47*H/(51*rates.Length+8),()=>{setRate(r);CloseHudPopup();RefreshCompactControls(rate());},r==rate());
             }
         }));
-        compactCameraText=ButtonText(HudButton(screen,"TV",1312,12,134,44,()=>{
+        compactCameraText=ButtonText(HudButton(screen,"TV",1312,12,134,48,()=>{
             if(hudPopup&&hudPopup.name=="Camera options"){CloseHudPopup();return;}
             float cameraPopupHeight=compactMapRoot?412:368;
             var p=HudPopup("Camera options",1228,62,220,cameraPopupHeight);p.name="Camera options";
@@ -48,10 +48,10 @@ public sealed partial class Pitwall {
                 mapVisible=!mapVisible;CloseHudPopup();ApplyCompactHud();
             },mapVisible,15);
         }));
-        compactHudText=ButtonText(HudButton(screen,"HUD",1453,12,76,44,()=>{
+        compactHudText=ButtonText(HudButton(screen,"HUD",1453,12,76,48,()=>{
             if(BroadcastHudLayout.IsOnboard(target.CameraMode)){onboardHudOverride=!onboardHudOverride;if(onboardHudOverride)overlayVisible=true;}else overlayVisible=!overlayVisible;managementSeat=-1;CloseHudPopup();ApplyCompactHud();
         }));
-        var options=HudButton(screen,allowQuit?"...":"II",1536,12,50,44,()=>{
+        var options=HudButton(screen,allowQuit?"...":"II",1536,12,50,48,()=>{
             CloseHudPopup();if(allowQuit)ConfirmQuit();else{setRate(rate()==0?1:0);RefreshCompactControls(rate());}
         },false,22);
         optionalHudControls.Add(compactSpeedText.transform.parent.gameObject);optionalHudControls.Add(compactCameraText.transform.parent.gameObject);optionalHudControls.Add(options.gameObject);
@@ -88,13 +88,13 @@ public sealed partial class Pitwall {
         var fill=Block(bar,0,0,W,H,tint).GetComponent<Image>();fill.sprite=panelSprite;fill.type=Image.Type.Filled;fill.fillMethod=Image.FillMethod.Horizontal;fill.fillOrigin=0;fill.fillAmount=1;fill.raycastTarget=false;return fill;
     }
     void DriverTab(int seat,string title){
-        int i=seat;float x=i==0?16:1300;int id=roster.playerSlot(i);Color color=TeamTint(roster.slotTeam(id/2).color);
-        var p=Block(screen,x,824,284,62,new Color(.034f,.041f,.055f,.76f));Skin(p.GetComponent<Image>());
+        int i=seat;float x=i==0?16:1288;int id=roster.playerSlot(i);Color color=TeamTint(roster.slotTeam(id/2).color);
+        var p=Block(screen,x,820,296,66,new Color(.034f,.041f,.055f,.76f));Skin(p.GetComponent<Image>());
         var btn=p.gameObject.AddComponent<Button>();btn.targetGraphic=p.GetComponent<Image>();managementTabs[i]=btn;
         btn.onClick.AddListener(()=>{managementSeat=managementSeat==i?-1:i;CloseHudPopup();ApplyCompactHud();});
         Block(p,0,0,24,H,color).GetComponent<Image>().raycastTarget=false;
-        driverChip[i]=TimingText(p,title,70,55,1350,370,17,White);
-        chipTelemetry[i]=TimingText(p,"",70,430,1410,350,12,Muted);
+        driverChip[i]=TimingText(p,title,70,55,1350,370,18,White);
+        chipTelemetry[i]=TimingText(p,"",70,430,1410,350,13,Muted);
         chipTyreFill[i]=MiniGauge(p,70,807,710,51,color);chipErsFill[i]=MiniGauge(p,850,807,675,51,new Color(.29f,.70f,.72f));
     }
     void SetDriverChip(int seat,string title,string telemetry,float tyre,float ers,int compound){

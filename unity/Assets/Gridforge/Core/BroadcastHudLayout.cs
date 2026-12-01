@@ -2,7 +2,7 @@ using System;
 namespace Gridforge.Core {
 /// <summary>Safe-area normalized broadcast geometry. Every entrant is visible, including the optional twelfth team.</summary>
 public static class BroadcastHudLayout {
-    public const float TowerWidth=184,TowerHeader=31,TowerRow=22,TowerFooter=0,TowerOpacity=.62f;
+    public const float TowerWidth=196,TowerHeader=33,TowerRow=23,TowerFooter=0,TowerOpacity=.62f;
     public const int Rows=24;
     public const float TowerHeight=TowerHeader+TowerRow*Rows;
     public static float Height(int count)=>TowerHeader+TowerRow*Math.Max(1,Math.Min(Rows,count));

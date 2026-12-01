@@ -4,16 +4,16 @@ namespace Gridforge.Core {
 /// and lateral axis remove the discontinuous curvature of the survey knots.
 /// Scoring, contact detection, pit and grid positions are not changed.</summary>
 public sealed class VisualRoadMotion {
-    readonly Track track;readonly Point3[] centers,rights;readonly float step;
+    readonly Track track;readonly Point3[] centers,rights,preferred;readonly float step;
     public VisualRoadMotion(Track track){
         this.track=track;int n=Math.Max(32,(int)Math.Ceiling(track.length));step=track.length/n;
-        var c=new Point3[n];var r=new Point3[n];centers=new Point3[n];rights=new Point3[n];
+        var c=new Point3[n];var r=new Point3[n];var line=new Point3[n];centers=new Point3[n];rights=new Point3[n];preferred=new Point3[n];
         for(int i=0;i<n;i++){
             c[i]=track.lanePoint(i*step,0);var p=track.lanePoint(i*step,1);
-            r[i]=new Point3(p.x-c[i].x,0,p.z-c[i].z);
+            r[i]=new Point3(p.x-c[i].x,0,p.z-c[i].z);line[i]=new Point3(track.preferredLane(i*step),0,0);
         }
         // Fixed physical (roughly 9 metre) binomial kernel, same at each frame rate.
-        for(int i=0;i<n;i++){centers[i]=Smooth(c,i);rights[i]=Smooth(r,i);}
+        for(int i=0;i<n;i++){centers[i]=Smooth(c,i);rights[i]=Smooth(r,i);preferred[i]=Smooth(line,i);}
     }
     static readonly int[] weights={1,8,28,56,70,56,28,8,1};
     static Point3 Smooth(Point3[] a,int index){
@@ -36,21 +36,24 @@ public sealed class VisualRoadMotion {
         // Preserve exact marked grid/pit box placement and never cut more than
         // 8 cm from the verified geometry, including kerbs.
         var p=Point(d,lane);float dx=p.x-actual.x,dz=p.z-actual.z;
-        float len=(float)Math.Sqrt(dx*dx+dz*dz),g=Track.Smooth01(speed/6f)*Math.Min(1,.08f/Math.Max(.00001f,len));
+        float len=(float)Math.Sqrt(dx*dx+dz*dz),g=Track.Smooth01(speed/6f)*.08f/(float)Math.Sqrt(.0064f+len*len);
         return new Point3(actual.x+g*dx,actual.y,actual.z+g*dz);
     }
+    float Preferred(float d)=>Sample(preferred,d).x;
+    float PreferredSlope(float d)=>(Preferred(d+1)-Preferred(d-1))*.5f;
     Point3 Along(float d,float lane,float slope,float delta,float referenceWeight){
         float l=lane+slope*delta;
-        if(referenceWeight>0)l+=referenceWeight*(track.preferredLane(d+delta)-track.preferredLane(d)-track.PreferredSlope(d)*delta);
-        var raw=track.lanePoint(d+delta,l);
-        return Position(d+delta,l,55,raw);
+        if(referenceWeight>0)l+=referenceWeight*(Preferred(d+delta)-Preferred(d)-PreferredSlope(d)*delta);
+        // Orientation must always use the smooth frame. Sampling the clamped
+        // raw position here reintroduced the survey-knot steps into yaw/steering.
+        return Point(d+delta,l);
     }
     public float Heading(float d,float lane,float slope,float speed,float referenceWeight){
-        float span=RaceSim.clamp(4.5f+speed*.04f,4.5f,8.5f);
+        float span=RaceSim.clamp(5f+speed*.045f,5,9.5f);
         return VehicleMotion.Heading(Along(d,lane,slope,-span,referenceWeight),Along(d,lane,slope,span,referenceWeight));
     }
     public float Curvature(float d,float lane,float slope,float speed,float referenceWeight){
-        float span=RaceSim.clamp(4.5f+speed*.04f,4.5f,8.5f);
+        float span=RaceSim.clamp(5f+speed*.045f,5,9.5f);
         var a=Along(d,lane,slope,-span,referenceWeight);var b=Along(d,lane,slope,0,referenceWeight);var c=Along(d,lane,slope,span,referenceWeight);
         return VehicleMotion.SignedAngle(VehicleMotion.Heading(b,c)-VehicleMotion.Heading(a,b))/VehicleMotion.RadToDeg/
             Math.Max(.2f,(VehicleMotion.HorizontalDistance(a,b)+VehicleMotion.HorizontalDistance(b,c))*.5f);

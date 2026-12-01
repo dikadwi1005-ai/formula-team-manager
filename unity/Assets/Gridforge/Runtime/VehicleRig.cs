@@ -147,15 +147,15 @@ public sealed class VehicleRig {
         printBlur=-1;SetPrintExposure(0);
     }
     public void SetPrintExposure(float speed){
-        float blur=Track.Smooth01((speed-13)/30f);if(Mathf.Abs(blur-printBlur)<.015f)return;printBlur=blur;
+        float blur=Track.Smooth01((speed-9)/29f);if(Mathf.Abs(blur-printBlur)<.015f)return;printBlur=blur;
         printBlock.Clear();printBlock.SetColor("_Color",Hex(RaceSim.TYRE_COLORS[Mathf.Clamp(compound,0,4)]));printBlock.SetFloat("_Blur",blur);
         foreach(var w in wheels)if(w.sidewall)w.sidewall.SetPropertyBlock(printBlock);
     }
     public int Compound=>compound;
     public void SetWheelPose(int k,float steerDegrees,float rollingDegrees,float suspension){
         var w=wheels[k];w.steer.localPosition=w.bindPosition+Vector3.up*Mathf.Clamp(suspension,-.075f,.075f);
-        w.steer.localRotation=Quaternion.AngleAxis(k<2?steerDegrees:0,Vector3.up);
-        w.spin.localRotation=Quaternion.AngleAxis(rollingDegrees,Vector3.right);
+        w.steer.localRotation=Quaternion.AngleAxis(k<2?Mathf.Clamp(steerDegrees,-32,32):0,Vector3.up);
+        w.spin.localRotation=Quaternion.AngleAxis(VehicleMotion.WrapAngle(rollingDegrees),Vector3.right);
     }
     public void SetAero(float wing){
         float progress=CarVisualRules.AeroProgress(wing);

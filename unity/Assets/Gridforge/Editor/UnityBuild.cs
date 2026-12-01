@@ -50,16 +50,21 @@ public static class UnityBuild {
         File.Copy(Path.GetFullPath(source+"/../ASSETS.md"),ResourceRoot+"/credits.txt",true);
         File.AppendAllText(ResourceRoot+"/credits.txt","\n"+File.ReadAllText(Path.Combine(authored,"ATTRIBUTION.txt")));
         string audioRoot=ResourceRoot+"/Audio";Directory.CreateDirectory(audioRoot);
-        foreach(string n in new[]{"engine_low.wav","engine_mid.wav","engine_high.wav","f1_pass_a.ogg","f1_pass_b.ogg","grandstand.ogg","tyre_lock.ogg","wheelgun.ogg"})
+        var motors=Gridforge.UnityApp.EngineAudio.Families.SelectMany(f=>Gridforge.UnityApp.EngineAudio.Layers.Select(l=>f+"_"+l)).ToArray();
+        foreach(var old in new[]{"engine_low.wav","engine_mid.wav","engine_high.wav","f1_pass_a.ogg","f1_pass_b.ogg"}){
+            var obsolete=audioRoot+"/"+old;if(File.Exists(obsolete))File.Delete(obsolete);if(File.Exists(obsolete+".meta"))File.Delete(obsolete+".meta");
+        }
+        foreach(string n in motors.Select(n=>n+".wav").Concat(new[]{"grandstand.ogg","tyre_lock.ogg","wheelgun.ogg"}))
             File.Copy(Path.Combine(source,"audio",n),Path.Combine(audioRoot,n),true);
         File.AppendAllText(ResourceRoot+"/credits.txt","\n"+File.ReadAllText(Path.Combine(source,"audio","ATTRIBUTION.txt")));
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-        foreach(string n in new[]{"engine_low","engine_mid","engine_high"}){
+        foreach(string n in motors){
             string path=audioRoot+"/"+n+".wav";var importer=AssetImporter.GetAtPath(path) as AudioImporter;
             if(!importer)throw new InvalidOperationException("Engine waveform import failed "+n);
             var settings=importer.defaultSampleSettings;settings.loadType=AudioClipLoadType.DecompressOnLoad;settings.compressionFormat=AudioCompressionFormat.PCM;settings.sampleRateSetting=AudioSampleRateSetting.PreserveSampleRate;importer.defaultSampleSettings=settings;importer.SaveAndReimport();
             var wave=Resources.Load<AudioClip>("Gridforge/Audio/"+n);
-            if(!wave||wave.samples<4000||wave.channels!=1||wave.frequency!=44100)throw new InvalidOperationException("Recorded motor audio failed validation "+n);
+            if(!wave||wave.samples<17640||wave.channels!=1||wave.frequency!=44100)throw new InvalidOperationException("Recorded motor audio failed validation "+n);
+            if(!wave.GetData(new float[64],0))throw new InvalidOperationException("Recorded motor PCM cannot be read "+n);
         }
         var packaged=Resources.Load<TextAsset>("Gridforge/calendar");
         if(!packaged)throw new InvalidOperationException("Active calendar missing");
@@ -78,7 +83,7 @@ public static class UnityBuild {
         printMaterial.SetTexture("_MainTex",printTexture);EditorUtility.SetDirty(printMaterial);
         var lensShader=Shader.Find("Gridforge/Safety Lens");if(!lensShader)throw new InvalidOperationException("Safety lens shader missing");
         string lensPath=ResourceRoot+"/SafetyLens.mat";if(!AssetDatabase.LoadAssetAtPath<Material>(lensPath))AssetDatabase.CreateAsset(new Material(lensShader),lensPath);
-        foreach(var item in new[]{"MirrorGlass","ContactShadow"}){
+        foreach(var item in new[]{"MirrorGlass"}){
             var shader=Shader.Find(item=="MirrorGlass"?"Gridforge/Mirror Glass":"Gridforge/Contact Shadow");
             if(!shader)throw new InvalidOperationException("Missing shader "+item);
             var path=ResourceRoot+"/"+item+".mat";if(!AssetDatabase.LoadAssetAtPath<Material>(path))AssetDatabase.CreateAsset(new Material(shader),path);
@@ -104,12 +109,12 @@ public static class UnityBuild {
         go.AddComponent<Gridforge.UnityApp.Pitwall>();
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
-        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.18";
+        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.19";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.gridforge.pitwall.unity");
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;PlayerSettings.allowedAutorotateToLandscapeLeft=true;PlayerSettings.allowedAutorotateToLandscapeRight=true;PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=78;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
+        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=79;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3,GraphicsDeviceType.Vulkan});
         var standard=Shader.Find("Standard");if(!standard)throw new InvalidOperationException("Standard shader missing");
         var material=new Material(standard);
@@ -129,7 +134,7 @@ public static class UnityBuild {
     }
     public static void BuildAndroid(){
         Prepare();EditorUserBuildSettings.buildAppBundle=false;
-        string path="build/Android/Gridforge-Pitwall-Unity-0.6.18.apk";
+        string path="build/Android/Gridforge-Pitwall-Unity-0.6.19.apk";
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         try{
             // GameCI decodes androidKeystoreBase64 into the Unity project root before starting the Editor.

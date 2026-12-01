@@ -88,6 +88,8 @@ public static class RaceStartupCheck {
                 Require(gate.Ready&&world.Ready&&world.SpawnedCars==roster.carCount(),"incomplete grid");
             }
             Require(yields>=roster.carCount(),"non-staged grid creation");
+            Require(root.GetComponentsInChildren<CarContactShadow>(true).Length==0,"duplicate projected contact shadow created");
+            Require(root.GetComponentsInChildren<Light>(true).Count(l=>l.shadows!=LightShadows.None)==1,"race must have only one physical shadow-casting light");
             for(int i=0;i<roster.carCount();i++){
                 var rig=world.Rig(i);
                 Require(rig.SourcePrefab==chassis[ChassisCatalog.ForTeam(roster.slotTeam(i/2).id)],"visual chassis assigned to wrong team "+i);

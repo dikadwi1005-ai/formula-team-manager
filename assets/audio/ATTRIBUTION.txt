@@ -1,4 +1,4 @@
-Gridforge v0.6.18 race audio (all source audio is recorded, not procedural).
+Gridforge v0.6.19 race audio (all source audio is recorded, not procedural).
 "live formula 1 racing 4" and "live formula 1 racing" by Geoff Bremner / Geoff-Bremner-Audio, 2024, CC BY 4.0.
 https://freesound.org/people/Geoff-Bremner-Audio/sounds/752118/
 https://freesound.org/people/Geoff-Bremner-Audio/sounds/752264/
@@ -9,3 +9,5 @@ F1 field recordings: supplier and car model unspecified, not claimed as 2026 or 
 "IMPACT WRENCH" by SamuelGremaud, CC0, https://freesound.org/people/SamuelGremaud/sounds/458855/
 https://creativecommons.org/publicdomain/zero/1.0/
 Crowd, tyre lock, wheelgun recordings were trimmed, crossfaded and normalized.
+
+Five generic power-unit playback families (Mercedes-style, Ferrari-style, RBPT-Ford-style, Honda-style and Audi-style) each use a different segment of the two CC BY 4.0 field recordings. These are approximations, not recordings of identified manufacturers or 2026 engines. Modifications: harmonic pitch tracking, time warp to three RPM bands, seamless phase correlation and crossfade, gain normalization, PCM mono resampling. Exact source intervals and file hashes are in manifest.json; reproducible offline conversion: unity/Tools/prepare_powerunit_bank.py. No game-mod audio is bundled.

@@ -15,7 +15,7 @@ static class Program {
     try{yield return null;yield return "grid";if(fail)throw new InvalidOperationException("model missing");yield return "camera";}finally{onDispose();}
  }
  static void MotionChecks(){
-    Check(BroadcastHudLayout.TowerWidth<200&&BroadcastHudLayout.Height(22)==515&&BroadcastHudLayout.Height(24)==559&&BroadcastHudLayout.Rows==24&&BroadcastHudLayout.TowerOpacity<=.62f,"translucent full-field tower fits both 22 and 24 cars");
+    Check(BroadcastHudLayout.TowerWidth<200&&BroadcastHudLayout.Height(22)==539&&BroadcastHudLayout.Height(24)==585&&BroadcastHudLayout.Rows==24&&BroadcastHudLayout.TowerOpacity<=.62f,"translucent full-field tower fits both 22 and 24 cars");
     Check(BroadcastHudLayout.IsOnboard(2)&&BroadcastHudLayout.IsOnboard(6)&&!BroadcastHudLayout.IsOnboard(5)&&BroadcastHudLayout.ShowTiming(true,true)&&BroadcastHudLayout.ShowTiming(true,false)&&BroadcastHudLayout.ShowTiming(false,true)&&BroadcastHudLayout.ShowTiming(false,false),"timing remains visible with every camera and HUD state");
     Check(!BroadcastHudLayout.ShowManagement(true,false,-1)&&BroadcastHudLayout.ShowManagement(true,false,0)&&!BroadcastHudLayout.ShowManagement(true,true,0)&&!BroadcastHudLayout.ShowManagement(false,false,1),"one collapsible management drawer");
     float inside=VehicleMotion.RigidWheelTravel(1,.04f,.75f,1.69f),outside=VehicleMotion.RigidWheelTravel(1,.04f,-.75f,1.69f);
@@ -46,6 +46,9 @@ static class Program {
     Check(Math.Abs(VehicleMotion.StableSlope(50000,50004,4,4,50,50,.5f,0)-.08f)<.001f,"stable lane slope at large accumulated distance");
     Check(Math.Abs(VehicleMotion.Follow(0,32,.016f,17,125))<=2.001f&&VehicleMotion.Follow(1,1,.05f,20,125)==1,"steering rate limit with stable hold");
     Check(EngineTone.Family("team-mclaren")==0&&EngineTone.Family("team-alpine")==0&&EngineTone.Family("team-cadillac")==1&&EngineTone.Family("team-racing-bulls")==2&&EngineTone.Family("team-aston-martin")==3&&EngineTone.Family("team-audi")==4,"all five supplier audio families");
+    Check(EngineTone.GearWithHysteresis(24.3f,1)==1&&EngineTone.GearWithHysteresis(25,1)==2&&EngineTone.GearWithHysteresis(23,2)==2&&EngineTone.GearWithHysteresis(22,2)==1,"gear boundaries do not chatter");
+    float rack=VehicleMotion.BoundRackCurvature(.3f,3.38f,.736f,80);
+    Check(VehicleMotion.Ackermann(rack,3.38f,.736f,1)<=12.01f&&VehicleMotion.Ackermann(rack,3.38f,.736f,1)>VehicleMotion.Ackermann(rack,3.38f,.736f,-1),"high-speed rack respects inside tyre clearance and Ackermann");
     Check(EngineTone.Gear(0)==1&&EngineTone.Gear(91)==8&&EngineTone.Rpm(91,8)>10000&&EngineTone.Rpm(0,1)==4200,"bounded gear and engine rev model");
     Check(EngineTone.CornerSpeedScale(.03f,4,0)<1&&EngineTone.CornerSpeedScale(.03f,-4,0)>1,"side-by-side corner radius changes pace");
     float prev=-1;bool monotonic=true;
