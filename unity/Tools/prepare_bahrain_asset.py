@@ -304,14 +304,44 @@ class GLB:
         self.mat_cache[key]=k
         return k
 
+    @staticmethod
+    def correct_sign_uv(vertices,refs,texture):
+        # Geometry is reflected to align the source track to the coordinate frame.
+        # Preserve left-to-right readability on the existing near-vertical panels.
+        # Correct each complete UV island (the original polygon), not each triangle.
+        if not texture or not re.fullmatch(r"(?:BannerTex\d+\.png|pylon3\.png|turn\d+[LR]\.rgb)",texture,re.I):return refs,False
+        for j in range(1,len(refs)-1):
+            rr=[refs[i] for i in (0,j+1,j)]
+            pos=np.array([vertices[a[0]] for a in rr])
+            uv=np.array([(u,1-w) for _,u,w in rr])
+            e1,e2=pos[1]-pos[0],pos[2]-pos[0]
+            normal=np.cross(e1,e2);length=np.linalg.norm(normal)
+            if length<1e-7:continue
+            normal/=length
+            if abs(normal[1])>.25:return refs,False
+            d1,d2=uv[1]-uv[0],uv[2]-uv[0]
+            det=d1[0]*d2[1]-d1[1]*d2[0]
+            if abs(det)<1e-8:continue
+            tangent=(e1*d2[1]-e2*d1[1])/det;tlen=np.linalg.norm(tangent)
+            right=np.cross(-normal,[0,1,0]);rlen=np.linalg.norm(right)
+            if tlen<1e-8 or rlen<1e-8:return refs,False
+            if np.dot(tangent/tlen,right/rlen)<-.75:
+                umin=min(a[1] for a in refs);umax=max(a[1] for a in refs)
+                return [(idx,umin+umax-u,w) for idx,u,w in refs],True
+            return refs,False
+        return refs,False
+
     def export(self,objects,out):
         groups=collections.defaultdict(lambda:[[],[],[],[]])
         triangles=0
         degenerate=0
+        corrected_signs=0
         for o in objects:
             v=(o["v"]-self.origin)*np.array([-1,1,1])
             road=1 if re.fullmatch(r"tkMn\d+",o["name"]) else 2 if o["tex"] and "asphalt" in o["tex"].lower() and re.fullmatch(r"(?:tkRS|t\d+RB)\d+",o["name"]) else 0
             for mi,flags,refs in o["faces"]:
+                refs,corrected=self.correct_sign_uv(v,refs,o["tex"])
+                corrected_signs+=int(corrected)
                 for j in range(1,len(refs)-1):
                     rr=[refs[i] for i in (0,j+1,j)] # reflection reverses winding
                     pos=np.array([v[a[0]] for a in rr])
@@ -343,13 +373,14 @@ class GLB:
             self.doc["nodes"].append(dict(name=name,mesh=len(self.doc["meshes"])-1))
             self.doc["scenes"][0]["nodes"].append(len(self.doc["nodes"])-1)
         assert self.normal_cache, "No authored asphalt micro-normal maps"
+        assert corrected_signs>0, "Expected reflected signage UVs to be corrected"
         while len(self.binary)%4:self.binary.append(0)
         self.doc["buffers"]=[dict(byteLength=len(self.binary))]
         js=json.dumps(self.doc,separators=(",",":")).encode()
         js+=b" "*((-len(js))%4)
         data=struct.pack("<4sII",b"glTF",2,12+8+len(js)+8+len(self.binary))+struct.pack("<I4s",len(js),b"JSON")+js+struct.pack("<I4s",len(self.binary),b"BIN\0")+self.binary
         out.write_bytes(data)
-        return dict(triangles=triangles,degenerate=degenerate,mesh_batches=len(groups),materials=len(self.doc["materials"]),normal_textures=len(self.normal_cache),textures=len(self.doc["textures"]),texture_pixels=self.texture_pixels,glb_bytes=len(data),texture_rgba_memory_estimate=round(self.texture_pixels*4/1048576,2))
+        return dict(triangles=triangles,degenerate=degenerate,mesh_batches=len(groups),materials=len(self.doc["materials"]),normal_textures=len(self.normal_cache),corrected_sign_uv_faces=corrected_signs,textures=len(self.doc["textures"]),texture_pixels=self.texture_pixels,glb_bytes=len(data),texture_rgba_memory_estimate=round(self.texture_pixels*4/1048576,2))
 
 
 def main():
@@ -390,7 +421,7 @@ def main():
         assert report["comparison"]["rotation"]["direction"]==1, "Wrong travel direction"
         (args.out/"bahrain_authored_route.json").write_text(json.dumps(route,separators=(",",":")))
         (args.out/"geometry_report.json").write_text(json.dumps(report,indent=2))
-        (args.out/"ATTRIBUTION.txt").write_text(f"Dilmun (Grand Prix of Bahrain), {AUTHOR}, March 2023.\nOriginal author source: {SOURCE}\nFree Art License: {LICENSE}\nModified: AC3D-to-glTF conversion, corrected axis handedness, sub-metre seam snap, material/texture batching, mobile texture limits, source-derived asphalt micro-normal maps with tangent basis, sampled centerline and pit positions. Shared concrete.png and tr-barrier.png are from Speed Dreams project common artwork, mirrored at https://github.com/argos-research/speed-dreams/tree/master/data/data/textures ; exact upstream Git blobs recorded in converter. Source art remains separately available from the author.\n")
+        (args.out/"ATTRIBUTION.txt").write_text(f"Dilmun (Grand Prix of Bahrain), {AUTHOR}, March 2023.\nOriginal author source: {SOURCE}\nFree Art License: {LICENSE}\nModified: AC3D-to-glTF conversion, corrected axis handedness, sub-metre seam snap, material/texture batching, mobile texture limits, source-derived asphalt micro-normal maps with tangent basis, restored front-facing signage UV orientation, sampled centerline and pit positions. Shared concrete.png and tr-barrier.png are from Speed Dreams project common artwork, mirrored at https://github.com/argos-research/speed-dreams/tree/master/data/data/textures ; exact upstream Git blobs recorded in converter. Source art remains separately available from the author.\n")
         summary={k:v for k,v in report.items() if k!="pit_sections"}
         print(json.dumps(summary,indent=2))
         print("PIT TEXTURE RANGES")
