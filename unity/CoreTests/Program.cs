@@ -32,19 +32,33 @@ static class Program {
       for(int session=0;session<6;session++){
         var live=flow.OpenNext();
         Check(live.index==session&&live.duration==WeekendFlow.Duration[session]&&flow.OpenNext()==live&&!flow.CloseSession(),"managed session order and gate "+WeekendFlow.Names[session]+" "+field.carCount());
+        Check(live.IsDaylight==(session==0||session==2),"Bahrain session daylight "+WeekendFlow.Names[session]);
         int expected=session<=3?field.carCount():session==4?16:10;
         Check(live.Ranked().Length==expected,"managed entrants "+WeekendFlow.Names[session]+" "+field.carCount());
         if(session==0){
           live.Advance(90);
           Check(live.cars[p1].phase==WeekendFlow.Phase.Garage&&float.IsPositiveInfinity(live.cars[p1].best),"no synthetic player time");
           Check(live.Configure(p1,1,3,2)&&live.Release(p1)&&!live.Release(p1),"player sends configured practice run");
+          var presentation=new SessionPresentation(managed);
+          presentation.Sync(live);
+          Check(live.cars[p1].phase==WeekendFlow.Phase.PitOut&&presentation.visible[p1]&&!presentation.visible[p2]&&!live.Release(p2),"3D session renders pit exit and prevents overlapping release");
+          Check(presentation.display.time==0&&presentation.display.cars[p1].d==live.cars[p1].renderDistance,"render proxy is not scored race state");
           live.Advance(2);
           Check(live.cars[p1].OnTrack&&live.cars[p1].distance!=bh.pitExit&&live.cars[p1].laps==0,"managed position advances along circuit");
-          live.Advance((int)Math.Ceiling(live.ReferenceTime*2.6f));
+          presentation.Sync(live);var visual=presentation.display.cars[p1];
+          Check(visual.d>=visual.prevD&&visual.d-visual.prevD<=120&&JavaMath.Finite(visual.steer)&&presentation.VisibleFocus(p1)==p1,"3D interpolation continuous on pit lane");
+          bool crossed=false,continuous=true;float prior=live.cars[p1].renderDistance;
+          for(int tick=0;tick<(int)Math.Ceiling(live.ReferenceTime*2.6f);tick++){
+            var before=live.cars[p1].distance;live.Advance(1);var cv=live.cars[p1];
+            if(cv.OnTrack){crossed|=cv.distance<before-100;continuous&=cv.renderDistance>=prior-.01f&&cv.renderDistance-prior<120;}
+            prior=cv.renderDistance;
+          }
+          Check(crossed&&continuous,"3D session crosses start finish without backwards animation");
           Check(live.cars[p1].laps>=1&&float.IsFinite(live.cars[p1].best)&&live.cars[p1].wear<100,"managed practice collects timed lap and tyre wear");
           Check(live.Box(p1),"player requests return to garage");
           live.Advance((int)Math.Ceiling(live.ReferenceTime*2.8f));
           Check(live.cars[p1].phase==WeekendFlow.Phase.Garage,"managed return to garage");
+          presentation.Sync(live);Check(!presentation.visible[p1]&&presentation.display.time==0,"garaged car hidden without advancing race");
         }
         foreach(int id in new[]{p1,p2})if(live.cars[id].phase==WeekendFlow.Phase.Garage){
           live.Configure(id,0,session<3?5:1,2);live.Release(id);

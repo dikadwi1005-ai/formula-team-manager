@@ -18,6 +18,13 @@ public static class RaceStartupCheck {
         Require(circuit&&medium&&detail,"runtime resource prefabs missing");
         Require(Resources.Load<Material>("Gridforge/RoadMaterial")!=null,"runtime road material missing");
         Require(Resources.Load<Material>("Gridforge/BahrainSky")!=null,"runtime Bahrain sky missing");
+        Require(Resources.Load<Material>("Gridforge/MenuGlass")!=null,"title glass material missing");
+        for(int i=0;i<MenuCinematic.ShotCount;i++){
+            MenuCinematic.Shot(i,0,out var start,out var target,out var fov);
+            MenuCinematic.Shot(i,1,out var end,out var endTarget,out var endFov);
+            Require(Vector3.Distance(start,end)>.1f&&Vector3.Distance(start,target)>1&&fov>30&&fov<70,"invalid title cinematic shot "+i);
+        }
+        Debug.Log("PASS title glass material and four moving cinematic camera tracks");
         var tuning=Read<GridTuning>(resourceRoot+"/grid-tuning.json");
         var data=Read<RosterData>(resourceRoot+"/season-2026.json");
         var standard=new SeasonRoster(data.teams,3,tuning);
@@ -83,6 +90,18 @@ public static class RaceStartupCheck {
                 Require(Mathf.Abs(RenderSettings.fogEndDistance-BahrainLook.Blend(look.dry.fogEnd,look.wet.fogEnd,race.wetness))<.1f,"Bahrain weather visibility mismatch");
                 Debug.Log("PASS Bahrain coherent presentation: "+world.AuthoredPavementSlots+" source pavement slots, 4 camera modes, weather horizon");
             }else Require(!world.BahrainVisualActive&&camera.clearFlags==CameraClearFlags.SolidColor,"Bahrain visual profile leaked to other venue");
+            // Verify real RaceWorld instances can render timed-session cars and then be reused for the race.
+            var timedWeekend=new Weekend(track,12,wet,roster);
+            var timed=new WeekendFlow(timedWeekend).OpenNext();var projection=new SessionPresentation(timedWeekend);
+            world.BindSimulation(projection.display);world.SetDaylight(timed.IsDaylight);
+            projection.Sync(timed);for(int i=0;i<projection.visible.Length;i++)world.SetCarVisible(i,projection.visible[i]);
+            world.Focus(-1);world.UpdateWorld(1);Require(world.VisibleCars==0,"garage cars visible on circuit");
+            int player=roster.playerSlot(0);Require(timed.Release(player),"timed pit release failed");timed.Advance(3);projection.Sync(timed);
+            for(int i=0;i<projection.visible.Length;i++)world.SetCarVisible(i,projection.visible[i]);
+            world.Focus(player);world.UpdateWorld(.5f);
+            Require(world.VisibleCars>0&&projection.visible[player]&&projection.display.time==0,"session car did not move in shared world");
+            world.BindSimulation(race);Require(world.VisibleCars==roster.carCount(),"race reuse did not restore grid");
+            Debug.Log("PASS shared FP/Q 3D renderer and race reuse: "+track.key+" "+roster.carCount()+" cars");
             var formation=new FormationLap(race);
             var initialOrder=(int[])race.order.Clone();var initialDistances=race.cars.Select(c=>c.d).ToArray();
             for(int i=0;i<6000&&!formation.Complete;i++){formation.Advance(.1f);if(i%100==0)world.UpdateWorld(1f);}

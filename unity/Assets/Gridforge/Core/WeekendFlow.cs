@@ -61,16 +61,18 @@ public sealed class WeekendFlow {
         }
         return true;
     }
-    public enum Phase { Eliminated, Garage, OutLap, FlyingLap, InLap, Complete }
+    public enum Phase { Eliminated, Garage, PitOut, OutLap, FlyingLap, InLap, PitIn, Complete }
     public sealed class Car {
         public readonly int id;public readonly bool player;
         public Phase phase;
         public int tyre=0,program=1,pace=1,laps,runLaps,runs;
         public float best=float.PositiveInfinity,last=float.PositiveInfinity,distance,wear=100;
-        internal float hold,phaseElapsed,phaseTime,target,lapActual;
+        internal float hold,phaseElapsed,phaseTime,target,lapActual,pitBox;
+        public float renderDistance,previousRenderDistance,renderLane,previousRenderLane,renderSpeed;
         internal bool box;
         internal Car(int id,bool player,bool active){this.id=id;this.player=player;phase=active?Phase.Garage:Phase.Eliminated;}
-        public bool OnTrack=>phase==Phase.OutLap||phase==Phase.FlyingLap||phase==Phase.InLap;
+        public bool OnPitLane=>phase==Phase.PitOut||phase==Phase.PitIn;
+        public bool OnTrack=>OnPitLane||phase==Phase.OutLap||phase==Phase.FlyingLap||phase==Phase.InLap;
     }
     /// <summary>Uses the same circuit speed profile and distance coordinates as the race. Time advances independently of UI.</summary>
     public sealed class Session {
@@ -81,6 +83,7 @@ public sealed class WeekendFlow {
         public int Remaining=>Math.Max(0,duration-Elapsed);
         public bool Finished {get;private set;}
         public bool IsQualifying=>index>=3;
+        public bool IsDaylight=>weekend.track.key!="bahrain"||index==0||index==2;
         public float TrackTemperature=>weekend.track.key=="bahrain"?(index==0?43:index==1?31:index==2?42:30):33;
         public float Wetness {get;private set;}
         public float TrackEvolution=>Math.Min(1,Elapsed/(float)duration);
@@ -99,7 +102,7 @@ public sealed class WeekendFlow {
             cars=new Car[w.roster.carCount()];previousDistance=new float[cars.Length];previousOnTrack=new bool[cars.Length];
             for(int i=0;i<cars.Length;i++){
                 var c=cars[i]=new Car(i,w.roster.isPlayer(i),eligible[i]);
-                c.hold=12+random.nextFloat()*125+(i%2)*8;c.tyre=IsQualifying?0:1+(i%2);c.program=IsQualifying?1:3+(i%2)*2;
+                c.pitBox=w.track.PitBox(w.roster.tuning,i/2,cars.Length/2);c.hold=12+random.nextFloat()*125+(i%2)*8;c.tyre=IsQualifying?0:1+(i%2);c.program=IsQualifying?1:3+(i%2)*2;
             }
         }
         public int[] Ranked()=>cars.Where(c=>c.phase!=Phase.Eliminated).OrderBy(c=>c.best).ThenBy(c=>c.id).Select(c=>c.id).ToArray();
@@ -114,9 +117,14 @@ public sealed class WeekendFlow {
         }
         bool ReleaseCar(Car c){
             if(Finished||Remaining<=0||c.phase!=Phase.Garage)return false;
+            var track=weekend.track;
+            float start=track.wrap(track.pitEntry+c.pitBox);
+            // Prevent two team cars materializing at the same pit box.
+            foreach(var other in cars)if(other.id!=c.id&&other.OnPitLane&&Math.Min(track.wrap(other.distance-start),track.wrap(start-other.distance))<7)return false;
             c.runs++;c.runLaps=0;c.box=false;c.wear=100;
-            Begin(c,Phase.OutLap,Math.Max(4,(referenceTime-TimeAt(weekend.track.pitExit))*tuning.outLapFactor));
-            c.distance=weekend.track.pitExit;return true;
+            c.distance=start;c.renderDistance=c.previousRenderDistance=c.distance;
+            c.renderLane=c.previousRenderLane=track.pitOffset(c.distance);c.renderSpeed=0;
+            Begin(c,Phase.PitOut,Math.Max(1,(track.pitSpan-c.pitBox)/22.22f));return true;
         }
         public bool Box(int id){
             if(id<0||id>=cars.Length||!cars[id].player||!cars[id].OnTrack)return false;
@@ -156,6 +164,8 @@ public sealed class WeekendFlow {
         void InLap(Car c){Begin(c,Phase.InLap,Math.Max(5,TimeAt(weekend.track.pitEntry)*tuning.inLapFactor));c.distance=0;}
         void FinishPhase(Car c){
             switch(c.phase){
+            case Phase.PitOut:
+                Begin(c,Phase.OutLap,Math.Max(4,(referenceTime-TimeAt(weekend.track.pitExit))*tuning.outLapFactor));c.distance=weekend.track.pitExit;break;
             case Phase.OutLap:Flying(c);break;
             case Phase.FlyingLap:
                 c.laps++;c.runLaps++;c.last=c.lapActual;c.best=Math.Min(c.best,c.last);
@@ -163,6 +173,8 @@ public sealed class WeekendFlow {
                 if(c.box||c.runLaps>=c.program||Remaining<=0)InLap(c);else Flying(c);
                 break;
             case Phase.InLap:
+                Begin(c,Phase.PitIn,Math.Max(1,c.pitBox/22.22f));c.distance=weekend.track.pitEntry;break;
+            case Phase.PitIn:
                 c.phase=Remaining<=0?Phase.Complete:Phase.Garage;c.hold=45+random.nextFloat()*95;c.distance=0;break;
             }
         }
@@ -191,9 +203,14 @@ public sealed class WeekendFlow {
                 float use=Math.Min(step,Math.Max(0,c.phaseTime-c.phaseElapsed)/rate);c.phaseElapsed+=use*rate;step-=use;
                 if(c.phase==Phase.FlyingLap)c.lapActual+=use;
                 float f=Math.Min(1,c.phaseElapsed/c.phaseTime),begin=0,end=referenceTime;
-                if(c.phase==Phase.OutLap)begin=TimeAt(weekend.track.pitExit);
-                if(c.phase==Phase.InLap)end=TimeAt(weekend.track.pitEntry);
-                c.distance=weekend.track.wrap(DistanceAt(begin+(end-begin)*f));
+                if(c.OnPitLane){
+                    float offset=c.phase==Phase.PitOut?c.pitBox+(weekend.track.pitSpan-c.pitBox)*f:c.pitBox*f;
+                    c.distance=weekend.track.wrap(weekend.track.pitEntry+offset);
+                }else{
+                    if(c.phase==Phase.OutLap)begin=TimeAt(weekend.track.pitExit);
+                    if(c.phase==Phase.InLap)end=TimeAt(weekend.track.pitEntry);
+                    c.distance=weekend.track.wrap(DistanceAt(begin+(end-begin)*f));
+                }
                 if(c.phaseElapsed>=c.phaseTime-.0001f)FinishPhase(c);else break;
             }
         }
@@ -203,8 +220,32 @@ public sealed class WeekendFlow {
                 Elapsed++;
                 // Bahrain normally stays dry. A deterministic wet scenario is enabled only at suitable venues.
                 Wetness=weekend.weather&&weekend.track.key!="bahrain"&&index==1?Math.Max(0,.35f*(float)Math.Sin(Math.PI*Math.Min(1,Elapsed/(float)duration))):0;
-                for(int i=0;i<cars.Length;i++){previousDistance[i]=cars[i].distance;previousOnTrack[i]=cars[i].OnTrack;}
-                foreach(var c in cars)TickCar(c);
+                for(int i=0;i<cars.Length;i++){var c=cars[i];previousDistance[i]=c.distance;previousOnTrack[i]=c.OnTrack&&!c.OnPitLane;c.previousRenderDistance=c.renderDistance;c.previousRenderLane=c.renderLane;}
+                foreach(var c in cars){
+                    bool before=c.OnTrack;float beforeDistance=c.distance;TickCar(c);
+                    if(!c.OnTrack){c.renderSpeed=0;continue;}
+                    if(before){
+                        // Continuous unwrapped distance prevents a backwards jump across start/finish.
+                        float delta=weekend.track.wrap(c.distance-beforeDistance);
+                        if(delta>weekend.track.length*.5f)delta=0; // numerical boundary guard
+                        c.renderDistance+=delta;c.renderSpeed=delta;
+                    }
+                    c.renderLane=c.OnPitLane?weekend.track.pitOffset(c.distance):weekend.track.preferredLane(c.distance);
+                }
+                // Use lane-separated presentation when timed-session traffic converges. The timed
+                // performance model remains separate from full race AI; pit-lane cars stay on pit route.
+                foreach(var c in cars){
+                    if(!c.OnTrack||c.OnPitLane)continue;
+                    var track=weekend.track;float target=track.preferredLane(c.distance);
+                    int nearest=-1;float gap=14;
+                    foreach(var other in cars)if(other.id!=c.id&&other.OnTrack&&!other.OnPitLane){
+                        float g=Math.Min(track.wrap(other.distance-c.distance),track.wrap(c.distance-other.distance));
+                        if(g<gap){gap=g;nearest=other.id;}
+                    }
+                    if(nearest>=0)target+=c.id<nearest?-1.8f:1.8f;
+                    target=RaceSim.clamp(target,-track.width*.5f+1.25f,track.width*.5f-1.25f);
+                    c.renderLane=c.previousRenderLane+RaceSim.clamp(target-c.previousRenderLane,-2.2f,2.2f);
+                }
                 if(Remaining==0&&cars.All(c=>!c.OnTrack&&c.phase!=Phase.Garage))Finished=true;
             }
         }

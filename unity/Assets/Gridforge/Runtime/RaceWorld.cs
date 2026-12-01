@@ -14,8 +14,9 @@ public sealed class RaceWorld : MonoBehaviour {
     BahrainLook bahrainLook;Material skyMaterial;Skybox skybox;MaterialPropertyBlock wetBlock;float lastWet=-1;
     public bool BahrainVisualActive=>bahrainLook!=null&&skyMaterial;
     public int AuthoredPavementSlots=>authoredPavement.Count;
-    int focus,cameraMode;bool snap=true;
+    int focus,cameraMode;bool snap=true,daylight;
     public int SpawnedCars { get; private set; }
+    public int VisibleCars { get { int n=0;if(cars!=null)foreach(var c in cars)if(c&&c.gameObject.activeSelf)n++;return n; } }
     public bool Ready { get; private set; }
     // Explicitly yield through resource IO and car creation so the loading UI can render.
     // Preloaded assets are used only by the editor smoke gate; runtime uses the same scene construction path.
@@ -104,6 +105,16 @@ public sealed class RaceWorld : MonoBehaviour {
     static int? FirstProperty(Material m,params string[] names){foreach(string name in names)if(m.HasProperty(name))return Shader.PropertyToID(name);return null;}
     static Color Rgb(float[] c)=>new Color(c[0],c[1],c[2],1);
     static Color Blend(float[] a,float[] b,float w)=>Color.Lerp(Rgb(a),Rgb(b),w);
+    public void SetDaylight(bool day){
+        if(daylight==day)return;daylight=day;lastWet=-1;
+    }
+    public void SetCarVisible(int id,bool visible){if(cars!=null&&id>=0&&id<cars.Length&&cars[id]&&cars[id].gameObject.activeSelf!=visible)cars[id].gameObject.SetActive(visible);}
+    public void BindSimulation(RaceSim replacement){
+        if(!Ready||replacement.track!=track||replacement.cars.Length!=cars.Length||replacement.roster!=race.roster)throw new InvalidOperationException("Cannot reuse incompatible world");
+        race=replacement;focus=replacement.roster.playerSlot(0);snap=true;SetDaylight(false);
+        for(int i=0;i<cars.Length;i++)SetCarVisible(i,true);
+        UpdateWorld(1);
+    }
     void ApplyBahrainWeather(float wet){
         if(lastWet>=0&&Mathf.Abs(wet-lastWet)<bahrainLook.weatherStep&&wet!=0&&wet!=1)return;
         if(wet==lastWet)return;
@@ -120,6 +131,14 @@ public sealed class RaceWorld : MonoBehaviour {
         skyMaterial.SetColor("_Horizon",RenderSettings.fogColor);
         skyMaterial.SetColor("_Zenith",Blend(a.zenith,b.zenith,wet));
         skyMaterial.SetColor("_Ground",RenderSettings.ambientGroundColor);
+        if(daylight){
+            sun.transform.rotation=Quaternion.Euler(48,-38,0);sun.intensity=Mathf.Lerp(1.45f,.8f,wet);sun.color=new Color(1,.94f,.83f);
+            RenderSettings.ambientSkyColor=Color.Lerp(new Color(.55f,.66f,.78f),new Color(.45f,.47f,.52f),wet);
+            RenderSettings.ambientEquatorColor=new Color(.55f,.48f,.39f);RenderSettings.ambientGroundColor=new Color(.35f,.28f,.2f);
+            RenderSettings.fogColor=Color.Lerp(new Color(.75f,.78f,.82f),new Color(.47f,.51f,.57f),wet);
+            RenderSettings.fogStartDistance=350;RenderSettings.fogEndDistance=1400;
+            skyMaterial.SetColor("_Horizon",RenderSettings.fogColor);skyMaterial.SetColor("_Zenith",new Color(.30f,.53f,.79f));skyMaterial.SetColor("_Ground",RenderSettings.ambientGroundColor);
+        }else sun.transform.rotation=Quaternion.Euler(bahrainLook.sunPitch,bahrainLook.sunYaw,0);
         var tint=Color.Lerp(Color.white,Rgb(bahrainLook.wetPavement),wet);
         float roughness=bahrainLook.Roughness(wet);
         foreach(var slot in authoredPavement){
@@ -164,14 +183,14 @@ public sealed class RaceWorld : MonoBehaviour {
             if(k>=0){wheels[i,k]=t;wheelBase[i,k]=t.localRotation;}
         }
     }
-    public void Focus(int car){focus=car;snap=true;}
+    public void Focus(int car){if(focus!=car){focus=car;snap=true;}}
     public void CycleCamera(){cameraMode=(cameraMode+1)%4;snap=true;}
     static readonly string[] CameraNames={"TRACKSIDE","CHASE","ONBOARD","AERIAL"};public string CameraName=>CameraNames[cameraMode];
     public void UpdateWorld(float alpha){
         if(race==null)return;
         float wet=race.wetness;if(road)road.color=Color.Lerp(new Color(.23f,.25f,.27f),new Color(.12f,.14f,.17f),wet);if(bahrainLook!=null)ApplyBahrainWeather(wet);else sun.intensity=Mathf.Lerp(1.35f,.65f,wet);
         for(int i=0;i<cars.Length;i++){
-            var c=race.cars[i];float d=Mathf.Lerp(c.prevD,c.d,alpha),l=Mathf.Lerp(c.prevLane,c.lane,alpha);
+            var c=race.cars[i];if(!cars[i].gameObject.activeSelf)continue;float d=Mathf.Lerp(c.prevD,c.d,alpha),l=Mathf.Lerp(c.prevLane,c.lane,alpha);
             bool smooth=track.racingLine!=null;
             float slope=smooth?Mathf.Lerp(c.prevLaneVelocity,c.laneVelocity,alpha)/Mathf.Max(12,c.speed):0;
             float yaw=track.motionYaw(d,l,slope),spin=smooth?Mathf.LerpAngle(c.prevSpin,c.spin,alpha):c.spin,steer=smooth?Mathf.Lerp(c.prevSteer,c.steer,alpha):c.steer,wing=smooth?Mathf.Lerp(c.prevWing,c.wing,alpha):c.wing;
@@ -181,6 +200,10 @@ public sealed class RaceWorld : MonoBehaviour {
             for(int k=0;k<4;k++)if(wheels[i,k])wheels[i,k].localRotation=wheelBase[i,k]*Quaternion.Euler(spin,k<2?steer:0,0);
             if(front[i])front[i].localRotation=frontBase[i]*Quaternion.Euler(-16*wing,0,0);
             if(rear[i])rear[i].localRotation=rearBase[i]*Quaternion.Euler(-31*wing,0,0);
+        }
+        if(focus<0||focus>=cars.Length){
+            var p0=track.lanePoint(track.pitExit-85,track.width*.5f+10);var p1=track.point(track.pitExit+30);
+            cam.transform.position=V(p0)+Vector3.up*11;cam.transform.LookAt(V(p1)+Vector3.up*1.2f);cam.fieldOfView=53;snap=true;return;
         }
         var a=race.cars[focus];float distance=Mathf.Lerp(a.prevD,a.d,alpha);Vector3 target=cars[focus].position,forward=cars[focus].forward,right=cars[focus].right;
         Vector3 p;
