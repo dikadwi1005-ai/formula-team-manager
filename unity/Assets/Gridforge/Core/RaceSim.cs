@@ -45,7 +45,7 @@ public sealed class RaceSim {
         fuelPerLap=t.length/1000f*.53f;
         for(int i=0;i<cars.Length;i++){
             Car c=cars[i]=new Car(i);order[i]=i;
-            c.d=c.prevD=GridGeometry.distance(roster.tuning,i);c.lane=c.prevLane=GridGeometry.lane(roster.tuning,i);
+            c.d=c.prevD=t.GridDistance(roster.tuning,i);c.lane=c.prevLane=t.GridLane(roster.tuning,i);
             c.quality=roster.slotTeam(i/2).strength+random.nextFloat()*.009f;c.skill=.88f+random.nextFloat()*.22f;c.aggression=random.nextFloat();
             c.tyre=i==roster.playerSlot(0)?compound1:i==roster.playerSlot(1)?compound2:i%5==0?0:i%7==0?2:1;c.nextTyre=1;
             c.fuel=laps*fuelPerLap*1.055f+1.4f;c.startFuel=c.fuel;c.stintTyres[0]=c.tyre;c.tyreStock[c.tyre]--;
@@ -161,10 +161,19 @@ public sealed class RaceSim {
             if(c.pit>=2){
                 desired=track.pitOffset(c.d);target=Math.Min(target,22.22f);
                 float garage=track.PitBox(roster.tuning,i/2,roster.teamCount());
-                if(c.pit==2&&pp>=garage&&pp<garage+Math.Max(18,c.speed*dt)){
-                    c.pit=3;c.stopTime=(2.35f+random.nextFloat()*.86f)*c.pitCrewFactor+(c.fault>0?6:0);c.pitDuration=c.stopTime;
+                desired=track.PitServiceLane(c.d,garage);
+                if(c.pit==2){
+                    float remainingBox=Math.Max(0,garage-pp);
+                    target=Math.Min(target,(float)Math.Sqrt(2*9.5f*remainingBox));
+                    // Hold behind an occupied team box; no double-stacking through another car.
+                    var mate=cars[i^1];
+                    if(mate.pit==3&&remainingBox>0)target=Math.Min(target,(float)Math.Sqrt(2*9.5f*Math.Max(0,remainingBox-7f)));
+                    if(pp>=garage-.12f&&mate.pit!=3){
+                        c.d+=garage-pp;c.pit=3;c.speed=0;
+                        c.stopTime=(2.35f+random.nextFloat()*.86f)*c.pitCrewFactor+(c.fault>0?6:0);c.pitDuration=c.stopTime;
+                    }
                 }
-                if(c.pit==3){target=0;c.stopTime-=dt;if(c.speed<.5f&&c.stopTime<=0){
+                if(c.pit==3){target=0;c.speed=0;if(Math.Abs(c.lane-desired)<.4f)c.stopTime-=dt;if(c.stopTime<=0){
                     c.pit=4;if(c.fault>0){c.fault=0;control.log(this,i,"REPAIR",driverName(i)+" power unit connection repaired");}c.tyre=c.nextTyre;if(c.tyreStock[c.tyre]>0)c.tyreStock[c.tyre]--;c.wear=100;c.temp=77;c.stops++;
                     if(c.stints<16){c.stintLap[c.stints]=c.lap;c.stintTyres[c.stints++]=c.tyre;}
                     control.log(this,i,"PIT STOP",driverName(i)+" fitted "+TYRES[c.tyre]+" in "+c.pitDuration.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)+"s");
@@ -193,9 +202,22 @@ public sealed class RaceSim {
                     }
                 }
             }
+            if(cfg!=null&&c.pit<2){
+                foreach(var o in cars){
+                    if(o.id==i||o.pit>=2||o.finish>0)continue;
+                    float forward=track.wrap(pos[o.id]-pos[i]);
+                    if(forward<=.01f||forward>90||Math.Min(Math.Abs(nextLane-lane[o.id]),Math.Abs(c.lane-lane[o.id]))>=cfg.laneClearance)continue;
+                    float room=Math.Max(0,forward-cfg.carGap);float allowed=(float)Math.Sqrt(vel[o.id]*vel[o.id]+2*13f*room);
+                    target=Math.Min(target,allowed);
+                }
+            }
             if(restricted&&ahead>=0&&gap<25)target=Math.Min(target,Math.Max(0,vel[ahead]+(gap-7)*.28f));
             c.lane=nextLane;c.speed=move(c.speed,target,dt*(target>c.speed?(time<6?9:7.8f):19));
-            c.d+=c.speed*dt;
+            float deltaD=c.speed*dt;
+            if(c.pit==2){float box=track.PitBox(roster.tuning,i/2,roster.teamCount());float rem=box-track.wrap(c.d-track.pitEntry);
+                float queue=cars[i^1].pit==3?7f:0;deltaD=Math.Min(deltaD,Math.Max(0,rem-queue));c.speed=deltaD/dt;}
+            if(c.pit==3)deltaD=0;
+            c.d+=deltaD;
             c.steer=move(c.steer,VehicleMotion.Steering(track,c.d,c.lane,c.laneVelocity/Math.Max(12,c.speed),3.4f,.74f,0),dt*65);
             c.spin=VehicleMotion.SpinByTravel(c.spin,c.d-c.prevD,.367f);
             float fraction=c.speed*dt/track.length;

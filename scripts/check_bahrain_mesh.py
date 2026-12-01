@@ -72,12 +72,34 @@ side,entry,exit=venue["pit"];span=(exit-entry)%length
 miss2=[]
 for d in np.arange(0,span,4):
     p,n=sample(entry+d)
-    l=side*(venue["width"]*.5+4.3)*max(0,min(1,d/75,(span-d)/75))
+    if venue.get("pitDrive"):
+        speed_lane,entry_taper,exit_taper,service_lane,approach=venue["pitDrive"]
+        sm=lambda t:max(0,min(1,t))**2*(3-2*max(0,min(1,t)))
+        l=side*speed_lane*min(sm(d/entry_taper),sm((span-d)/exit_taper))
+    else:l=side*(venue["width"]*.5+4.3)*max(0,min(1,d/75,(span-d)/75))
     if not check(p+n*l,allp):miss2.append((float((entry+d)%length),l))
 print("Pit misses:",len(miss2),miss2[:30])
 print("Actual GLB road triangles:",len(road),"pit-side triangles:",len(pit))
 assert not miss and not miss2, "Exported pavement alignment failed"
 print("PASS GLB route/pit projection")
+if venue.get("surfaceHeights"):
+    import base64
+    heights=np.frombuffer(base64.b64decode(venue["surfaceHeights"]),dtype="<i2").reshape(steps,venue["surfaceLaneCount"])
+    assert np.count_nonzero(heights!=32767)>steps*14
+    for name,count in [("GridPaint_24",24),("PitBoxPaint_12",12)]:
+        mesh=next(m for m in doc["meshes"] if m["name"]==name)
+        ac=doc["accessors"][mesh["primitives"][0]["attributes"]["POSITION"]];bv=doc["bufferViews"][ac["bufferView"]]
+        vs=np.frombuffer(blob,dtype="<f4",count=ac["count"]*3,offset=offset+bv.get("byteOffset",0)+ac.get("byteOffset",0)).reshape(-1,3).copy();vs[:,0]*=-1
+        assert len(vs)==count*18
+        for p in vs:
+            assert check(p,allp),("paint not on actual pavement",name,p)
+    for i in range(12):
+        a,b=venue["pitBoxes"];d=entry+a+(b-a)*i/11;p,n=sample(d)
+        for lane in (service_lane-1.1,service_lane,service_lane+1.1):
+            assert check(p+n*lane,allp),("pit service clearance",i,lane)
+    assert len(venue["floodlights"])//3>=100
+    print("PASS height atlas, 24 grid and 12 service marks, actual authored floodlight positions")
+
 
 
 # Independently inspect exported access meshes (not the converter's report alone).

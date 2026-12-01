@@ -22,7 +22,7 @@ public static class VehicleMotion {
     // The source curvature uses x-z cross product: right turns are negative.
     // Derive steer instead from actual heading change in the car's forward coordinate system.
     public static float Steering(Track track,float d,float lane,float laneSlope,float wheelbase,float halfTrack,float side){
-        const float span=3f;
+        const float span=5.5f;
         laneSlope=RaceSim.clamp(laneSlope,-.18f,.18f);
         var a=track.lanePoint(d-span,lane-laneSlope*span);
         var b=track.lanePoint(d,lane);

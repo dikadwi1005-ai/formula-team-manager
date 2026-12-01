@@ -43,8 +43,37 @@ static class Program {
     }
     Check(finite&&bounded,"continuous finite steering through every Bahrain corner");
  }
+ static void SurfaceAndLayoutChecks(Track track,GridTuning tuning){
+    if(!track.AuthoredSurface)return;
+    Check(track.data.grid.Length==4&&Math.Abs(track.GridDistance(tuning,0)-track.GridDistance(tuning,1)-8)<.001f&&track.GridLane(tuning,0)*track.GridLane(tuning,1)<0,"grid stations match new 8m authored markings");
+    bool finite=true,stable=true;float maxJump=0;
+    for(float d=0;d<track.length;d+=.25f){
+        foreach(float lane in new[]{-5.7f,0f,5.7f}){
+            var a=track.SurfacePoint(d,lane);var b=track.SurfacePoint(d+.25f,lane);
+            finite&=float.IsFinite(a.y)&&Math.Abs(a.y)<30;maxJump=Math.Max(maxJump,Math.Abs(a.y-b.y));
+            stable&=Math.Abs(a.y-b.y)<.35f;
+        }
+    }
+    Check(finite&&stable,"continuous actual pavement height through lap and corners; max 0.25m-step jump="+maxJump.ToString("F3"));
+    bool tapered=true;float prev=0;
+    for(float s=0;s<=track.pitSpan;s+=.5f){float v=track.pitOffset(track.pitEntry+s);tapered&=Math.Abs(v-prev)<.2f;prev=v;}
+    Check(tapered&&Math.Abs(track.pitOffset(track.pitEntry))<.001f&&Math.Abs(track.pitOffset(track.pitExit))<.001f,"pit branch tapers with no abrupt diagonal jump");
+    bool align=true;for(int i=0;i<12;i++){float box=track.PitBox(tuning,i,12);float d=track.pitEntry+box;
+        if(i<11)align&=Math.Abs(track.PitBox(tuning,i,11)-box)<.001f;
+        align&=Math.Abs(track.PitServiceLane(d,box)-18.2f)<.01f;
+    }Check(align,"12 fixed service box stations align for standard and custom roster");
+    int opportunities=0;bool noLate=true;
+    for(int i=0;i<24;i++)for(float d=0;d<track.length;d+=10){float w=FormationLap.WarmingLane(track,d,d,i,26);if(Math.Abs(w)>.03)opportunities++;if(d<track.length*.10||d>track.length*.85||Math.Abs(track.routeCurvature(d))>.0035f)noLate&=Math.Abs(w)<.001f;}
+    Check(opportunities>0&&noLate,"formation tyre weaving limited to eligible straights/windows");
+ }
+ static void LayoutChecks(){
+    foreach(var a in new[]{new[]{2400f,1080f,96,0,2304,1080},new[]{2400f,1080f,0,0,2304,1080},new[]{2200f,1080f,88,36,2024,1008},new[]{1440f,1080f,0,0,1440,1080},new[]{1920f,1080f,0,0,1920,1080}}){
+      var b=SafeLayout.Bounds(a[0],a[1],a[2],a[3],a[4],a[5]);
+      Check(b[0]*a[0]>=a[2]-.001f&&b[1]*a[1]>=a[3]-.001f&&b[2]*a[0]<=a[2]+a[4]+.001f&&b[3]*a[1]<=a[3]+a[5]+.001f,"safe interactive rectangle "+a[0]+"x"+a[1]+" inset "+a[2]);
+    }
+ }
  static void ManagedWeekendChecks(Track bh,SeasonRoster standard,SeasonRoster custom){
-    RouteMotionChecks(bh);
+    RouteMotionChecks(bh);SurfaceAndLayoutChecks(bh,standard.tuning);
     // Managed weekend: no automatic player laps, full session clock, category elimination and final grid.
     var first=new WeekendFlow(new Weekend(bh,57,true,standard)).OpenNext();
     var second=new WeekendFlow(new Weekend(bh,57,true,standard)).OpenNext();
@@ -104,12 +133,13 @@ static class Program {
       var managedRace=new RaceSim(bh,57,1,1,false,2026,field);managed.apply(managedRace);
       Check(managedRace.order.SequenceEqual(managed.grid),"managed qualifying grid carried to race "+field.carCount());
       var formation=new FormationLap(managedRace);var originalGrid=managedRace.cars.Select(c=>c.d).ToArray();var originalLanes=managedRace.cars.Select(c=>c.lane).ToArray();
-      var originalWear=managedRace.cars.Select(c=>c.wear).ToArray();bool separated=true,moved=false;
+      var originalWear=managedRace.cars.Select(c=>c.wear).ToArray();bool separated=true,moved=false,staggered=false;
       int formationTicks=0;while(!formation.Complete&&formationTicks++<5000){
         formation.Advance(.1f);moved|=formation.Progress>1000;
+        if(formation.Progress>bh.length-10&&!formation.Complete&&managedRace.cars.Any(c=>c.speed<.05f)&&managedRace.cars.Any(c=>c.speed>1))staggered=true;
         for(int i=1;i<managedRace.order.Length;i++)separated&=managedRace.cars[managedRace.order[i-1]].d>managedRace.cars[managedRace.order[i]].d;
       }
-      Check(formation.Complete&&moved&&separated&&formation.Elapsed>100,"formation lap travels circuit and preserves starting order "+field.carCount());
+      Check(formation.Complete&&moved&&separated&&formation.Elapsed>100&&staggered,"formation lap travels circuit and preserves starting order "+field.carCount());
       Check(managedRace.time==0&&managedRace.passes==0&&managedRace.cars.All(c=>c.lap==0&&c.stops==0&&c.speed==0)&&managedRace.cars.Select(c=>c.d).SequenceEqual(originalGrid)&&managedRace.cars.Select(c=>c.lane).SequenceEqual(originalLanes)&&managedRace.cars.Select(c=>c.wear).SequenceEqual(originalWear),"formation returns to grid without scoring or modifying race wear "+field.carCount());
       managedRace.tick(.1f);Check(managedRace.time>0&&managedRace.order.Distinct().Count()==field.carCount(),"race starts only after formation "+field.carCount());
     }
@@ -138,7 +168,23 @@ static class Program {
     Check(custom.sourceTeam(11).name=="Apex GP"&&custom.slotDriver(custom.playerSlot(0)).name=="A. Morgan","custom mapping");
     Check(Enumerable.Range(0,24).All(i=>custom.slotForSourceDriver(custom.sourceDriverIndex(i))==i),"round-trip stable slots");
     bool rejected=false;try{standard.withCustom(SeasonRoster.createCustom(tuning,"Apex GP","MER","30B49A","A. Morgan",2,"R. Silva",4));}catch(ArgumentException){rejected=true;}Check(rejected,"duplicate team code rejected");
-    MotionChecks();
+    MotionChecks();LayoutChecks();
+    if(args.Length>2&&args[1]=="--drive-only"){
+      var authored=new Track("bahrain",Data<VenueData>(args[2]),tuning.bahrainLine);
+      foreach(var roster in new[]{standard,custom})foreach(bool wet in new[]{false,true}){
+        var a=new RaceSim(authored,12,1,1,wet,42,roster);var b=new RaceSim(authored,12,1,1,wet,42,roster);bool valid=true,boxSeen=false;
+        int slot=roster.playerSlot(0);
+        for(int i=0;i<40000&&!a.complete;i++){
+          if(i==1500){a.callPit(slot);b.callPit(slot);}a.tick(.1f);b.tick(.1f);
+          valid&=a.cars.All(x=>float.IsFinite(x.d)&&float.IsFinite(x.lane)&&x.d>=x.prevD&&Math.Abs(x.lane-x.prevLane)<=.501f);
+          var z=a.cars[slot];if(z.pit==3&&z.speed==0&&Math.Abs(authored.wrap(z.d-authored.pitEntry)-authored.PitBox(tuning,slot/2,roster.teamCount()))<.25f)boxSeen=true;
+        }
+        string suffix=roster.carCount()+" wet="+wet;
+        Check(valid&&a.complete&&a.finished==roster.carCount()&&a.order.SequenceEqual(b.order)&&a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane).All(x=>x),"authored driving continuity/determinism "+suffix);
+        Check(boxSeen&&a.cars[slot].stops>0,"authored pit stops at marked box "+suffix);
+      }
+      Console.WriteLine("TOTAL PASS "+count);return;
+    }
     if(args.Length>1&&args[1]=="--managed-only"){
       ManagedWeekendChecks(ReadTrack(assets+"/tracks","bahrain",tuning.bahrainLine),standard,custom);
       if(args.Length>2)ManagedWeekendChecks(new Track("bahrain",Data<VenueData>(args[2]),tuning.bahrainLine),standard,custom);

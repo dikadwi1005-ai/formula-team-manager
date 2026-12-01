@@ -60,3 +60,4 @@ class Relief:
         q=p[:,[0,2]]
         slope=(self.height(q+side*3)-self.height(q-side*3))/6
         return np.degrees(np.arctan(np.tan(np.radians(-banks))+slope))
+

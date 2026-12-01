@@ -55,6 +55,8 @@ public sealed class RacingLine {
         measuredCenterLength=arc[denseCount];if(measuredCenterLength<=0)throw new ArgumentException("Degenerate path");
         int cursor=0;
         for(int i=0;i<count;i++){
+            // Authored height tiles share the exact nominal station grid; never reparameterize it.
+            if(track.AuthoredSurface&&count==track.n){center[i]=track.path[i];banks[i]=track.bank[i];continue;}
             float d=measuredCenterLength*i/count;
             while(cursor+1<denseCount&&arc[cursor+1]<d)cursor++;
             float u=(d-arc[cursor])/Math.Max(.0001f,arc[cursor+1]-arc[cursor]);var a=dense[cursor];var b=dense[cursor+1];

@@ -9,7 +9,7 @@ import json
 import math
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from bahrain_orientation import Relief, gltf_xyz, gltf_to_source
 from bahrain_access_roads import build_access_roads
 
@@ -60,6 +60,29 @@ def venue_texture(image,name):
             if r-l<=x1-x0-4 and b-t<=y1-y0-2:break
             size-=1
         dr.text(((x0+x1-r+l)/2-l,(y0+y1-b+t)/2-t),text,font=f,fill=color)
+    if name=="asphalt2-pits.png":
+        # The source repeated box texture does not match the managed team's actual stop stations.
+        # Keep outer edge markings, replace only the interior painted boxes with source asphalt.
+        y0,y1=int(h*.06),int(h*.37)
+        patch=im.crop((0,int(h*.48),w,int(h*.48)+(y1-y0)))
+        im.paste(patch,(0,y0))
+        return im,True
+    if name=="tr-curb-r.png":
+        # Preserve the source longitudinal paint pattern and authored UV, add surface ribs and aggregate.
+        im=im.resize((512,512),Image.Resampling.LANCZOS)
+        a=np.array(im,dtype=np.float32);yy,xx=np.indices((512,512))
+        noise=np.random.default_rng(26).normal(0,2.2,(512,512))
+        ribs=2.2*np.sin(2*np.pi*yy/32)+1.8*np.sin(2*np.pi*xx/64)
+        a[:,:,:3]=np.clip(a[:,:,:3]+(noise+ribs)[:,:,None],0,255)
+        return Image.fromarray(a.astype(np.uint8),"RGBA"),True
+    if name=="asphalt2-lines-grid.png":
+        # Remove the two repeated decorative grid marks while retaining actual road edge lines and asphalt.
+        for x0,y0,x1,y1 in ((.39,.56,.455,.84),(.83,.13,.885,.40)):
+            box=(int(x0*w),int(y0*h),int(x1*w),int(y1*h));dx=int(.22*w)
+            tile=im.crop((box[0]-dx,box[1],box[2]-dx,box[3]))
+            mask=Image.new("L",tile.size,255);border=ImageDraw.Draw(mask);border.rectangle((0,0,tile.width-1,tile.height-1),outline=0,width=3)
+            im.paste(tile,box,mask.filter(ImageFilter.GaussianBlur(1.2)))
+        return im,True
     if name in {"BannerTex10.png","BannerTex12.png","BannerTex1.png"}:
         # upper half is signage; the lower atlas contains frame and gantry components.
         band=int(h*.47)

@@ -123,7 +123,7 @@ public sealed class WeekendFlow {
             foreach(var other in cars)if(other.id!=c.id&&other.OnPitLane&&Math.Min(track.wrap(other.distance-start),track.wrap(start-other.distance))<7)return false;
             c.runs++;c.runLaps=0;c.box=false;c.wear=100;
             c.distance=start;c.renderDistance=c.previousRenderDistance=c.distance;
-            c.renderLane=c.previousRenderLane=track.pitOffset(c.distance);c.renderSpeed=c.previousRenderSpeed=c.renderLaneVelocity=c.previousRenderLaneVelocity=0;
+            c.renderLane=c.previousRenderLane=track.PitServiceLane(c.distance,c.pitBox);c.renderSpeed=c.previousRenderSpeed=c.renderLaneVelocity=c.previousRenderLaneVelocity=0;
             Begin(c,Phase.PitOut,Math.Max(1,(track.pitSpan-c.pitBox)/22.22f));return true;
         }
         public bool Box(int id){
@@ -230,7 +230,7 @@ public sealed class WeekendFlow {
                         if(delta>weekend.track.length*.5f)delta=0; // numerical boundary guard
                         c.renderDistance+=delta;c.renderSpeed=delta;
                     }
-                    c.renderLane=c.OnPitLane?weekend.track.pitOffset(c.distance):weekend.track.preferredLane(c.distance);
+                    c.renderLane=c.OnPitLane?weekend.track.PitServiceLane(c.distance,c.pitBox):weekend.track.preferredLane(c.distance);
                 }
                 // Use lane-separated presentation when timed-session traffic converges. The timed
                 // performance model remains separate from full race AI; pit-lane cars stay on pit route.
@@ -244,7 +244,9 @@ public sealed class WeekendFlow {
                     }
                     if(nearest>=0)target+=c.id<nearest?-1.8f:1.8f;
                     target=RaceSim.clamp(target,-track.width*.5f+1.25f,track.width*.5f-1.25f);
-                    c.renderLane=c.previousRenderLane+RaceSim.clamp(target-c.previousRenderLane,-2.2f,2.2f);
+                    float delta=target-c.previousRenderLane;float demand=RaceSim.clamp(delta*.65f,-2.2f,2.2f);
+                    float v=c.previousRenderLaneVelocity+RaceSim.clamp(demand-c.previousRenderLaneVelocity,-1.25f,1.25f);
+                    c.renderLane=c.previousRenderLane+(delta*v>=0&&Math.Abs(v)>Math.Abs(delta)?delta:v);
                 }
                 foreach(var c in cars)c.renderLaneVelocity=c.OnTrack?c.renderLane-c.previousRenderLane:0;
                 if(Remaining==0&&cars.All(c=>!c.OnTrack&&c.phase!=Phase.Garage))Finished=true;

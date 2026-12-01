@@ -9,7 +9,7 @@ public sealed partial class Pitwall {
     MenuCinematic menuFilm;Material menuGlass;Font menuFont,menuBold;RawImage menuVideo,menuTeamTile,menuRaceTile;Text menuLoadText;
     Action settingsReturn,venueReturn,creatorReturn;
     void CloseMainMenu(){
-        if(menuVideo){menuVideo.enabled=false;menuVideo.texture=null;}menuVideo=null;menuTeamTile=null;menuRaceTile=null;
+        if(menuVideo){menuVideo.enabled=false;menuVideo.texture=null;Destroy(menuVideo.gameObject);}menuVideo=null;menuTeamTile=null;menuRaceTile=null;
         if(menuFilm){menuFilm.gameObject.SetActive(false);Destroy(menuFilm.gameObject);}menuFilm=null;
         if(menuGlass)Destroy(menuGlass);menuGlass=null;menuLoadText=null;
     }
@@ -55,15 +55,14 @@ public sealed partial class Pitwall {
     }
     void MainMenu(){
         CloseMainMenu();DestroySessionWorld();if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
-        screen=Rect(safe,"Gridforge Title",0,0,W,H);menuFont=Resources.Load<Font>("Gridforge/Barlow-Medium");menuBold=Resources.Load<Font>("Gridforge/Barlow-SemiBold");if(!menuFont)menuFont=font;if(!menuBold)menuBold=menuFont;
+        if(fullBackdrop)fullBackdrop.SetActive(true);screen=Rect(safe,"Gridforge Title",0,0,W,H);menuFont=Resources.Load<Font>("Gridforge/Barlow-Medium");menuBold=Resources.Load<Font>("Gridforge/Barlow-SemiBold");if(!menuFont)menuFont=font;if(!menuBold)menuBold=menuFont;
         screen.GetComponentInParent<Canvas>().additionalShaderChannels|=AdditionalCanvasShaderChannels.TexCoord1|AdditionalCanvasShaderChannels.TexCoord2;
-        Block(screen,0,0,W,H,Ink);
-        var filmRect=Rect(screen,"Animated studio background",0,0,W,H);menuVideo=filmRect.gameObject.AddComponent<RawImage>();menuVideo.color=Color.white;menuVideo.raycastTarget=false;
+        var filmRect=Rect(fullRoot,"Full display studio background",0,0,W,H);filmRect.SetSiblingIndex(1);menuVideo=filmRect.gameObject.AddComponent<RawImage>();menuVideo.color=Color.white;menuVideo.raycastTarget=false;
         var photo=Resources.Load<Texture2D>("Gridforge/title-garage-069");if(photo)menuVideo.texture=photo;
         try{
             var color=Color.white;ColorUtility.TryParseHtmlString("#"+roster.sourceTeam(team).color,out color);
             menuFilm=new GameObject("Gridforge title cinema").AddComponent<MenuCinematic>();
-            menuFilm.Begin(quality,color,Screen.safeArea.width/Mathf.Max(1f,Screen.safeArea.height),message=>{if(menuLoadText)menuLoadText.text=message;RefreshMenuTiles();});
+            menuFilm.Begin(quality,color,Screen.width/Mathf.Max(1f,Screen.height),message=>{if(menuLoadText)menuLoadText.text=message;RefreshMenuTiles();});
             menuVideo.texture=menuFilm.SceneTexture;
             var source=Resources.Load<Material>("Gridforge/MenuGlass");
             if(source){menuGlass=new Material(source);menuGlass.SetTexture("_SceneTex",menuFilm.SceneTexture);}
@@ -98,7 +97,7 @@ public sealed partial class Pitwall {
         SmallGlass("CREDITS","people",239,176,TitleCredits);
         SmallGlass("MORE","info",433,152,()=>{settingsReturn=MainMenu;Settings();});
         menuLoadText=MenuText(screen,"",610,809,390,47,16,Muted);
-        MenuText(screen,"v0.6.9  /  GRIDFORGE",1330,839,236,42,16,Muted,TextAnchor.MiddleRight);
+        MenuText(screen,"v0.6.10  /  GRIDFORGE",1330,839,236,42,16,Muted,TextAnchor.MiddleRight);
     }
     void CareerPicker(bool startNew){
         NewPage(startNew?"NEW CAREER":"LOAD CAREER",startNew?"Select a team without a saved career":"Select your saved team");

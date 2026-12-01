@@ -11,11 +11,28 @@ public sealed class VehicleRig {
     }
     public readonly Wheel[] wheels=new Wheel[4];
     public Transform front,rear;Quaternion frontBase,rearBase;
-    public readonly float wheelbase,halfTrack,groundBind;
+    public readonly float wheelbase,halfTrack,groundBind,bodyLength,bodyWidth;
     public VehicleRig(GameObject prefab,Transform parent,string name){
         root=new GameObject(name).transform;root.SetParent(parent,false);
         var imported=UnityEngine.Object.Instantiate(prefab,root);imported.name="Preserved source model";
         var nodes=imported.GetComponentsInChildren<Transform>(true);
+        Transform fl=null,fr=null,rl=null,rr=null;
+        foreach(var n in nodes){if(n.name=="wheel_FL")fl=n;else if(n.name=="wheel_FR")fr=n;else if(n.name=="wheel_RL")rl=n;else if(n.name=="wheel_RR")rr=n;}
+        if(fl&&fr&&rl&&rr){
+            float frontZ=(root.InverseTransformPoint(fl.position).z+root.InverseTransformPoint(fr.position).z)*.5f;
+            float rearZ=(root.InverseTransformPoint(rl.position).z+root.InverseTransformPoint(rr.position).z)*.5f;
+            // Both source model families have the same metric frame before wheel pivots are built.
+            if(frontZ<rearZ)imported.transform.localRotation=Quaternion.Euler(0,180,0)*imported.transform.localRotation;
+            float wb=Mathf.Abs(frontZ-rearZ);
+            if(wb>1.7f&&wb<5f)imported.transform.localScale*=3.38f/wb;
+            Bounds bounds=CombinedBounds(imported);
+            if(bounds.size.x>.5f&&bounds.size.x<3.5f){
+                Vector3 scale=imported.transform.localScale;scale.x*=1.90f/bounds.size.x;imported.transform.localScale=scale;
+            }
+            bounds=CombinedBounds(imported);
+            Vector3 mid=root.InverseTransformPoint(bounds.center);imported.transform.localPosition-=new Vector3(mid.x,0,mid.z);
+        }
+        Bounds extent=CombinedBounds(imported);bodyLength=extent.size.z;bodyWidth=extent.size.x;
         foreach(var n in nodes){
             int k=Array.IndexOf(new[]{"wheel_FL","wheel_FR","wheel_RL","wheel_RR"},n.name);
             if(k>=0){
@@ -39,7 +56,12 @@ public sealed class VehicleRig {
         float f=(wheels[0].bindPosition.z+wheels[1].bindPosition.z)*.5f,r=(wheels[2].bindPosition.z+wheels[3].bindPosition.z)*.5f;
         wheelbase=Mathf.Abs(f-r);halfTrack=Mathf.Abs(wheels[0].bindPosition.x-wheels[1].bindPosition.x)*.5f;
         groundBind=0;for(int k=0;k<4;k++)groundBind+=(wheels[k].bindPosition.y-wheels[k].radius)*.25f;
-        if(wheelbase<1.8f||wheelbase>4.5f||halfTrack<.4f||halfTrack>1.2f)throw new InvalidOperationException("Car axle geometry invalid: "+prefab.name);
+        if(wheelbase<3.25f||wheelbase>3.47f||halfTrack<.4f||halfTrack>1.2f||bodyLength<4.5f||bodyLength>6.2f||bodyWidth<1.7f||bodyWidth>2.1f)throw new InvalidOperationException("Car axle geometry invalid: "+prefab.name);
+    }
+    static Bounds CombinedBounds(GameObject obj){
+        var rs=obj.GetComponentsInChildren<Renderer>(true);
+        if(rs.Length==0)throw new InvalidOperationException("Source car has no render geometry");
+        Bounds b=rs[0].bounds;for(int i=1;i<rs.Length;i++)b.Encapsulate(rs[i].bounds);return b;
     }
     static Color Hex(string code){ColorUtility.TryParseHtmlString("#"+code,out var c);return c;}
     public void Paint(Color color,string teamId=""){

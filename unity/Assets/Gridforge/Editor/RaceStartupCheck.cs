@@ -82,7 +82,7 @@ public static class RaceStartupCheck {
             Require(yields>=roster.carCount(),"non-staged grid creation");
             for(int i=0;i<roster.carCount();i++){
                 var rig=world.Rig(i);Require(rig!=null&&rig.root&&rig.root.GetComponentsInChildren<Renderer>(true).Length>4,"car renderers missing");
-                Require(rig.wheels.Length==4&&rig.wheelbase>1.8f,"invalid wheel geometry");
+                Require(rig.wheels.Length==4&&Mathf.Abs(rig.wheelbase-3.38f)<.12f&&rig.bodyLength>4.5f&&rig.bodyLength<6.2f&&Mathf.Abs(rig.bodyWidth-1.9f)<.2f,"invalid metric wheel/body geometry");
                 for(int k=0;k<4;k++){
                     var w=rig.wheels[k];Require(w.mesh.parent==w.spin&&w.spin.parent==w.steer&&w.steer.parent==rig.root,"wheel hierarchy disconnected");
                     var before=w.spin.localPosition;
@@ -101,7 +101,11 @@ public static class RaceStartupCheck {
                 float[] fov={look.camera.tracksideFov,look.camera.chaseFov,look.camera.onboardFov,look.camera.aerialFov};
                 for(int mode=0;mode<4;mode++){
                     world.UpdateWorld(1f);
-                    Require(Mathf.Abs(camera.fieldOfView-fov[mode])<.01f,"Bahrain camera FOV "+mode+" mismatch");
+                    Require(mode==0?(camera.fieldOfView>=18&&camera.fieldOfView<=54):Mathf.Abs(camera.fieldOfView-fov[mode])<.01f,"Bahrain camera FOV "+mode+" mismatch");
+                    if(mode==0){
+                        var before=camera.transform.position;
+                        world.UpdateWorld(.95f);Require(Vector3.Distance(before,camera.transform.position)<.001f,"stationary broadcast camera moved on unchanged shot");
+                    }
                     world.CycleCamera();
                 }
                 Require(Mathf.Abs(RenderSettings.fogEndDistance-BahrainLook.Blend(look.dry.fogEnd,look.wet.fogEnd,race.wetness))<.1f,"Bahrain weather visibility mismatch");
@@ -124,6 +128,11 @@ public static class RaceStartupCheck {
             for(int i=0;i<6000&&!formation.Complete;i++){formation.Advance(.1f);if(i%100==0)world.UpdateWorld(1f);}
             Require(formation.Complete&&race.time==0&&race.order.SequenceEqual(initialOrder)&&race.cars.Select(c=>c.d).SequenceEqual(initialDistances),"formation failed to restore starting grid");
             world.UpdateWorld(1f);
+            foreach(var c in race.cars){
+                var rig=world.Rig(c.id);var pGrid=track.SurfacePoint(c.d,c.lane);
+                Require(Vector2.Distance(new Vector2(rig.root.position.x,rig.root.position.z),new Vector2(pGrid.x,pGrid.z))<.02f,"car not at geometry-matched grid station");
+            }
+            world.Opening(0);world.Opening(.55f);world.Opening(1);world.UpdateWorld(1);
             Debug.Log("PASS formation lap world updates: "+track.key+" / "+roster.carCount()+" cars");
             wk.update(race);race.tick(.1f);world.UpdateWorld(1f);
             var p=camera.transform.position;

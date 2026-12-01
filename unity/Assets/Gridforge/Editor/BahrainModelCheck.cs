@@ -37,6 +37,7 @@ public static class BahrainModelCheck {
                 var col=filter.gameObject.AddComponent<MeshCollider>();col.sharedMesh=filter.sharedMesh;
                 if(main)road.Add(col);if(side)pit.Add(col);
             }
+            if(!track.AuthoredSurface||track.data.grid==null||track.data.grid.Length!=4||!filters.Any(f=>f.name.Contains("GridPaint_24"))||!filters.Any(f=>f.name.Contains("PitBoxPaint_12")))throw new InvalidOperationException("Geometry matched grid or surface atlas missing");
             if(road.Count==0||pit.Count==0||filters.Length<60)throw new InvalidOperationException("Incomplete authored circuit import");
             int normalMeshes=filters.Count(f=>f.sharedMesh&&f.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Tangent)&&(f.name.StartsWith("Road_")||f.sharedMesh.name.StartsWith("Road_")));
             if(!filters.Any(f=>f.name.StartsWith("Road_")&&f.sharedMesh&&f.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color)))throw new InvalidOperationException("Bahrain baked pavement lighting missing");
@@ -56,14 +57,18 @@ public static class BahrainModelCheck {
             float[] lanes={0f,-track.racingLine.laneLimit,track.racingLine.laneLimit};
             for(float d=0;d<track.length;d+=4){
                 foreach(float lane in lanes){
-                    count++;if(Blocked(track.lanePoint(d,lane)))obstructions++;if(!Hit(track.lanePoint(d,lane),road)){miss++;if(miss<6)Debug.LogError("Bahrain road mismatch at "+d+"m lane "+lane);}
+                    count++;if(Blocked(track.lanePoint(d,lane)))obstructions++;if(!Hit(track.SurfacePoint(d,lane),road)){miss++;if(miss<6)Debug.LogError("Bahrain road mismatch at "+d+"m lane "+lane);}
                 }
             }
             if(miss!=0)throw new InvalidOperationException("Bahrain road mesh: "+miss+"/"+count+" samples failed; worst height "+worst);
             int pc=0,pm=0;
             var paved=road.Concat(pit).ToArray();
             for(float d=0;d<track.pitSpan;d+=4){
-                float along=track.pitEntry+d;pc++;if(Blocked(track.lanePoint(along,track.pitOffset(along))))obstructions++;if(!Hit(track.lanePoint(along,track.pitOffset(along)),paved)){pm++;if(pm<6)Debug.LogError("Bahrain pit mismatch "+along);}
+                float along=track.pitEntry+d;pc++;if(Blocked(track.lanePoint(along,track.pitOffset(along))))obstructions++;if(!Hit(track.SurfacePoint(along,track.pitOffset(along)),paved)){pm++;if(pm<6)Debug.LogError("Bahrain pit mismatch "+along);}
+            }
+            for(int i=0;i<12;i++){
+                float box=track.PitBox(tuning,i,12),d=track.pitEntry+box;
+                var p=track.SurfacePoint(d,track.PitServiceLane(d,box));if(Blocked(p)||!Hit(p,paved))throw new InvalidOperationException("Pit service marker off real pavement "+i);
             }
             if(pm!=0)throw new InvalidOperationException("Bahrain pit mesh: "+pm+"/"+pc+" samples failed");
             if(obstructions!=0)throw new InvalidOperationException("Bahrain architecture encroaches on "+obstructions+" car-path samples");

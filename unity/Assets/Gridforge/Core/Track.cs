@@ -2,17 +2,22 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 namespace Gridforge.Core {
-[Serializable] public sealed class VenueData {public string key,name,location,country,style;public float length,width;public int laps;public bool survey;public float[] path,banks,pit,pitBoxes;public TerrainData terrain;}
+[Serializable] public sealed class VenueData {public string key,name,location,country,style;public float length,width;public int laps;public bool survey;public float[] path,banks,pit,pitBoxes,grid,pitDrive,floodlights;public float surfaceMinLane,surfaceLaneStep;public int surfaceLaneCount;public string surfaceHeights;public TerrainData terrain;}
 [Serializable] public sealed class TerrainData {public float x,y,step;public int nx,ny;public string h;}
 [Serializable] public sealed class CalendarData {public VenueData[] venues;}
 public struct Point3 {public float x,y,z;public Point3(float x,float y,float z){this.x=x;this.y=y;this.z=z;}}
 public sealed class Track {
     public readonly string key,name,location,country,style;public readonly float length,width,pitEntry,pitExit,pitSpan,pitSide;public readonly int laps,n;public readonly bool surveyed;
-    public readonly Point3[] path;public readonly float[] bank,speedProfile,curvature;public readonly VenueData data;public readonly RacingLine racingLine;
+    public readonly Point3[] path;public readonly float[] bank,speedProfile,curvature;public readonly VenueData data;public readonly RacingLine racingLine;readonly short[] surface;public bool AuthoredSurface=>surface!=null;
     public Track(string key,VenueData v,RacingLineTuning lineTuning=null){
         data=v;this.key=key;name=v.name;location=v.location;country=v.country;style=v.style;length=v.length;width=v.width;laps=v.laps;surveyed=v.survey;
         n=v.path.Length/3;if(n<5||v.banks.Length!=n||length<=0||width<=0||v.pit.Length<3)throw new ArgumentException("Venue data");
         path=new Point3[n];for(int i=0;i<n;i++)path[i]=new Point3(v.path[3*i],v.path[3*i+2],-v.path[3*i+1]);bank=v.banks;pitSide=v.pit[0];pitEntry=v.pit[1];pitExit=v.pit[2];pitSpan=wrap(pitExit-pitEntry);
+        if(v.surfaceLaneCount>0&&!string.IsNullOrEmpty(v.surfaceHeights)){
+            var bytes=Convert.FromBase64String(v.surfaceHeights);
+            if(v.surfaceLaneStep<=0||bytes.Length!=n*v.surfaceLaneCount*2)throw new ArgumentException("Invalid authored surface atlas");
+            surface=new short[n*v.surfaceLaneCount];for(int i=0;i<surface.Length;i++)surface[i]=(short)(bytes[i*2]|bytes[i*2+1]<<8);
+        }
         speedProfile=new float[n];curvature=new float[n];float ds=length/n;
         for(int i=0;i<n;i++){var a=path[(i+n-2)%n];var b=path[i];var c=path[(i+2)%n];float ax=b.x-a.x,az=b.z-a.z,bx=c.x-b.x,bz=c.z-b.z;curvature[i]=(float)Math.Atan2(ax*bz-az*bx,ax*bx+az*bz)/(2*ds);speedProfile[i]=Math.Min(94f,(float)Math.Sqrt(24f/Math.Max(.0025f,Math.Abs(curvature[i]))));}
         for(int q=0;q<2;q++)for(int i=n-1;i>=0;i--)speedProfile[i]=Math.Min(speedProfile[i],(float)Math.Sqrt(speedProfile[(i+1)%n]*speedProfile[(i+1)%n]+30f*ds));
@@ -28,7 +33,33 @@ public sealed class Track {
     public float preferredLane(float d)=>racingLine!=null?racingLine.PreferredLane(d):RaceSim.clamp(routeCurvature(d)*145,-2.5f,2.5f);
     public float motionYaw(float d,float lane,float slope)=>racingLine!=null?racingLine.MotionYaw(d,lane,slope):yaw(d);
     public bool straight(float d)=>speed(d)>78&&speed(d+65)>78&&Math.Abs(routeCurvature(d))<.0038f;
-    public float PitBox(GridTuning tuning,int team,int count){if(data.pitBoxes==null||data.pitBoxes.Length!=2)return GridGeometry.pitBox(tuning,pitSpan,team,count);float first=data.pitBoxes[0],last=data.pitBoxes[1],d=first+(last-first)*team/Math.Max(1,count-1);if(first<0||last>=pitSpan||last<=first||team<0||team>=count)throw new ArgumentException("Authored pit box geometry");return d;}
-    public float pitOffset(float d){float p=wrap(d-pitEntry);if(p>pitSpan)return 0;float f=Math.Min(1,Math.Min(p/75,(pitSpan-p)/75));return pitSide*(width*.5f+4.3f)*Math.Max(0,f);}
+    public float PitBox(GridTuning tuning,int team,int count){if(data.pitBoxes==null||data.pitBoxes.Length!=2)return GridGeometry.pitBox(tuning,pitSpan,team,count);float first=data.pitBoxes[0],last=data.pitBoxes[1],d=first+(last-first)*team/Math.Max(1,(data.pitDrive!=null?12:count)-1);if(first<0||last>=pitSpan||last<=first||team<0||team>=count)throw new ArgumentException("Authored pit box geometry");return d;}
+    public float GridDistance(GridTuning tuning,int slot)=>data.grid!=null&&data.grid.Length==4?data.grid[0]-slot*data.grid[1]:GridGeometry.distance(tuning,slot);
+    public float GridLane(GridTuning tuning,int slot)=>data.grid!=null&&data.grid.Length==4?data.grid[2]*data.grid[3]*(slot%2==0?1:-1):GridGeometry.lane(tuning,slot);
+    public float GridSpacing(GridTuning tuning)=>data.grid!=null&&data.grid.Length==4?data.grid[1]:tuning.gridSpacing;
+    public static float Smooth01(float a){a=RaceSim.clamp(a,0,1);return a*a*(3-2*a);}
+    public float pitOffset(float d){
+        float p=wrap(d-pitEntry);if(p>pitSpan)return 0;
+        if(data.pitDrive!=null&&data.pitDrive.Length==5)return pitSide*data.pitDrive[0]*Math.Min(Smooth01(p/data.pitDrive[1]),Smooth01((pitSpan-p)/data.pitDrive[2]));
+        float f=Math.Min(1,Math.Min(p/75,(pitSpan-p)/75));return pitSide*(width*.5f+4.3f)*Math.Max(0,f);
+    }
+    public float PitServiceLane(float d,float box){
+        float lane=pitOffset(d);if(data.pitDrive==null||data.pitDrive.Length!=5)return lane;
+        float delta=wrap(d-pitEntry)-box;float blend=1-Smooth01(Math.Abs(delta)/data.pitDrive[4]);
+        return lane+(pitSide*data.pitDrive[3]-lane)*blend;
+    }
+    public Point3 SurfacePoint(float d,float lane){
+        var p=lanePoint(d,lane);
+        if(surface==null)return p;
+        float f=index(d),q=(lane-data.surfaceMinLane)/data.surfaceLaneStep;
+        int i=(int)f,j=(int)Math.Floor(q),count=data.surfaceLaneCount;
+        if(j<0||j>=count-1)return p;
+        int i2=(i+1)%n;float u=f-i,v=q-j;
+        short a=surface[i*count+j],b=surface[i2*count+j],c=surface[i*count+j+1],e=surface[i2*count+j+1];
+        // Do not blend a missing/off-road sample into the height. Renormalize valid weights.
+        float h=0,w=0;void Add(short z,float weight){if(z==32767)return;h+=z*weight;w+=weight;}
+        Add(a,(1-u)*(1-v));Add(b,u*(1-v));Add(c,(1-u)*v);Add(e,u*v);
+        if(w>.01f)p.y=h/w*.001f;return p;
+    }
 }
 }
