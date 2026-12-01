@@ -1,11 +1,11 @@
 {
-  "asOf": "2026-11-30T17:04:03.835Z",
+  "asOf": "2026-12-01T00:33:14.149Z",
   "source": "snapshot",
   "repo": "dikadwi1005-ai/formula-team-manager",
   "run": {
     "id": 46464180615,
-    "status": "in_progress",
-    "conclusion": null,
+    "status": "completed",
+    "conclusion": "success",
     "head_sha": "8053c3f847bef8133441f70c03f168af1b034819",
     "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46464180615"
   },
@@ -65,8 +65,8 @@
     {
       "id": 142008588324,
       "name": "Unity 6 Android ARM64",
-      "status": "in_progress",
-      "conclusion": null,
+      "status": "completed",
+      "conclusion": "success",
       "run_id": 46464180615,
       "logs_url": null,
       "steps": [
@@ -96,27 +96,47 @@
         },
         {
           "name": "Run game-ci/unity-builder@v4",
-          "status": "in_progress",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "number": 5
         },
         {
           "name": "Publish Unity APK only after actual build",
-          "status": "pending",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "number": 6
         },
         {
           "name": "Post Run actions/checkout@v5",
-          "status": "pending",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "number": 12
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13
         }
       ]
     }
   ],
-  "artifacts": [],
+  "artifacts": [
+    {
+      "id": 15403180634,
+      "name": "gridforge-unity-android-0.6.0",
+      "size_in_bytes": 27458134,
+      "created_at": "2026-11-30T17:07:49Z",
+      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46464180615/artifacts/15403180634"
+    }
+  ],
   "commits": [
+    {
+      "sha": "de56de140126855d3e52c325462eaa9f5d009e16",
+      "message": "feat(monitor): add private development progress and asset dashboard",
+      "created_at": "2026-11-30T17:04:14Z",
+      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/commit/de56de140126855d3e52c325462eaa9f5d009e16"
+    },
     {
       "sha": "a67200b7599ce2f4164d72ad26bf356766fe5537",
       "message": "docs: require circuit-by-circuit simulation and device acceptance",
@@ -152,6 +172,12 @@
       "message": "feat(native): add 24-car custom team grid, save v2 and profiler",
       "created_at": "2026-11-30T15:54:24Z",
       "url": "https://github.com/dikadwi1005-ai/formula-team-manager/commit/41805bf998ad35b7ed4880cc22dea371124dc06d"
+    },
+    {
+      "sha": "6363c08205fa169aa5a500b0e3f5d535d3db38ee",
+      "message": "docs: specify 24-car grid, team identity and safe career migration",
+      "created_at": "2026-11-30T15:40:09Z",
+      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/commit/6363c08205fa169aa5a500b0e3f5d535d3db38ee"
     }
   ],
   "inventory": [],
@@ -1647,11 +1673,5 @@
         }
       ]
     }
-  ],
-  "compilerObservation": {
-    "completed": 48,
-    "total": 301,
-    "description": "Observasi log Bee terakhir dari sesi pemeriksaan, bukan data live",
-    "runId": 46464180615
-  }
+  ]
 }
