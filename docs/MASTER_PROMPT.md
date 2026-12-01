@@ -12,15 +12,15 @@ Pelajari repo dulu sebelum menulis apa pun. Jika kamu tidak bisa membaca repo la
 TUJUAN
 Ubah proyek ini menjadi game manajemen F1 musim 2026 yang mengejar kedalaman sistem manajemen balap F1 Manager 2024 (Frontier) dalam GAMEPLAY dengan desain dan aset independen: sistem, angka, alur menu, dan rasa bermain. Data musim 2026 (tim, pembalap, regulasi 2026: active aero, tanpa DRS, tenaga listrik lebih besar, mode boost/overtake) menggantikan data 2024.
 
-TARGET PERANGKAT (WAJIB TERUKUR)
-- POCO F3 (Snapdragon 870, Adreno 650). Target: 60 fps stabil di preset Balanced saat race 22 mobil, menu manajemen 60 fps, tanpa panas berlebihan.
-- Setiap modul baru harus dilengkapi anggaran performa (CPU ms per frame, alokasi memori per frame = 0 di loop race, jumlah draw call) dan overlay profiler di dalam game yang menampilkan FPS, frame time p95, dan memori, supaya saya bisa mengukur sendiri di HP.
+PRIORITAS KUALITAS (KEPUTUSAN PEMILIK TERBARU 1 DESEMBER 2026)
+- Akurasi visual, detail, perilaku mobil dan kedalaman simulasi adalah prioritas utama. RAM, target FPS spesifik POCO F3, CPU ms/frame, draw call dan anggaran memori tidak menjadi gate desain maupun penerimaan tahap. Jangan menyederhanakan fitur/aset hanya demi target performa.
+- Pertahankan dukungan Android ARM64 dan profiler/preset yang sudah ada; pengukuran performa bersifat opsional, bukan pekerjaan atau penghalang tahap. Prioritaskan game berjalan benar dan dapat diuji.
 - Simulasi (logika) dipisah dari render. Logika simulasi harus deterministik dengan seed dan jalan tanpa UnityEngine (bisa di-test .NET).
 - Semua tool gratis. Tidak butuh internet saat bermain. Save punya nomor versi + migrasi supaya save lama tidak rusak.
 
 ATURAN MUTLAK
 1. Dilarang menyederhanakan, memotong, atau mengganti fitur dengan placeholder, "TODO", "nanti", "sisanya sama". Jika saya minta fitur X, X harus berfungsi penuh sesuai REGISTER KEBUTUHAN di bawah.
-2. Dilarang diam-diam mengurangi kualitas. Jika sesuatu tidak mungkin (batas HP, lisensi, waktu), katakan terus terang di awal, beri alternatif, lalu TUNGGU persetujuan saya.
+2. Dilarang diam-diam mengurangi kualitas. Jika sesuatu tidak mungkin (lisensi, waktu, kompatibilitas teknis yang benar-benar menghalangi), katakan terus terang di awal, beri alternatif, lalu TUNGGU persetujuan saya. Jangan menurunkan akurasi demi target FPS/RAM.
 3. Dilarang mengubah keputusan yang sudah saya setujui. Dilarang mengganti engine, bahasa, atau arsitektur besar tanpa izin.
 4. Dilarang merusak fitur yang sudah jalan. Setiap perubahan harus mempertahankan semua test lama (:core:test) dan menambah test C# yang relevan.
 5. Dilarang bertanya basa-basi. Informasi kurang -> ambil asumsi paling masuk akal, tulis asumsinya, lanjut. Bertanya hanya jika benar-benar buntu.
@@ -72,12 +72,12 @@ ARSITEKTUR (WAJIB)
 CARA KERJA (URUTAN WAJIB)
 TAHAP 0 - AUDIT: baca repo, lalu buat tabel GAP: untuk setiap ID di REGISTER, tulis status (ADA-PENUH / ADA-SEBAGIAN / TIDAK ADA), file yang relevan, dan apa yang kurang. Tambahkan rencana pemecahan PitwallGame. Berhenti dan tunggu persetujuan saya.
 TAHAP 1 - SPESIFIKASI: untuk sistem yang akan dikerjakan, tulis rumus konkret (contoh: waktu lap, degradasi ban, peluang overtaking, biaya riset, formula negosiasi kontrak) dengan angka awal, struktur data, dan acceptance test. Berhenti dan tunggu persetujuan saya.
-TAHAP 2..N - IMPLEMENTASI: urutan prioritas yang kamu usulkan di Tahap 0 (saya setujui), satu tahap = satu kelompok ID yang kecil. Isi tiap tahap: (a) ringkasan, (b) file lengkap, (c) test baru dan perintah menjalankannya, (d) cara saya mengecek di POCO F3, (e) LAPORAN KEPATUHAN.
+TAHAP 2..N - IMPLEMENTASI: urutan prioritas yang kamu usulkan di Tahap 0 (saya setujui), satu tahap = satu kelompok ID yang kecil. Isi tiap tahap: (a) ringkasan, (b) file lengkap, (c) test baru dan perintah menjalankannya, (d) cara saya mengecek fungsi dan kualitas visual di APK, (e) LAPORAN KEPATUHAN.
 
 FORMAT LAPORAN KEPATUHAN (WAJIB DI AKHIR SETIAP JAWABAN)
 - Tabel: ID | status (DONE / PARTIAL / NOT DONE) | bukti (nama test atau cara cek) | yang masih kurang.
 - Daftar fitur yang kamu pangkas atau sederhanakan (tulis "tidak ada" hanya jika benar-benar tidak ada).
-- Dampak ke performa (perkiraan ms/frame dan memori) dan apakah target 60 fps terancam.
+- Kesesuaian visual dan perilaku dengan referensi; sebutkan kesenjangan yang masih terukur. FPS/RAM bukan syarat penerimaan.
 - Risiko ke fitur lama.
 
 PERBAIKAN BUG
@@ -87,4 +87,4 @@ Mulai dari TAHAP 0 sekarang.
 
 Keputusan pemilik 1 Desember 2026: hilangkan Sepang dari kalender/pemilihan/paket aset Unity; tampilkan nama sirkuit (Bahrain International Circuit), bukan kota/lokasi Sakhir. Pertahankan poin, finansial, progres riset dan save lama melalui migrasi 25→24, tanpa menyatakan daftar yang tersisa identik dengan kalender resmi 2026.
 
-Keputusan pemilik 1 Desember 2026: ukuran instalasi akhir sampai kisaran 4–5 GB dapat diterima untuk kualitas visual, bukan batas RAM runtime atau jaminan FPS. Prioritaskan model 3D siap pakai buatan kreator independen dengan detail lingkungan sirkuit nyata; jangan mengganti dengan lintasan prosedural jika ada aset yang sesuai. Muat hanya venue aktif dan aset mobil yang diperlukan, gunakan LOD/tekstur teroptimasi tanpa mengurangi mutu Ultra secara diam-diam; target POCO F3 Balanced 60 FPS tetap harus diuji. Tidak ada otorisasi pembelian aset berbayar.
+Keputusan pemilik 1 Desember 2026: ukuran instalasi akhir sampai kisaran 4–5 GB dapat diterima untuk kualitas visual. Prioritaskan model 3D siap pakai buatan kreator independen dengan detail lingkungan sirkuit nyata; jangan mengganti dengan lintasan prosedural jika ada aset yang sesuai. Muat venue aktif dan aset yang diperlukan tanpa menurunkan detail demi target RAM/FPS. Tidak ada otorisasi pembelian aset berbayar. Keputusan pemilik terbaru: jangan menjadikan target FPS/RAM POCO F3 sebagai fokus atau batas kualitas.
