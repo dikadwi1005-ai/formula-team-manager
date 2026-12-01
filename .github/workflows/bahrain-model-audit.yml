@@ -1,0 +1,74 @@
+name: Bahrain authored track source audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/bahrain-model-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Acquire original author files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audit
+          curl --fail --location --retry 2 --max-time 180 --max-filesize 524288000 -o audit/Dilmun.zip 'https://sourceforge.net/p/speed-dreams/discussion/tracks/thread/4365857cc3/bba2/attachment/Dilmun.zip'
+          curl --fail --location --retry 2 --max-time 180 --max-filesize 524288000 -o audit/Dilmun.blend 'https://sourceforge.net/p/speed-dreams/discussion/tracks/thread/4365857cc3/f64f/06ef/attachment/Dilmun.blend'
+          sha256sum audit/Dilmun.zip audit/Dilmun.blend | tee audit/SHA256SUMS
+      - name: Validate archive inventory without executing content
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import collections, json, pathlib, stat, zipfile
+          archive = pathlib.Path('audit/Dilmun.zip')
+          assert zipfile.is_zipfile(archive), 'Expected author ZIP, got another format'
+          with open('audit/Dilmun.blend', 'rb') as handle:
+              header = handle.read(12)
+          assert header.startswith((b'BLENDER', b'\x1f\x8b', b'\x28\xb5\x2f\xfd')), 'Expected Blender source'
+          with zipfile.ZipFile(archive) as z:
+              entries = z.infolist()
+              assert entries, 'Empty archive'
+              for entry in entries:
+                  p = pathlib.PurePosixPath(entry.filename.replace('\\', '/'))
+                  assert not p.is_absolute() and '..' not in p.parts and not any(':' in part for part in p.parts), f'Unsafe member: {entry.filename}'
+                  assert not stat.S_ISLNK(entry.external_attr >> 16), 'Unexpected symbolic link'
+              size = sum(i.file_size for i in entries)
+              assert size <= 2_000_000_000, 'Unexpected expanded archive size'
+              assert z.testzip() is None, 'Corrupt archive member'
+              files = [i for i in entries if not i.is_dir()]
+              counts = dict(collections.Counter(pathlib.PurePosixPath(i.filename).suffix.lower() for i in files))
+              assert any(k in counts for k in ('.ac', '.acc', '.blend', '.obj', '.glb')), 'No 3D model found'
+              report = {'title':'Dilmun (Grand Prix of Bahrain)', 'author':'Peter Collings', 'source':'https://sourceforge.net/p/speed-dreams/discussion/tracks/thread/4365857cc3/', 'license':'Free Art License', 'license_url':'https://artlibre.org/licence/lal/en/', 'archive_bytes':archive.stat().st_size, 'expanded_bytes':size, 'file_types':counts, 'files':[{'path':i.filename,'bytes':i.file_size} for i in files]}
+              pathlib.Path('audit/inventory.json').write_text(json.dumps(report, indent=2))
+              print(json.dumps({k:v for k,v in report.items() if k!='files'}, indent=2))
+              for i in files:
+                  if pathlib.PurePosixPath(i.filename).suffix.lower() in ('.ac','.acc','.blend','.xml','.txt','.md','.license','.obj','.png','.jpg','.jpeg'):
+                      print(f'{i.file_size:>10} {i.filename}')
+              for i in files:
+                  if i.file_size <= 100000 and any(term in pathlib.PurePosixPath(i.filename).name.lower() for term in ('license','copyright','readme')):
+                      print(f'--- {i.filename} ---')
+                      print(z.read(i).decode('utf-8',errors='replace')[:12000])
+          PY
+      - name: Attach author attribution and separate source archive
+        shell: bash
+        run: |
+          cat > audit/ATTRIBUTION.txt <<'EOF'
+          Dilmun (Grand Prix of Bahrain), Peter Collings, March 2023.
+          Original author distribution and source files:
+          https://sourceforge.net/p/speed-dreams/discussion/tracks/thread/4365857cc3/
+          Copyleft artwork: Free Art License. Terms:
+          https://artlibre.org/licence/lal/en/
+          This archive preserves the upstream files unmodified; game integration not yet performed.
+          EOF
+      - name: Upload audited source and manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: bahrain-dilmun-author-source
+          path: audit/
+          if-no-files-found: error
+          retention-days: 90
