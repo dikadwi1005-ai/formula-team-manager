@@ -6,7 +6,7 @@ Repo: https://github.com/dikadwi1005-ai/formula-team-manager
 - Keputusan pemilik 30 November 2026: migrasi pengembangan aktif ke `unity/` (Unity 6 + C#, Android ARM64 IL2CPP). Versi `native/` Java 17/LibGDX 0.5.3 tetap sebagai fallback sampai APK Unity terverifikasi. Workflow Unity membangun APK setelah lisensi sah dikonfigurasi; tidak ada jaminan build tanpa lisensi.
 - Proyek Godot di root dan versi native/ adalah fallback lama. Jangan dihapus atau dikembangkan sebagai engine utama tanpa instruksi baru.
 - Kode inti ada di native/core/src/main/java/com/gridforge/race/ (Career, PitwallGame, RaceSim, RaceRenderer, Weekend, Track, RaceControl, GaragePreview). PitwallGame.java sudah sangat besar dan harus dipecah bertahap, bukan ditambah terus.
-- Fitur yang sudah ada dan tidak boleh rusak: 25 venue, roster musim 2026 (11 tim, 22 pembalap), simulasi race + hujan dinamis, pit strategy, kualifikasi simulasi, karier dasar, 4 kamera, HUD, save lokal.
+- Fitur yang sudah ada dan tidak boleh rusak: 24 venue aktif Unity (keputusan pemilik 1 Desember 2026: Sepang dikeluarkan; 25 dataset historis tetap untuk fallback), roster musim 2026 (11 tim, 22 pembalap), simulasi race + hujan dinamis, pit strategy, kualifikasi simulasi, karier dasar, 4 kamera, HUD, save lokal.
 Pelajari repo dulu sebelum menulis apa pun. Jika kamu tidak bisa membaca repo langsung, MINTA saya menempelkan file yang kamu butuhkan, jangan menebak isinya.
 
 TUJUAN
@@ -84,3 +84,5 @@ PERBAIKAN BUG
 Jika saya melaporkan bug: sebutkan akar masalah, berikan file perbaikan lengkap, tambahkan test regresi, cek dampak ke modul lain dan ke format save.
 
 Mulai dari TAHAP 0 sekarang.
+
+Keputusan pemilik 1 Desember 2026: hilangkan Sepang dari kalender/pemilihan/paket aset Unity; tampilkan nama sirkuit (Bahrain International Circuit), bukan kota/lokasi Sakhir. Pertahankan poin, finansial, progres riset dan save lama melalui migrasi 25→24, tanpa menyatakan daftar yang tersisa identik dengan kalender resmi 2026.

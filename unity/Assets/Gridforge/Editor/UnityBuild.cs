@@ -8,6 +8,7 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using Gridforge.Core;
 
 namespace Gridforge.Editor {
 public static class UnityBuild {
@@ -18,11 +19,17 @@ public static class UnityBuild {
         string source=Path.GetFullPath(Path.Combine(Application.dataPath,"../../assets"));
         if(!Directory.Exists(source))throw new DirectoryNotFoundException(source);
         Directory.CreateDirectory(ResourceRoot+"/Tracks");Directory.CreateDirectory("Assets/Generated");
-        foreach(var path in Directory.GetFiles(Path.Combine(source,"tracks"),"*.venue.track")){
-            string key=Path.GetFileName(path).Replace(".venue.track","");
-            using var input=File.OpenRead(path);using var zip=new GZipStream(input,CompressionMode.Decompress);using var output=File.Create(ResourceRoot+"/Tracks/"+key+".json");zip.CopyTo(output);
+        var legacy=JsonUtility.FromJson<CalendarData>("{\"venues\":"+File.ReadAllText(source+"/tracks/calendar.track")+"}");
+        var active=ActiveCalendar.FromLegacy(legacy.venues);
+        // Only active venue data is copied into the Android Resources folder.
+        var excluded=ResourceRoot+"/Tracks/"+ActiveCalendar.ExcludedVenue+".json";
+        if(File.Exists(excluded))File.Delete(excluded);
+        if(File.Exists(excluded+".meta"))File.Delete(excluded+".meta");
+        foreach(var venue in active){
+            string path=Path.Combine(source,"tracks",venue.key+".venue.track");
+            using var input=File.OpenRead(path);using var zip=new GZipStream(input,CompressionMode.Decompress);using var output=File.Create(ResourceRoot+"/Tracks/"+venue.key+".json");zip.CopyTo(output);
         }
-        File.WriteAllText(ResourceRoot+"/calendar.json","{\"venues\":"+File.ReadAllText(source+"/tracks/calendar.track")+"}");
+        File.WriteAllText(ResourceRoot+"/calendar.json",JsonUtility.ToJson(new CalendarData{venues=active}));
         foreach(string n in new[]{"season-2026.json","grid-tuning.json"})File.Copy(source+"/data/"+n,ResourceRoot+"/"+n,true);
         foreach(string n in new[]{"f226_active.glb","rb22_active.glb"})File.Copy(source+"/native/"+n,ResourceRoot+"/"+n,true);
         foreach(var path in Directory.GetFiles(source+"/fonts","*.ttf"))File.Copy(path,ResourceRoot+"/"+Path.GetFileName(path),true);
@@ -34,6 +41,14 @@ public static class UnityBuild {
         File.Copy(Path.GetFullPath(source+"/../ASSETS.md"),ResourceRoot+"/credits.txt",true);
         File.AppendAllText(ResourceRoot+"/credits.txt","\n"+File.ReadAllText(Path.Combine(authored,"ATTRIBUTION.txt")));
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        var packaged=Resources.Load<TextAsset>("Gridforge/calendar");
+        if(!packaged)throw new InvalidOperationException("Active calendar missing");
+        var actual=JsonUtility.FromJson<CalendarData>(packaged.text).venues;
+        if(actual.Length!=ActiveCalendar.RoundCount||actual.Any(v=>v.key==ActiveCalendar.ExcludedVenue)||
+           Resources.Load<TextAsset>("Gridforge/Tracks/"+ActiveCalendar.ExcludedVenue)!=null||
+           ActiveCalendar.SelectionLabel(actual.Single(v=>v.key=="bahrain"))!="Bahrain International Circuit\nBahrain")
+            throw new InvalidOperationException("Active calendar package mismatch");
+        Debug.Log("PASS active Unity calendar: 24 circuits, Sepang excluded; Bahrain International Circuit label");
         foreach(string name in new[]{"f226_active","rb22_active"}){
             var p=AssetDatabase.LoadAssetAtPath<GameObject>(ResourceRoot+"/"+name+".glb");
             if(!p||p.GetComponentsInChildren<MeshRenderer>(true).Length==0)throw new InvalidOperationException("glTF import failed: "+name);
@@ -44,12 +59,12 @@ public static class UnityBuild {
         go.AddComponent<Gridforge.UnityApp.Pitwall>();
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
-        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.1";
+        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.2";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.gridforge.pitwall.unity");
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.LandscapeLeft;PlayerSettings.allowedAutorotateToLandscapeLeft=true;PlayerSettings.allowedAutorotateToLandscapeRight=true;PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=61;
+        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=62;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3,GraphicsDeviceType.Vulkan});
         var standard=Shader.Find("Standard");if(!standard)throw new InvalidOperationException("Standard shader missing");
         var material=new Material(standard);
@@ -61,7 +76,7 @@ public static class UnityBuild {
     }
     public static void BuildAndroid(){
         Prepare();EditorUserBuildSettings.buildAppBundle=false;
-        string path="build/Android/Gridforge-Pitwall-Unity-0.6.1.apk";
+        string path="build/Android/Gridforge-Pitwall-Unity-0.6.2.apk";
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{ScenePath},locationPathName=path,target=BuildTarget.Android,options=BuildOptions.None});
         if(result.summary.result!=BuildResult.Succeeded)throw new Exception("Unity Android build failed: "+result.summary.result);

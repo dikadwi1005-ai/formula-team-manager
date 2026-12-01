@@ -24,6 +24,26 @@ static class Program {
     bool rejected=false;try{standard.withCustom(SeasonRoster.createCustom(tuning,"Apex GP","MER","30B49A","A. Morgan",2,"R. Silva",4));}catch(ArgumentException){rejected=true;}Check(rejected,"duplicate team code rejected");
     var calendar=JsonSerializer.Deserialize<VenueData[]>(File.ReadAllText(assets+"/tracks/calendar.track"),json);
     Check(calendar.Length==25,"25 geographic venue datasets");
+    var active=ActiveCalendar.FromLegacy(calendar);
+    Check(active.Length==24&&active.All(v=>v.key!="sepang")&&active.Select(v=>v.key).SequenceEqual(calendar.Skip(1).Select(v=>v.key)),"active Unity calendar removes Sepang only");
+    var bahrainEntry=active.Single(v=>v.key=="bahrain");
+    Check(ActiveCalendar.SelectionLabel(bahrainEntry)=="Bahrain International Circuit\nBahrain"&&bahrainEntry.location=="Sakhir","Bahrain circuit name, Sakhir remains location");
+    foreach(var roster in new[]{standard,custom}){
+      var old=new Career(roster,25);
+      var initial=CareerSnapshot.From(old);initial.schemaVersion=1;
+      Check(initial.Restore(roster,24).round==0&&initial.Restore(roster,24).rounds==24,"unstarted legacy career migrates "+roster.carCount());
+      if(!old.design(1))throw new Exception("legacy design setup");
+      var order=Enumerable.Range(0,roster.carCount()).ToArray();var classes=Enumerable.Repeat(true,roster.carCount()).ToArray();
+      if(!old.record(0,order,classes))throw new Exception("legacy Sepang result setup");
+      var prior=CareerSnapshot.From(old);prior.schemaVersion=1;
+      var serialized=JsonSerializer.Serialize(prior,json);var restored=JsonSerializer.Deserialize<CareerSnapshot>(serialized,json).Restore(roster,24);
+      Check(restored.round==0&&active[restored.round].key==calendar[old.round].key&&restored.job==old.job&&restored.due-restored.round==old.due-old.round,"legacy next round and pending research preserved "+roster.carCount());
+      Check(restored.driverPoints.SequenceEqual(old.driverPoints)&&restored.balance==old.balance&&restored.spent==old.spent&&restored.lastFinish.SequenceEqual(old.lastFinish)&&restored.year==old.year&&restored.roster.carCount()==old.roster.carCount(),"legacy points, balance and roster preserved "+roster.carCount());
+      var latest=CareerSnapshot.From(restored);
+      Check(latest.schemaVersion==2&&latest.Restore(roster,24).round==restored.round,"schema 2 roundtrip "+roster.carCount());
+      old.round=25;var complete=CareerSnapshot.From(old);complete.schemaVersion=1;
+      Check(complete.Restore(roster,24).seasonComplete()&&complete.Restore(roster,24).round==24,"completed season remains complete "+roster.carCount());
+    }
     foreach(var v in calendar){var tr=ReadTrack(assets+"/tracks",v.key);Check(tr.n>100&&tr.path.All(p=>float.IsFinite(p.x)&&float.IsFinite(p.y)&&float.IsFinite(p.z))&&GridGeometry.pitBox(tuning,tr.pitSpan,11,12)<tr.pitSpan&&GridGeometry.pitBox(tuning,tr.pitSpan,1,12)-GridGeometry.pitBox(tuning,tr.pitSpan,0,12)>=4.7f,"venue "+v.key);}
     var track=ReadTrack(assets+"/tracks","bahrain");var wk=new Weekend(track,12,true,custom);wk.practice();wk.qualify();Check(wk.grid.Distinct().Count()==24&&wk.grid.Length==24,"qualifying 24");
     foreach(var roster in new[]{standard,custom})foreach(bool wet in new[]{false,true}){

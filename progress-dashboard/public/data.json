@@ -1,11 +1,11 @@
 {
-  "asOf": "2026-12-01T02:48:27.710Z",
+  "asOf": "2026-12-01T03:55:48.345Z",
   "source": "snapshot",
   "repo": "dikadwi1005-ai/formula-team-manager",
   "run": {
     "id": 46563624120,
-    "status": "in_progress",
-    "conclusion": null,
+    "status": "completed",
+    "conclusion": "success",
     "head_sha": "6bfad67e9ad44fbffdbc70be408145efe6847321",
     "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46563624120"
   },
@@ -199,6 +199,13 @@
   ],
   "artifacts": [
     {
+      "id": 15448436732,
+      "name": "gridforge-unity-android-0.6.1 (APK lama sebelum koreksi kalender)",
+      "size_in_bytes": 56441836,
+      "created_at": "2026-12-01T03:17:06Z",
+      "url": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46563624120/artifacts/15448436732"
+    },
+    {
       "id": 15446881549,
       "name": "bahrain-authored-unity-asset",
       "size_in_bytes": 11130857,
@@ -272,8 +279,8 @@
   "inventory": [],
   "tests": {
     "passed": 85,
-    "total": 85,
-    "source": "85/85 verified C# regression 0.6.1 · run 46563624120, job 142357168029"
+    "total": 97,
+    "source": "85/85 tests passed on 0.6.1; additional calendar and save migration 0.6.2 tests pending"
   },
   "features": [
     {
@@ -435,14 +442,14 @@
       "group": "World",
       "name": "Kalender dan karier",
       "status": "PARTIAL",
-      "remaining": "Off-season, pergantian musim dan regulasi"
+      "remaining": "Kalender aktif 24 circuit (Sepang dikeluarkan sesuai keputusan pemilik); migrasi save 25→24 round, CI 0.6.2 pending; belum kalender resmi 2026."
     },
     {
       "id": "U1",
       "group": "UI",
       "name": "Dashboard, strategi, R&D",
       "status": "PARTIAL",
-      "remaining": "Hotfix Start Race 0.6.1: loading screen, staged world, recoverable failure; APK and POCO F3 QA pending"
+      "remaining": "0.6.1 APK dan startup smoke lulus; 0.6.2 nama sirkuit bukan lokasi, device QA pending."
     },
     {
       "id": "U2",
@@ -502,13 +509,13 @@
     },
     {
       "type": "sirkuit",
-      "name": "Kalender dan 25 dataset",
+      "name": "Kalender Unity 24 sirkuit (25 dataset historis)",
       "path": "assets/tracks/calendar.track",
       "state": "Diimpor",
       "author": "Bacinger / OpenF1 / OSM",
       "license": "MIT / ODbL; lihat kredit",
       "source": "https://github.com/bacinger/f1-circuits",
-      "note": "Data geografis, bukan laser scan. Detail setiap venue di Circuit QA."
+      "note": "Sepang hanya dipertahankan untuk fallback/tes dataset; tidak dipaketkan pada Unity 0.6.2."
     },
     {
       "type": "sirkuit",
@@ -614,11 +621,11 @@
       "type": "sirkuit",
       "name": "Bahrain — full authored 3D model",
       "path": "assets/authored/bahrain/bahrain_dilmun.glb",
-      "state": "0.6.0 APK & Unity geometry lulus · hotfix Start Race 0.6.1 build",
+      "state": "GLB Dilmun tetap terpasang, bukan referensi pengguna; visual belum diterima",
       "author": "Peter Collings",
       "license": "Free Art License",
       "source": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46563624120/artifacts/15446881549",
-      "note": "62.514 triangle, 34 tekstur, 37 material, 252 batch, 16,15 MB. RMS horizontal 9,21 m; elevasi aproksimasi. Preview aktual tersedia. APK/device QA belum."
+      "note": "62.514 triangle, 34 tekstur, 37 material, 252 batch, 16,15 MB. RMS horizontal 9,21 m; elevasi aproksimasi. Preview aktual tersedia. APK/device QA belum. Model referensi 536k triangle tidak digunakan; model terpasang masih lebih sederhana."
     },
     {
       "type": "sirkuit",
@@ -644,7 +651,7 @@
       "type": "gameplay",
       "name": "Unity — Start Race hotfix 0.6.1",
       "path": "unity/Assets/Gridforge/Runtime/Pitwall.cs",
-      "state": "85/85 C# lulus; Unity Android build",
+      "state": "APK 0.6.1 & editor smoke 22/24 lulus; device QA pending",
       "author": "Gridforge",
       "license": "Repo",
       "source": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46563624120",
@@ -652,52 +659,6 @@
     }
   ],
   "venues": [
-    {
-      "key": "sepang",
-      "name": "Sepang International Circuit",
-      "location": "Sepang",
-      "country": "Malaysia",
-      "length": 5543,
-      "laps": 56,
-      "survey": false,
-      "path": "assets/tracks/sepang.venue.track",
-      "status": "DATA ONLY",
-      "focus": false,
-      "gates": [
-        {
-          "name": "Geometry QA",
-          "status": "NOT VERIFIED"
-        },
-        {
-          "name": "Racing line",
-          "status": "NOT VERIFIED"
-        },
-        {
-          "name": "AI racecraft",
-          "status": "NOT VERIFIED"
-        },
-        {
-          "name": "Pit strategy",
-          "status": "NOT VERIFIED"
-        },
-        {
-          "name": "Weather",
-          "status": "NOT VERIFIED"
-        },
-        {
-          "name": "Race control",
-          "status": "NOT VERIFIED"
-        },
-        {
-          "name": "Visual QA",
-          "status": "NOT VERIFIED"
-        },
-        {
-          "name": "Device 60 FPS",
-          "status": "NOT VERIFIED"
-        }
-      ]
-    },
     {
       "key": "monza",
       "name": "Autodromo Nazionale Monza",
