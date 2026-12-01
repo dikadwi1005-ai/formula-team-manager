@@ -63,3 +63,14 @@ The independently authored circuit remains the same Peter Collings / Free Art Li
 
 ### v0.6.12 motion and venue detail
 Original sidewall compound bands fitted to the five credited neutral chassis tyre meshes, using the source wheel-local coordinates (no source logos). Additional original catch-fence/parking mesh is based on the same Free Art License Dilmun circuit and ODbL mapped terrain/venue data; no extracted official game art. Modified circuit conversion and regeneratable source are in unity/Tools; see docs/MOTION_AND_BAHRAIN_0612.md for limits.
+
+### v0.6.13 chassis rig derivatives
+
+The five already-attributed neutral chassis resources are transformed at build time by
+`unity/Tools/rig_formula_chassis.py`. No third-party geometry or marks are added:
+the tool normalizes tyre profiles, separates connected rear aero panels and source
+safety-light lenses, and preserves the original creators' attribution and licenses
+above. Compound bands and stylized wet/intermediate groove overlays are original
+generated geometry. Active-aero team configurations and safety-light behavior are
+reference-inspired approximations; neither claims a licensed FIA electronic control
+system nor exact homologated race-specific geometry.

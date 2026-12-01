@@ -1,0 +1,136 @@
+using System;
+namespace Gridforge.Core {
+/// <summary>Conservative collision reservation in physical track-space. No rigid-body
+/// crash simulation: drivers yield before two protected car volumes can intersect.</summary>
+public static class TrafficClearance {
+    public const float Length=6.2f, Width=2.2f;
+    public static float SignedGap(Track track,float a,float b)=>track.wrap(b-a+track.length*.5f)-track.length*.5f;
+    public static float Lateral(Track t,float d0,float l0,bool p0,float d1,float l1,bool p1){
+        if(p0||p1)return Math.Abs(l0-l1);
+        return Math.Abs((l0-t.preferredLane(d0))-(l1-t.preferredLane(d1)));
+    }
+    public static bool Active(RaceSim.Car c)=>c.finish<=0||(c.lap>0&&!c.cooldownDone);
+    // Convert the real bumper gap into station units; inside line at a hairpin is much
+    // shorter than the centreline. A 9m station gap can be <5m physically.
+    public static float StationGap(Track t,float d,float lane){
+        var a=t.lanePoint(d-1.0f,lane);var b=t.lanePoint(d+1.0f,lane);
+        return Length/RaceSim.clamp(VehicleMotion.HorizontalDistance(a,b)*.5f,.43f,1.25f);
+    }
+    struct Pose {
+        public Point3 p;public float s,c;
+        public Pose(Track track,float d,float lane,float velocity,float speed){
+            p=track.lanePoint(d,lane);
+            float h=VehicleMotion.PathHeading(track,d,lane,RaceSim.clamp(velocity/Math.Max(12,speed),-.30f,.30f),track.HasKerbAtlas&&Math.Abs(lane)<=track.width*.5f)/VehicleMotion.RadToDeg;
+            s=(float)Math.Sin(h);c=(float)Math.Cos(h);
+        }
+    }
+    static bool Overlap(Pose a,Pose b,float halfL,float halfW){
+        float dx=b.p.x-a.p.x,dz=b.p.z-a.p.z;
+        if(dx*dx+dz*dz>4*(halfL*halfL+halfW*halfW))return false;
+        bool Separates(float u,float v)=>Math.Abs(dx*u+dz*v)>=halfL*(Math.Abs(a.s*u+a.c*v)+Math.Abs(b.s*u+b.c*v))+halfW*(Math.Abs(a.c*u-a.s*v)+Math.Abs(b.c*u-b.s*v));
+        return !Separates(a.s,a.c)&&!Separates(a.c,-a.s)&&!Separates(b.s,b.c)&&!Separates(b.c,-b.s);
+    }
+    static Pose P(Track t,RaceSim.Car a)=>new Pose(t,a.d,a.lane,a.laneVelocity,a.speed);
+    static bool Intersects(Track t,RaceSim.Car a,RaceSim.Car b,float margin=0f){
+        if(!Active(a)||!Active(b)||Math.Abs(SignedGap(t,a.d,b.d))>18)return false;
+        var pa=t.lanePoint(a.d,a.lane);var pb=t.lanePoint(b.d,b.lane);
+        float dx=pa.x-pb.x,dz=pa.z-pb.z;if(dx*dx+dz*dz>36.5f)return false;
+        return Overlap(P(t,a),P(t,b),2.70f+margin,.94f+margin);
+    }
+    public static bool BodiesOverlap(Track t,RaceSim.Car a,RaceSim.Car b)=>Intersects(t,a,b);
+    static float FollowLane(Track t,RaceSim.Car c,float d){
+        if(c.pit>=2)return c.prevLane;
+        return t.ClampLane(d,c.prevLane+t.preferredLane(d)-t.preferredLane(c.prevD));
+    }
+    static void Set(RaceSim.Car c,float d,float l,float dt){
+        c.d=d;c.lane=l;c.speed=Math.Min(c.speed,Math.Max(0,(d-c.prevD)/dt));c.laneVelocity=(l-c.prevLane)/dt;
+    }
+    static bool Free(Track track,RaceSim.Car[] cars,RaceSim.Car c){
+        foreach(var o in cars)if(o!=c&&Intersects(track,c,o,.022f))return false;
+        return true;
+    }
+    static bool Yield(Track track,RaceSim.Car[] cars,RaceSim.Car c,RaceSim.Car rival,float dt){
+        if(c.pit>=2)return false;
+        float sign=c.prevLane<rival.prevLane?-1:1;
+        // A blocked car first frees lateral space, then accelerates through the corner.
+        // Prioritise the outside escape corridor and leave the control's committed target there.
+        for(int k=0;k<2;k++){
+            float side=k==0?sign:-sign, lane=track.ClampLane(c.prevD,c.prevLane+side*dt*2.6f);
+            if(Math.Abs(lane-c.prevLane)<.008f)continue;
+            float old=c.lane,oldV=c.laneVelocity;
+            c.lane=lane;c.laneVelocity=(lane-c.prevLane)/dt;
+            if(Free(track,cars,c)){
+                c.laneLock=1.6f;c.targetLane=track.ClampLane(c.d,c.lane+side*1.9f);return true;
+            }
+            c.lane=old;c.laneVelocity=oldV;
+        }
+        return false;
+    }
+    public static bool Reserve(Track track,RaceSim.Car[] cars,float dt){
+        bool changed=false;
+        for(int pass=0;pass<5;pass++){
+            bool any=false;
+            for(int i=0;i<cars.Length;i++){var a=cars[i];if(!Active(a))continue;
+                for(int j=i+1;j<cars.Length;j++){var b=cars[j];if(!Active(b))continue;
+                    float before=SignedGap(track,a.prevD,b.prevD),after=SignedGap(track,a.d,b.d);
+                    if(Math.Abs(before)>24&&Math.Abs(after)>18)continue;
+                    bool ap=a.pit>=2,bp=b.pit>=2;
+                    float priorLat=Lateral(track,a.prevD,a.prevLane,ap,b.prevD,b.prevLane,bp);
+                    float newLat=Lateral(track,a.d,a.lane,ap,b.d,b.lane,bp);
+                    float minGap=newLat<Width?Math.Max(StationGap(track,a.d,a.lane),StationGap(track,b.d,b.lane)):Length;
+                    bool crossing=before*after<=0&&Math.Abs(before-after)<40;
+                    // Cancel simultaneous convergence before attempting a hard longitudinal stop.
+                    if(newLat<Width&&(crossing||Math.Abs(after)<minGap)&&priorLat>=Width){
+                        float oldA=FollowLane(track,a,a.d),oldB=FollowLane(track,b,b.d);
+                        if(Lateral(track,a.d,oldA,ap,b.d,oldB,bp)>=Width-.015f){
+                            Set(a,a.d,oldA,dt);Set(b,b.d,oldB,dt);a.laneLock=b.laneLock=0;any=true;
+                        }
+                    }
+                    var f=before>=0?a:b;var l=before>=0?b:a;
+                    if(newLat<Width&&(crossing||Math.Abs(after)<minGap)&&priorLat<Width){
+                        float allowed=Math.Max(0,SignedGap(track,f.prevD,l.d)-minGap),travel=f.d-f.prevD;
+                        if(travel>allowed+.001f){float d=f.prevD+allowed;Set(f,d,FollowLane(track,f,d),dt);any=true;}
+                    }
+                    // The physical oriented envelope catches tight turns, angled cars,
+                    // pit entry/exit and side-by-side overlaps that station gaps miss.
+                    if(!Intersects(track,a,b,.035f))continue;
+                    float fd=f.d,fl=f.lane,fs=f.speed,ld=l.d,ll=l.lane,ls=l.speed;
+                    Set(f,fd,FollowLane(track,f,fd),dt);
+                    if(!Intersects(track,a,b,.035f)){f.laneLock=0;any=true;continue;}
+                    Set(f,fd,fl,dt);
+                    Set(l,ld,FollowLane(track,l,ld),dt);
+                    if(!Intersects(track,a,b,.035f)){l.laneLock=0;any=true;continue;}
+                    Set(l,ld,ll,dt);l.speed=ls;
+                    // Find the furthest safe position between previous and proposed pose.
+                    Set(f,f.prevD,f.prevLane,dt);
+                    if(!Intersects(track,a,b,.035f)){
+                        float lo=0,hi=1;for(int k=0;k<10;k++){
+                            float m=(lo+hi)*.5f;float d=f.prevD+(fd-f.prevD)*m;
+                            float lane=f.prevLane+(fl-f.prevLane)*m;
+                            f.speed=fs;Set(f,d,lane,dt);
+                            if(Intersects(track,a,b,.035f))hi=m;else lo=m;
+                        }
+                        f.speed=fs;Set(f,f.prevD+(fd-f.prevD)*lo,f.prevLane+(fl-f.prevLane)*lo,dt);any=true;continue;
+                    }
+                    // If the other driver's sideways motion is the conflict, hold its lane
+                    // and keep longitudinal progress. Both can continue on separate lines.
+                    Set(l,ld,FollowLane(track,l,ld),dt);
+                    if(!Intersects(track,a,b,.035f)){f.laneLock=l.laneLock=0;any=true;continue;}
+                    // Last resort: hold the trailing car; seek a safe lateral exit.
+                    Set(f,f.prevD,f.prevLane,dt);
+                    Set(l,ld,ll,dt);l.speed=ls;
+                    // Do not freeze the front car indefinitely if a previously
+                    // occupied corner is geometrically impossible to clear this tick.
+                    // Let the leading body pull away while the trailing driver yields.
+                    f.laneLock=0;
+                    if(!Yield(track,cars,f,l,dt))Yield(track,cars,l,f,dt);
+                    any=true;
+                }
+            }
+            changed|=any;if(!any)break;
+        }
+        foreach(var c in cars)if(Active(c))c.laneVelocity=(c.lane-c.prevLane)/dt;
+        return changed;
+    }
+}
+}

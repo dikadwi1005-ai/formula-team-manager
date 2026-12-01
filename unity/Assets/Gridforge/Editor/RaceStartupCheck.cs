@@ -17,6 +17,7 @@ public static class RaceStartupCheck {
         var chassis=ChassisCatalog.Required.ToDictionary(n=>n,n=>Resources.Load<GameObject>("Gridforge/"+n));
         Require(circuit&&chassis.Values.All(p=>p),"runtime chassis prefabs missing");
         Require(Resources.Load<Material>("Gridforge/RoadMaterial")!=null,"runtime road material missing");
+        Require(Resources.Load<Material>("Gridforge/SafetyLens")!=null,"runtime safety lens missing");
         Require(Resources.Load<Material>("Gridforge/BahrainSky")!=null,"runtime Bahrain sky missing");
         Require(Resources.Load<Material>("Gridforge/MenuGlass")!=null,"title glass material missing");
         Require(Resources.Load<Material>("Gridforge/TitleFilmComposite")!=null,"title film composite missing");
@@ -90,7 +91,10 @@ public static class RaceStartupCheck {
                 for(int k=0;k<4;k++){
                     var w=rig.wheels[k];Require(w.mesh.parent==w.spin&&w.spin.parent==w.steer&&w.steer.parent==rig.root,"wheel hierarchy disconnected");
                     Require(w.compoundBand!=null&&w.compoundBand.transform.parent==w.mesh,"compound band detached from actual wheel");
-                    rig.SetCompound(4);Require(rig.Compound==4,"wet tyre marking not active");
+                    rig.SetCompound(4);Require(rig.Compound==4&&w.wetTread.enabled&&!w.interTread.enabled,"wet tyre marking/tread not active");
+                    rig.SetCompound(3);Require(w.interTread.enabled&&!w.wetTread.enabled,"intermediate tread not active");
+                    rig.SetCompound(1);Require(!w.interTread.enabled&&!w.wetTread.enabled,"slick has wet tread");
+                    Require(w.mesh.localPosition.sqrMagnitude<.000001f,"wheel mesh is eccentric to roll pivot");
                     var before=w.spin.localPosition;
                     rig.SetWheelPose(k,20,135,0);
                     Require(Vector3.Distance(before,w.spin.localPosition)<.0001f,"wheel rolls about displaced axle");
@@ -98,14 +102,20 @@ public static class RaceStartupCheck {
                     Require(Quaternion.Angle(w.steer.localRotation,Quaternion.AngleAxis(k<2?20:0,Vector3.up))<.02f,"independent steering axle");
                     rig.SetWheelPose(k,0,0,0);
                 }
+                Require(rig.lights.Count>=2&&rig.rearSecondary&&rig.rearAssembly,"missing source aero or safety lights");
+                rig.SetAero(0);var rear=rig.rear.localRotation;var front=rig.front.localRotation;rig.SetAero(.5f);
+                Require(Quaternion.Angle(front,rig.front.localRotation)>3,"front wing did not animate");
+                if(CarVisualRules.Rotating(roster.slotTeam(i/2).id))Require(Quaternion.Angle(Quaternion.identity,rig.rearAssembly.localRotation)>65,"rotating rear assembly did not flip");
+                else Require(Quaternion.Angle(rear,rig.rear.localRotation)>5,"standard rear flap did not animate");
+                rig.SetAero(1);rig.SetAero(0);Require(Quaternion.Angle(Quaternion.identity,rig.rearAssembly.localRotation)<.01f,"rear aero did not return to bind pose");
             }
             Debug.Log("PASS actual imported wheel rigs and independent steering/rolling pivots for "+roster.carCount()+" cars");
             Require(!camera.enabled,"camera enabled before commit");
             if(track.key=="bahrain"){
                 Require(world.BahrainVisualActive&&world.AuthoredPavementSlots>0&&camera.clearFlags==CameraClearFlags.Skybox&&camera.GetComponent<Skybox>().material,"Bahrain source-material/weather/sky not active");
                 var look=JsonUtility.FromJson<BahrainLook>(Resources.Load<TextAsset>("Gridforge/bahrain-look").text);
-                float[] fov={look.camera.tracksideFov,look.camera.chaseFov,look.camera.onboardFov,look.camera.aerialFov,49};
-                for(int mode=0;mode<5;mode++){
+                float[] fov={look.camera.tracksideFov,look.camera.chaseFov,look.camera.onboardFov,look.camera.aerialFov,49,49};
+                for(int mode=0;mode<6;mode++){
                     world.UpdateWorld(1f);
                     Require(mode==0?(camera.fieldOfView>=18&&camera.fieldOfView<=54):Mathf.Abs(camera.fieldOfView-fov[mode])<.01f,"Bahrain camera FOV "+mode+" mismatch");
                     if(mode==0){
@@ -114,8 +124,11 @@ public static class RaceStartupCheck {
                     }
                     world.CycleCamera();
                 }
+                world.ResetOrbit();world.UpdateWorld(1);var origin=camera.transform.position;
+                world.AdjustOrbit(100,10,-.7f);world.UpdateWorld(1);Require(world.CameraName=="FREE ORBIT"&&Vector3.Distance(origin,camera.transform.position)>.2f,"orbit control did not change camera");
+                Require(Vector3.Distance(camera.transform.position,world.Rig(roster.playerSlot(0)).root.position)>5.5f,"exterior camera entered chassis");
                 Require(Mathf.Abs(RenderSettings.fogEndDistance-BahrainLook.Blend(look.dry.fogEnd,look.wet.fogEnd,race.wetness))<.1f,"Bahrain weather visibility mismatch");
-                Debug.Log("PASS Bahrain coherent presentation: "+world.AuthoredPavementSlots+" source pavement slots, 5 camera modes, weather horizon");
+                Debug.Log("PASS Bahrain coherent presentation: "+world.AuthoredPavementSlots+" source pavement slots, 6 camera modes, weather horizon");
             }else Require(!world.BahrainVisualActive&&camera.clearFlags==CameraClearFlags.SolidColor,"Bahrain visual profile leaked to other venue");
             // Verify real RaceWorld instances can render timed-session cars and then be reused for the race.
             var timedWeekend=new Weekend(track,12,wet,roster);

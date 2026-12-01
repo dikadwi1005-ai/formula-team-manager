@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install 'numpy==2.2.6' 'Pillow==11.3.0'
+      - run: python -m pip install 'numpy==2.2.6' 'Pillow==11.3.0' 'scipy==1.15.3'
       - name: Verify five packaged chassis geometries
         run: python scripts/check_formula_chassis.py assets/native
       - name: Verify fitted wheel compound profiles
@@ -43,6 +43,11 @@ jobs:
         run: python unity/Tools/prepare_bahrain_asset.py --source source/Dilmun.zip --venue assets/tracks/bahrain.venue.track --out authored --shared-textures source/shared
       - name: Independently verify actual GLB road and pit projection
         run: python scripts/check_bahrain_mesh.py
+      - name: Prepare independently rigged aero, lens and round wheel meshes
+        run: |
+          python unity/Tools/rig_formula_chassis.py --out authored/rigged
+          python unity/Tools/bake_wheel_markings.py --source authored/rigged --out authored/rigged/wheel-markings.json --treads
+          python scripts/check_rigged_chassis.py assets/native authored/rigged
       - uses: actions/upload-artifact@v4
         with:
           name: bahrain-authored-unity-asset
@@ -137,6 +142,6 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: gridforge-unity-android-0.6.12
-          path: '**/Gridforge-Pitwall-Unity-0.6.12.apk'
+          name: gridforge-unity-android-0.6.13
+          path: '**/Gridforge-Pitwall-Unity-0.6.13.apk'
           if-no-files-found: error

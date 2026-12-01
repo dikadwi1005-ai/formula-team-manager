@@ -8,10 +8,11 @@ public sealed class VehicleRig {
     public readonly Transform root;
     public readonly GameObject SourcePrefab;
     public sealed class Wheel {
-        public Transform steer,spin,mesh;public MeshRenderer compoundBand;public Vector3 bindPosition;public float radius,angle;
+        public Transform steer,spin,mesh;public MeshRenderer compoundBand,interTread,wetTread;public Vector3 bindPosition;public float radius,angle;
     }
     public readonly Wheel[] wheels=new Wheel[4];int compound=-1;readonly MaterialPropertyBlock tyreBlock=new MaterialPropertyBlock();
-    public Transform front,rear;Quaternion frontBase,rearBase;
+    public Transform front,rear,rearSecondary,rearAssembly;Quaternion frontBase,rearBase,secondaryBase;
+    string teamId=""; Vector3 assemblyBind;public VehicleLights lights;public float RearAngle=>CarVisualRules.RearAngle(teamId);
     public readonly float wheelbase,halfTrack,groundBind,bodyLength,bodyWidth;
     public VehicleRig(GameObject prefab,Transform parent,string name,string modelKey){
         SourcePrefab=prefab;root=new GameObject(name).transform;root.SetParent(parent,false);
@@ -25,9 +26,9 @@ public sealed class VehicleRig {
             // Both source model families have the same metric frame before wheel pivots are built.
             if(frontZ<rearZ)imported.transform.localRotation=Quaternion.Euler(0,180,0)*imported.transform.localRotation;
             float wb=Mathf.Abs(frontZ-rearZ);
-            if(wb>1.7f&&wb<5f)imported.transform.localScale*=3.38f/wb;
+            if(wb>1.7f&&wb<5f&&Mathf.Abs(wb-3.38f)>.005f)imported.transform.localScale*=3.38f/wb;
             Bounds bounds=CombinedBounds(imported);
-            if(bounds.size.x>.5f&&bounds.size.x<3.5f){
+            if(bounds.size.x>.5f&&bounds.size.x<3.5f&&Mathf.Abs(bounds.size.x-1.90f)>.005f){
                 Vector3 scale=imported.transform.localScale;scale.x*=1.90f/bounds.size.x;imported.transform.localScale=scale;
             }
             bounds=CombinedBounds(imported);
@@ -44,20 +45,29 @@ public sealed class VehicleRig {
                 Bounds bounds=rs[0].bounds;for(int z=1;z<rs.Length;z++)bounds.Encapsulate(rs[z].bounds);
                 Vector3 hub=root.InverseTransformPoint(n.position);
                 // Y/Z extents are the radial dimensions; use the actual tyre, not guessed .34m size.
-                float radius=Mathf.Max(bounds.extents.y,bounds.extents.z);
+                float radius=WheelMarkings.Radius(modelKey,n.name)*Mathf.Abs(n.lossyScale.y);
                 if(radius<.15f||radius>.8f)throw new InvalidOperationException("Wheel radius invalid "+n.name+" "+radius);
                 var steer=new GameObject(n.name+" steering").transform;steer.SetParent(root,false);steer.localPosition=hub;
                 var spin=new GameObject(n.name+" rolling").transform;spin.SetParent(steer,false);
-                n.SetParent(spin,true);
-                wheels[k]=new Wheel{steer=steer,spin=spin,mesh=n,bindPosition=hub,radius=radius,compoundBand=WheelMarkings.Attach(modelKey,n)};
+                n.SetParent(spin,true);n.localPosition=Vector3.zero;
+                wheels[k]=new Wheel{steer=steer,spin=spin,mesh=n,bindPosition=hub,radius=radius,compoundBand=WheelMarkings.Attach(modelKey,n),interTread=WheelMarkings.AttachTread(modelKey,n,false),wetTread=WheelMarkings.AttachTread(modelKey,n,true)};
             }else if(n.name=="front_flap"){front=n;frontBase=n.localRotation;}
-            else if(n.name=="rear_flap"){rear=n;rearBase=n.localRotation;}
+            else if(n.name=="rear_flap"){rear=n;}else if(n.name=="rear_secondary"){rearSecondary=n;}
         }
         for(int k=0;k<4;k++)if(wheels[k]==null)throw new InvalidOperationException("Missing independent wheel "+k+" on "+prefab.name);
         float f=(wheels[0].bindPosition.z+wheels[1].bindPosition.z)*.5f,r=(wheels[2].bindPosition.z+wheels[3].bindPosition.z)*.5f;
         wheelbase=Mathf.Abs(f-r);halfTrack=Mathf.Abs(wheels[0].bindPosition.x-wheels[1].bindPosition.x)*.5f;
         groundBind=0;for(int k=0;k<4;k++)groundBind+=(wheels[k].bindPosition.y-wheels[k].radius)*.25f;
         if(wheelbase<3.25f||wheelbase>3.47f||halfTrack<.4f||halfTrack>1.2f||bodyLength<4.5f||bodyLength>6.2f||bodyWidth<1.7f||bodyWidth>2.1f)throw new InvalidOperationException("Car axle geometry invalid: "+prefab.name);
+        if(!front||!rear||!rearSecondary)throw new InvalidOperationException("Three movable aero panels missing: "+modelKey);
+        rearAssembly=new GameObject("Rotating rear aero assembly").transform;rearAssembly.SetParent(root,false);
+        assemblyBind=(root.InverseTransformPoint(rear.position)+root.InverseTransformPoint(rearSecondary.position))*.5f;
+        rearAssembly.localPosition=assemblyBind;rear.SetParent(rearAssembly,true);rearSecondary.SetParent(rearAssembly,true);
+        rearBase=rear.localRotation;secondaryBase=rearSecondary.localRotation;
+        // No LOD-based chassis part removal or dynamic renderer occlusion decisions.
+        foreach(var lod in imported.GetComponentsInChildren<LODGroup>(true))lod.ForceLOD(0);
+        foreach(var r0 in root.GetComponentsInChildren<Renderer>(true)){r0.allowOcclusionWhenDynamic=false;r0.receiveShadows=false;}
+        lights=new VehicleLights(root);
         SetCompound(1);
     }
     static Bounds CombinedBounds(GameObject obj){
@@ -67,6 +77,7 @@ public sealed class VehicleRig {
     }
     static Color Hex(string code){ColorUtility.TryParseHtmlString("#"+code,out var c);return c;}
     public void Paint(Color color,string teamId=""){
+        this.teamId=teamId;
         // Separate the authored primary/secondary/accent surfaces; no default blue wings left on every team.
         Color primary=color,secondary=Hex("20262E"),accent=Color.Lerp(color,Color.white,.22f);
         switch(teamId){
@@ -117,7 +128,7 @@ public sealed class VehicleRig {
     public void SetCompound(int tyre){
         tyre=Mathf.Clamp(tyre,0,4);if(compound==tyre)return;compound=tyre;
         var color=Hex(RaceSim.TYRE_COLORS[tyre]);tyreBlock.Clear();tyreBlock.SetColor("_Color",color);
-        foreach(var w in wheels)if(w.compoundBand)w.compoundBand.SetPropertyBlock(tyreBlock);
+        foreach(var w in wheels){if(w.compoundBand)w.compoundBand.SetPropertyBlock(tyreBlock);w.interTread.enabled=tyre==3;w.wetTread.enabled=tyre==4;}
     }
     public int Compound=>compound;
     public void SetWheelPose(int k,float steerDegrees,float rollingDegrees,float suspension){
@@ -126,8 +137,18 @@ public sealed class VehicleRig {
         w.spin.localRotation=Quaternion.AngleAxis(rollingDegrees,Vector3.right);
     }
     public void SetAero(float wing){
-        if(front)front.localRotation=frontBase*Quaternion.AngleAxis(-16*wing,Vector3.right);
-        if(rear)rear.localRotation=rearBase*Quaternion.AngleAxis(-31*wing,Vector3.right);
+        float progress=CarVisualRules.AeroProgress(wing);
+        if(front)front.localRotation=frontBase*Quaternion.AngleAxis(-24*progress,Vector3.right);
+        if(CarVisualRules.Rotating(teamId)){
+            rearAssembly.localRotation=Quaternion.AngleAxis(CarVisualRules.RearAngle(teamId)*progress,Vector3.right);
+            // The source geometry is the launch wing, so use a compact lift clearance for the rotating upgrade approximation.
+            float lift=Mathf.Sin(Mathf.PI*progress)*(teamId=="team-red-bull-racing"?.045f:.019f);
+            rearAssembly.localPosition=assemblyBind+Vector3.up*lift;rear.localRotation=rearBase;rearSecondary.localRotation=secondaryBase;
+        }else{
+            rearAssembly.localRotation=Quaternion.identity;rearAssembly.localPosition=assemblyBind;
+            rear.localRotation=rearBase*Quaternion.AngleAxis(-32*progress,Vector3.right);
+            rearSecondary.localRotation=secondaryBase*Quaternion.AngleAxis(-22*progress,Vector3.right);
+        }
     }
 }
 }

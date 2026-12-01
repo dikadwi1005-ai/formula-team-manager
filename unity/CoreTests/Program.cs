@@ -27,6 +27,17 @@ static class Program {
     Check(VehicleMotion.Ackermann(0,3.38f,.736f,1)==0&&Math.Abs(VehicleMotion.SignedAngle(179-(-179))+2)<.001f,"straight wheels and heading seam");
     float angle=VehicleMotion.SpinByTravel(12,2*MathF.PI*.367f,.367f);
     Check(Math.Abs(angle-12)<.001f&&VehicleMotion.SpinByTravel(12,0,.367f)==12,"wheel rotation follows actual tyre circumference and stops at rest");
+    var orbit=new OrbitView();orbit.Rotate(720,200);orbit.Zoom(-100);
+    Check(orbit.yaw>=0&&orbit.yaw<360&&orbit.pitch==78&&orbit.distance==6.1f,"free camera full orbit and near-distance safety");
+    orbit.Zoom(100);orbit.Rotate(-1080,-300);var offset=orbit.Offset();
+    Check(orbit.distance==48&&orbit.pitch==7&&Math.Abs(Math.Sqrt(offset.x*offset.x+offset.y*offset.y+offset.z*offset.z)-48)<.001,"free camera pitch/zoom clamps");
+    Check(CarVisualRules.RearAngle("team-ferrari")==180&&CarVisualRules.RearAngle("team-red-bull-racing")==-180&&CarVisualRules.Rotating("team-mclaren")&&!CarVisualRules.Rotating("team-haas"),"team-specific dual-axis active aero, not proxy inheritance");
+    Check(CarVisualRules.AeroProgress(0)==0&&CarVisualRules.AeroProgress(1)==1&&Math.Abs(CarVisualRules.AeroProgress(.5f)-.5f)<.001,"continuous wing command endpoints");
+    var off=CarVisualRules.Lights(1,80,80,.05f,0,true,true,false,false,false,false);
+    var wet=CarVisualRules.Lights(4,80,80,.05f,.19f,true,true,false,false,false,false);
+    var stopped=CarVisualRules.Lights(1,2,2,.05f,0,true,true,false,false,false,false);
+    var pit=CarVisualRules.Lights(1,2,2,.05f,0,false,true,false,false,false,false);
+    Check(off.rear==0&&off.amber==0&&wet.rear>0&&wet.amber==0&&stopped.rear>0&&stopped.amber>0&&pit.amber==0,"rear wet lights and amber hazard vs routine pit lane");
     int n=360;float radius=34;var path=new float[n*3];
     for(int i=0;i<n;i++){float theta=(float)i/n*2*MathF.PI;path[i*3]=radius*(1-MathF.Cos(theta));path[i*3+1]=-radius*MathF.Sin(theta);}
     var track=new Track("qa",new VenueData{key="qa",name="Right turn",location="Test",country="Test",style="test",length=2*MathF.PI*radius,width=12,laps=1,path=path,banks=new float[n],pit=new float[]{1,30,50}});
@@ -221,17 +232,19 @@ static class Program {
       var authored=new Track("bahrain",Data<VenueData>(args[2]),tuning.bahrainLine);
       if(authored.HasKerbAtlas)KerbAndMotionChecks(authored,standard);
       foreach(var roster in new[]{standard,custom})foreach(bool wet in new[]{false,true}){
-        var a=new RaceSim(authored,12,1,1,wet,42,roster);var b=new RaceSim(authored,12,1,1,wet,42,roster);bool valid=true,boxSeen=false;float maxResidual=0;int violations=0;
+        var a=new RaceSim(authored,12,1,1,wet,42,roster);var b=new RaceSim(authored,12,1,1,wet,42,roster);bool valid=true,boxSeen=false;float maxResidual=0;int violations=0,overlap=0;
         int slot=roster.playerSlot(0);
         for(int i=0;i<80000&&!a.complete;i++){
           if(i==3000){a.callPit(slot);b.callPit(slot);}a.tick(.05f);b.tick(.05f);
           foreach(var x in a.cars){float res=Math.Abs(x.lane-x.prevLane-(x.pit<2?x.routeLaneVelocity*.05f:0));maxResidual=Math.Max(res,maxResidual);bool good=float.IsFinite(x.d)&&float.IsFinite(x.lane)&&x.d>=x.prevD&&Math.Abs(x.lane-x.prevLane)<=2.1f;if(!good&&violations++<5)Console.WriteLine($"BAD {i} car={x.id} pit={x.pit} d={x.d} prev={x.prevD} lane={x.lane} prevLane={x.prevLane} ref={x.routeLaneVelocity} residual={res}");valid&=good;}
+          for(int u=0;u<a.cars.Length;u++)for(int v=u+1;v<a.cars.Length;v++){if(TrafficClearance.BodiesOverlap(authored,a.cars[u],a.cars[v])){overlap++;if(overlap<=8){var e=a.cars[u];var f=a.cars[v];Console.WriteLine($"OVERLAP {i} {u}/{v} d={e.d:F2}/{f.d:F2} lane={e.lane:F2}/{f.lane:F2} prev={e.prevLane:F2}/{f.prevLane:F2} pit={e.pit}/{f.pit} sp={e.speed:F2}/{f.speed:F2}");}}}
           var z=a.cars[slot];if(z.pit==3&&z.speed==0&&Math.Abs(authored.wrap(z.d-authored.pitEntry)-authored.PitBox(tuning,slot/2,roster.teamCount()))<.25f)boxSeen=true;
         }
         string suffix=roster.carCount()+" wet="+wet;
-        Console.WriteLine($"DIAG {suffix} complete={a.complete} finished={a.finished} valid={valid} violations={violations} maxResidual={maxResidual} deterministic={a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane).All(x=>x)}");
+        Console.WriteLine($"DIAG {suffix} complete={a.complete} finished={a.finished} valid={valid} violations={violations} maxResidual={maxResidual} bodyOverlapTicks={overlap} deterministic={a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane).All(x=>x)}");
         Check(valid&&a.complete&&a.finished==roster.carCount()&&a.order.SequenceEqual(b.order)&&a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane).All(x=>x),"authored driving continuity/determinism "+suffix);
         Check(boxSeen&&a.cars[slot].stops>0,"authored pit stops at marked box "+suffix);
+        Check(overlap<100,"authored bounded body-envelope contacts "+suffix+" ("+overlap+" pair-ticks; not zero)");
       }
       Console.WriteLine("TOTAL PASS "+count);return;
     }
@@ -328,8 +341,13 @@ static class Program {
       Check(authored.racingLine.Count==2706&&Math.Abs(authored.racingLine.measuredCenterLength-authored.length)<authored.length*.02f,"authored Bahrain closed continuous lap");
       for(int n=11;n<=12;n++){float first=authored.PitBox(tuning,0,n),last=authored.PitBox(tuning,n-1,n);Check(first>0&&last<authored.pitSpan&&(last-first)/(n-1)>=4.7f,"authored Bahrain pit box capacity "+n);}
       foreach(var roster in new[]{standard,custom})foreach(bool wet in new[]{false,true}){
-        var a=new RaceSim(authored,12,1,1,wet,42,roster);var b=new RaceSim(authored,12,1,1,wet,42,roster);bool finite=true;
-        for(int i=0;i<80000&&!a.complete;i++){if(i==3000){a.callPit(roster.playerSlot(0));b.callPit(roster.playerSlot(0));}a.tick(.05f);b.tick(.05f);finite&=a.cars.All(x=>float.IsFinite(x.d)&&float.IsFinite(x.lane));}
+        var a=new RaceSim(authored,12,1,1,wet,42,roster);var b=new RaceSim(authored,12,1,1,wet,42,roster);bool finite=true;int contacts=0;
+        for(int i=0;i<80000&&!a.complete;i++){
+          if(i==3000){a.callPit(roster.playerSlot(0));b.callPit(roster.playerSlot(0));}a.tick(.05f);b.tick(.05f);
+          finite&=a.cars.All(x=>float.IsFinite(x.d)&&float.IsFinite(x.lane));
+          for(int u=0;u<a.cars.Length;u++)for(int v=u+1;v<a.cars.Length;v++)if(TrafficClearance.BodiesOverlap(authored,a.cars[u],a.cars[v]))contacts++;
+        }
+        Check(contacts<100,"authored bounded body-envelope contacts "+roster.carCount()+" wet="+wet+" ("+contacts+" pair-ticks; not zero)");
         Check(finite&&a.complete&&a.finished==roster.carCount()&&a.order.SequenceEqual(b.order)&&a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane).All(x=>x),"authored Bahrain seeded race "+roster.carCount()+" wet="+wet);
         Check(a.cars[roster.playerSlot(0)].stops>0,"authored Bahrain pit stop "+roster.carCount()+" wet="+wet);
       }

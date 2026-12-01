@@ -43,7 +43,7 @@ public sealed class RaceControl {
     public void deploy(RaceSim r,int car,bool serious){
         if(flag!=GREEN||r.complete)return;
         RaceSim.Car a=r.cars[car];zone=r.track.wrap(a.d);flag=serious?VSC:YELLOW;until=r.time+(serious?42+random.nextFloat()*19:19+random.nextFloat()*11);incidents++;
-        a.speed*=.44f;a.condition=Math.Max(71,a.condition-(serious?7:3));a.wear=Math.Max(0,a.wear-2.5f);
+        a.hazardUntil=r.time+(serious?6f:2f);a.speed*=.44f;a.condition=Math.Max(71,a.condition-(serious?7:3));a.wear=Math.Max(0,a.wear-2.5f);
         log(r,car,serious?"VSC":"YELLOW",r.driverName(car)+(serious?" stopped briefly; virtual safety car deployed":" ran wide; local yellow flags"));
     }
     public bool restricted(RaceSim r,RaceSim.Car a){

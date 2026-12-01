@@ -17,6 +17,7 @@ public sealed class RaceSim {
         public readonly int[] tyreStock={4,3,2,4,3};
         public readonly float[] lapTimes=new float[100],lapWear=new float[100],lapFuel=new float[100];
         public bool straight,boost,battle;
+        public float hazardUntil;public bool cooldownDone;
         public int tyre,nextTyre,pace=2,fuelMode=1,energyMode=1,pit,stops,lap,sector;
         public readonly float[] sectors=new float[3];
         public readonly int[] stintTyres=new int[16],stintLap=new int[16];
@@ -28,19 +29,19 @@ public sealed class RaceSim {
     public readonly SeasonRoster roster;
     public readonly Car[] cars;
     public readonly int[] order;
-    private readonly float[] pos,lane,vel,referenceLane;
+    private readonly float[] pos,lane,vel,referenceLane,motionCurve;
     private static readonly float[] WEAR_RATE={4.3f,3.1f,2.15f,3.5f,2.7f}, TYRE_FACTOR={1.023f,1f,.981f,.94f,.89f};
     private readonly JavaRandom random;
     public readonly int laps;
     public readonly bool changingWeather;
     public readonly float fuelPerLap;
-    public float time,wetness,trackTemp=34,weatherETA;
+    public float time,presentationTime,wetness,trackTemp=34,weatherETA;
     public int finished,passes,boostUses;
     public bool complete;
     public string radio="Grid ready / all systems nominal";
     public int radioVersion;
     public RaceSim(Track t,int lapCount,int compound1,int compound2,bool weather,long seed,SeasonRoster roster){
-        this.roster=roster ?? throw new ArgumentNullException(nameof(roster));int n=roster.carCount();cars=new Car[n];order=new int[n];pos=new float[n];lane=new float[n];vel=new float[n];referenceLane=new float[n];
+        this.roster=roster ?? throw new ArgumentNullException(nameof(roster));int n=roster.carCount();cars=new Car[n];order=new int[n];pos=new float[n];lane=new float[n];vel=new float[n];referenceLane=new float[n];motionCurve=new float[n];
         track=t;laps=lapCount;changingWeather=weather;random=new JavaRandom(seed);control=new RaceControl(lapCount,seed);weatherETA=laps*.38f;
         fuelPerLap=t.length/1000f*.53f;
         for(int i=0;i<cars.Length;i++){
@@ -108,7 +109,19 @@ public sealed class RaceSim {
         var line=track.racingLine;var cfg=line?.tuning;
         foreach(Car c in cars){referenceLane[c.id]=track.HasKerbAtlas?track.preferredLane(c.d):0;pos[c.id]=c.prevD=c.d;lane[c.id]=c.prevLane=c.lane;vel[c.id]=c.prevSpeed=c.speed;c.prevLaneVelocity=c.laneVelocity;c.prevSpin=c.spin;c.prevWing=c.wing;c.prevSteer=c.steer;}
         foreach(Car c in cars){
-            if(c.finish>0)continue;
+            if(c.finish>0){
+                if(c.lap>=laps&&!c.cooldownDone){
+                    float ds=track.wrap(c.d-track.pitEntry);
+                    if(c.pit<2&&c.d>laps*track.length+track.length*.75f&&ds<12)c.pit=2;
+                    float targetSpeed=c.pit>=2?21:Math.Min(42f,track.speed(c.d)*.72f);
+                    c.speed=move(c.speed,targetSpeed,dt*8);
+                    c.d+=c.speed*dt;
+                    float aim=c.pit>=2?track.pitOffset(c.d):track.ClampLane(c.d,track.preferredLane(c.d)-1.2f);
+                    c.lane=move(c.lane,aim,dt*4.0f);c.wing=move(c.wing,0,dt*4);c.boost=false;
+                    if(c.pit>=2&&track.wrap(c.d-track.pitEntry)>=track.PitBox(roster.tuning,c.id/2,roster.teamCount()))c.cooldownDone=true;
+                }
+                continue;
+            }
             int i=c.id;float p=track.wrap(c.d),gap=track.length,rear=track.length;int ahead=-1,behind=-1;
             foreach(Car o in cars){if(o.id==i||o.pit>=2||o.finish>0||c.pit>=2)continue;float f=track.wrap(pos[o.id]-pos[i]);if(f>.01f&&f<gap){gap=f;ahead=o.id;}float b=track.wrap(pos[i]-pos[o.id]);if(b>.01f&&b<rear){rear=b;behind=o.id;}}
             c.gapAhead=gap/Math.Max(18,c.speed); c.battle=gap<24;
@@ -139,7 +152,7 @@ public sealed class RaceSim {
                 curve*=1-Math.Min(.13f,deviation*.013f)*bend;
             }
             bool restricted=control.restricted(this,c)&&c.pit<2;
-            bool aero=!restricted&&c.pit<2&&time>3&&c.speed>32&&track.straight(c.d)&&wetness<.7;
+            bool aero=time>3&&CarVisualRules.EligibleAero(track,c.d,c.speed,wetness,c.pit>=2,restricted);
             bool boost=c.pit<2&&c.energyMode==2&&c.energy>2&&aero;
             if(boost&&!c.boost)boostUses++;c.straight=aero;c.boost=boost;
             c.wing=move(c.wing,aero?1:0,dt*3.6f);
@@ -165,8 +178,12 @@ public sealed class RaceSim {
                     choice=lane[ahead]>=0?-Math.Min(3.2f,maxLane):Math.Min(3.2f,maxLane);clear=true;
                     foreach(Car o in cars)if(o.id!=i&&o.pit<2&&Math.Abs(track.wrap(pos[o.id]-pos[i]+track.length/2)-track.length/2)<9&&Math.Abs(lane[o.id]-choice)<2.2f)clear=false;
                 }
-                if(clear){c.laneLock=2.6f+c.aggression;c.targetLane=desired=choice;}
-            }else if(behind>=0&&rear<13&&c.defendMode==2&&c.aggression>.55&&c.laneLock==0&&curve>79&&(cfg==null||corridorClear(c,lane[behind],cfg)))desired=lane[behind];
+                if(clear){c.laneLock=3.1f+c.aggression*1.4f;c.targetLane=desired=choice;}
+            }else if(behind>=0&&rear>6.5f&&rear<22&&c.defendMode==2&&c.aggression>.55&&c.laneLock==0&&curve>70&&vel[behind]>c.speed+.2f){
+                // One committed defensive move; leave racing room if a car is already alongside.
+                float cover=track.ClampLane(c.d,desired+clamp(alignedLane(c,behind)-desired,-2.6f,2.6f));
+                if(cfg==null||corridorClear(c,cover,cfg)){desired=cover;c.targetLane=cover;c.laneLock=2.4f;}
+            }
             desired=track.ClampLane(c.d,desired);
             if(time<3||restricted){desired=c.lane;c.laneLock=0;c.laneVelocity=c.routeLaneVelocity=0;}
             if(c.pit>=2){
@@ -212,7 +229,7 @@ public sealed class RaceSim {
                         float f=track.wrap(pos[o.id]-pos[i]);float rel=f>track.length*.5f?f-track.length:f;
                         if(Math.Abs(rel)<cfg.carGap&&Math.Abs(nextLane-alignedLane(c,o.id))<cfg.laneClearance&&Math.Abs(c.lane-alignedLane(c,o.id))>=cfg.laneClearance){nextLane=c.lane;c.laneVelocity=0;}
                         if(f>0&&f<Math.Max(13,c.speed*.32f)&&Math.Min(Math.Abs(nextLane-alignedLane(c,o.id)),Math.Abs(c.lane-alignedLane(c,o.id)))<cfg.laneClearance)
-                            target=Math.Min(target,Math.Max(0,vel[o.id]+(f-cfg.carGap)));
+                            target=Math.Min(target,Math.Max(0,vel[o.id]+(f-(track.HasKerbAtlas?TrafficClearance.StationGap(track,c.d,c.lane):cfg.carGap))));
                     }
                 }
             }
@@ -221,7 +238,7 @@ public sealed class RaceSim {
                     if(o.id==i||o.pit>=2||o.finish>0)continue;
                     float forward=track.wrap(pos[o.id]-pos[i]);
                     if(forward<=.01f||forward>90||Math.Min(Math.Abs(nextLane-alignedLane(c,o.id)),Math.Abs(c.lane-alignedLane(c,o.id)))>=cfg.laneClearance)continue;
-                    float room=Math.Max(0,forward-cfg.carGap);float allowed=(float)Math.Sqrt(vel[o.id]*vel[o.id]+2*13f*room);
+                    float physicalGap=track.HasKerbAtlas?TrafficClearance.StationGap(track,c.d,c.lane):cfg.carGap;float room=Math.Max(0,forward-physicalGap);float allowed=(float)Math.Sqrt(vel[o.id]*vel[o.id]+2*13f*room);
                     target=Math.Min(target,allowed);
                 }
             }
@@ -241,6 +258,12 @@ public sealed class RaceSim {
             }
             c.lane=nextLane;c.laneVelocity=(nextLane-oldLane)/dt;
             c.d+=deltaD;
+            motionCurve[i]=curve;
+        }
+        if(track.HasKerbAtlas)TrafficClearance.Reserve(track,cars,dt);
+        foreach(Car c in cars){
+            if(c.finish>0)continue;
+            int i=c.id;float curve=motionCurve[i];bool boost=c.boost;
             c.steer=move(c.steer,VehicleMotion.Steering(track,c.d,c.lane,c.laneVelocity/Math.Max(12,c.speed),3.4f,.74f,0),dt*65);
             c.spin=VehicleMotion.SpinByTravel(c.spin,c.d-c.prevD,.367f);
             float fraction=c.speed*dt/track.length;

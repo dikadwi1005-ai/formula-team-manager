@@ -97,7 +97,7 @@ public sealed partial class Pitwall {
         SmallGlass("CREDITS","people",239,176,TitleCredits);
         SmallGlass("MORE","info",433,152,()=>{settingsReturn=MainMenu;Settings();});
         menuLoadText=MenuText(screen,"",610,809,390,47,16,Muted);
-        MenuText(screen,"v0.6.12  /  GRIDFORGE",1330,839,236,42,16,Muted,TextAnchor.MiddleRight);
+        MenuText(screen,"v0.6.13  /  GRIDFORGE",1330,839,236,42,16,Muted,TextAnchor.MiddleRight);
     }
     void CareerPicker(bool startNew){
         NewPage(startNew?"NEW CAREER":"LOAD CAREER",startNew?"Select a team without a saved career":"Select your saved team");

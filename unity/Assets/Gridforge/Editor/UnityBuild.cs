@@ -30,17 +30,19 @@ public static class UnityBuild {
             using var input=File.OpenRead(path);using var zip=new GZipStream(input,CompressionMode.Decompress);using var output=File.Create(ResourceRoot+"/Tracks/"+venue.key+".json");zip.CopyTo(output);
         }
         File.WriteAllText(ResourceRoot+"/calendar.json",JsonUtility.ToJson(new CalendarData{venues=active}));
-        foreach(string n in new[]{"season-2026.json","grid-tuning.json","bahrain-look.json","wheel-markings.json"})File.Copy(source+"/data/"+n,ResourceRoot+"/"+n,true);
-        var sourceModels=ChassisCatalog.Required.Select(n=>Path.Combine(source,"native",n+".glb")).ToArray();
+        foreach(string n in new[]{"season-2026.json","grid-tuning.json","bahrain-look.json"})File.Copy(source+"/data/"+n,ResourceRoot+"/"+n,true);
+        string authored=Path.Combine(source,"authored","bahrain");string rigged=Path.Combine(authored,"rigged");
+        File.Copy(Path.Combine(rigged,"wheel-markings.json"),ResourceRoot+"/wheel-markings.json",true);
+        var sourceModels=ChassisCatalog.Required.Select(n=>Path.Combine(rigged,n+".glb")).ToArray();
         foreach(string model in sourceModels)if(!File.Exists(model))throw new FileNotFoundException("Required prepared neutral chassis is not installed yet: "+Path.GetFileName(model),model);
         using(var sha=System.Security.Cryptography.SHA256.Create()){
             var fingerprints=sourceModels.Select(p=>Convert.ToBase64String(sha.ComputeHash(File.ReadAllBytes(p)))).ToArray();
             if(fingerprints.Distinct().Count()!=ChassisCatalog.Required.Count)throw new InvalidOperationException("Five chassis must have distinct asset binaries");
         }
-        foreach(string n in ChassisCatalog.Required.Select(n=>n+".glb").Concat(new[]{"title-garage-069.jpg","title-team-069.jpg","title-race-069.jpg","title-wordmark-069.png"}))File.Copy(source+"/native/"+n,ResourceRoot+"/"+n,true);
+        foreach(string n in ChassisCatalog.Required)File.Copy(Path.Combine(rigged,n+".glb"),ResourceRoot+"/"+n+".glb",true);
+        foreach(string n in new[]{"title-garage-069.jpg","title-team-069.jpg","title-race-069.jpg","title-wordmark-069.png"})File.Copy(source+"/native/"+n,ResourceRoot+"/"+n,true);
         foreach(var path in Directory.GetFiles(source+"/fonts","*.ttf"))File.Copy(path,ResourceRoot+"/"+Path.GetFileName(path),true);
         foreach(var path in Directory.GetFiles(source+"/surfaces","*-color.jpg"))File.Copy(path,ResourceRoot+"/"+Path.GetFileName(path),true);
-        string authored=Path.Combine(source,"authored","bahrain");
         foreach(var name in new[]{"bahrain_dilmun.glb","bahrain_authored_route.json","ATTRIBUTION.txt","geometry_report.json"})if(!File.Exists(Path.Combine(authored,name)))throw new FileNotFoundException("Run the authored Bahrain asset preparation before building: "+name);
         File.Copy(Path.Combine(authored,"bahrain_dilmun.glb"),ResourceRoot+"/bahrain_dilmun.glb",true);
         File.Copy(Path.Combine(authored,"bahrain_authored_route.json"),ResourceRoot+"/Tracks/bahrain.json",true);
@@ -57,6 +59,8 @@ public static class UnityBuild {
         Debug.Log("PASS active Unity calendar: 24 circuits, Sepang excluded; Bahrain International Circuit label");
         var bandShader=Shader.Find("Gridforge/Tyre Band");if(!bandShader)throw new InvalidOperationException("Tyre band shader missing");
         string bandPath=ResourceRoot+"/TyreBand.mat";if(!AssetDatabase.LoadAssetAtPath<Material>(bandPath))AssetDatabase.CreateAsset(new Material(bandShader),bandPath);
+        var lensShader=Shader.Find("Gridforge/Safety Lens");if(!lensShader)throw new InvalidOperationException("Safety lens shader missing");
+        string lensPath=ResourceRoot+"/SafetyLens.mat";if(!AssetDatabase.LoadAssetAtPath<Material>(lensPath))AssetDatabase.CreateAsset(new Material(lensShader),lensPath);
         AssetDatabase.SaveAssets();AssetDatabase.Refresh();
         foreach(string name in ChassisCatalog.Required){
             var p=AssetDatabase.LoadAssetAtPath<GameObject>(ResourceRoot+"/"+name+".glb");
@@ -64,7 +68,7 @@ public static class UnityBuild {
             var testRoot=new GameObject("Chassis rig import QA");
             try{
                 var rig=new Gridforge.UnityApp.VehicleRig(p,testRoot.transform,name,name);
-                if(!rig.front||!rig.rear)throw new InvalidOperationException("Independent wing hinges missing: "+name);
+                if(!rig.front||!rig.rear||!rig.rearSecondary||rig.lights.Count<2)throw new InvalidOperationException("Independent wing hinges missing: "+name);
                 var paint=rig.root.GetComponentsInChildren<Renderer>(true).SelectMany(r=>r.sharedMaterials).Where(m=>m).Select(m=>m.name);
                 if(!paint.Any(n=>n.IndexOf("paint_primary",StringComparison.OrdinalIgnoreCase)>=0))throw new InvalidOperationException("Neutral paint material missing: "+name);
                 rig.Paint(Color.gray);rig.SetAero(1);
@@ -78,12 +82,12 @@ public static class UnityBuild {
         go.AddComponent<Gridforge.UnityApp.Pitwall>();
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
-        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.12";
+        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.13";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.gridforge.pitwall.unity");
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;PlayerSettings.allowedAutorotateToLandscapeLeft=true;PlayerSettings.allowedAutorotateToLandscapeRight=true;PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=72;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
+        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=73;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3,GraphicsDeviceType.Vulkan});
         var standard=Shader.Find("Standard");if(!standard)throw new InvalidOperationException("Standard shader missing");
         var material=new Material(standard);
@@ -103,7 +107,7 @@ public static class UnityBuild {
     }
     public static void BuildAndroid(){
         Prepare();EditorUserBuildSettings.buildAppBundle=false;
-        string path="build/Android/Gridforge-Pitwall-Unity-0.6.12.apk";
+        string path="build/Android/Gridforge-Pitwall-Unity-0.6.13.apk";
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{ScenePath},locationPathName=path,target=BuildTarget.Android,options=BuildOptions.None});
         if(result.summary.result!=BuildResult.Succeeded)throw new Exception("Unity Android build failed: "+result.summary.result);

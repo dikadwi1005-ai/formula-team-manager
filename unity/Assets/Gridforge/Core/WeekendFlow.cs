@@ -237,12 +237,19 @@ public sealed class WeekendFlow {
                 foreach(var c in cars){
                     if(!c.OnTrack||c.OnPitLane)continue;
                     var track=weekend.track;float target=track.preferredLane(c.distance);
-                    int nearest=-1;float gap=14;
+                    int nearest=-1;float gap=55;
                     foreach(var other in cars)if(other.id!=c.id&&other.OnTrack&&!other.OnPitLane){
-                        float g=Math.Min(track.wrap(other.distance-c.distance),track.wrap(c.distance-other.distance));
+                        float now=TrafficClearance.SignedGap(track,c.distance,other.distance);
+                        float predicted=now+(other.previousRenderSpeed-c.previousRenderSpeed)*.8f;
+                        float g=now*predicted<=0?0:Math.Min(Math.Abs(now),Math.Abs(predicted));
                         if(g<gap){gap=g;nearest=other.id;}
                     }
-                    if(nearest>=0)target+=c.id<nearest?-1.8f:1.8f;
+                    if(nearest>=0){
+                        // Yield before the fast lap meets an out-lap or in-lap car,
+                        // rather than attempting a last-second evasive manoeuvre.
+                        float blend=RaceSim.clamp((55-gap)/30,0,1);
+                        target+=(c.id<nearest?-2.5f:2.5f)*blend;
+                    }
                     target=track.ClampLane(c.distance,target);
                     if(track.HasKerbAtlas&&previousOnTrack[c.id]){
                         // Timed session moves in 1s scoring ticks; track the actual winding
