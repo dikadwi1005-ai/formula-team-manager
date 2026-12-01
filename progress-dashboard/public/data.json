@@ -182,9 +182,9 @@
   ],
   "inventory": [],
   "tests": {
-    "passed": 68,
-    "total": 68,
-    "source": "Regression C# Bahrain · run 46548790830 (c26eb50)"
+    "passed": 80,
+    "total": 80,
+    "source": "C# regression · 68 legacy + 12 authored Bahrain checks · run 46556259109"
   },
   "features": [
     {
@@ -525,11 +525,11 @@
       "type": "sirkuit",
       "name": "Bahrain — full authored 3D model",
       "path": "assets/authored/bahrain/bahrain_dilmun.glb",
-      "state": "Konversi lulus · integrasi CI",
+      "state": "Aset build sukses · 80/80 C# · Unity sedang build",
       "author": "Peter Collings",
       "license": "Free Art License",
-      "source": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46555440262/artifacts/15443630819",
-      "note": "62.514 triangle, 34 tekstur, GLB 16,1 MB. Bukan mesh prosedural. Impor dan validasi geometri Unity masih diproses; elevasi sumber belum akurat."
+      "source": "https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46556259109/artifacts/15443407299",
+      "note": "62.514 triangle, 34 tekstur, 252 batch, 16,15 MB. Bentuk lintasan cocok 9,21 m RMS setelah koreksi sumbu. Elevasi masih aproksimasi. APK dan device QA belum."
     }
   ],
   "venues": [
@@ -777,7 +777,7 @@
       "gates": [
         {
           "name": "Geometry QA",
-          "status": "NOT VERIFIED"
+          "status": "PARTIAL"
         },
         {
           "name": "Racing line",
@@ -789,11 +789,11 @@
         },
         {
           "name": "Pit strategy",
-          "status": "NOT VERIFIED"
+          "status": "PARTIAL"
         },
         {
           "name": "Weather",
-          "status": "NOT VERIFIED"
+          "status": "PARTIAL"
         },
         {
           "name": "Race control",
