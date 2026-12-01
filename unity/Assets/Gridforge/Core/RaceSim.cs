@@ -63,6 +63,18 @@ public sealed class RaceSim {
     public float pitLoss(){return Math.Max(control.flag==RaceControl.VSC?6:12,track.pitSpan/22.22f-track.pitSpan/(control.flag==RaceControl.VSC?35.34f:57)+3);}
     public float fuelDelta(Car c){return c.fuel/fuelPerLap-Math.Max(0,laps-c.d/track.length);}
     public void callPit(int id){Car c=cars[id];if(!isPlayer(id)||c.finish>0||c.pit>=2)return;if(c.pit==0&&c.tyreStock[c.nextTyre]<=0){message(driverName(id)+" / no fresh "+TYRES[c.nextTyre]+" sets available");return;}c.pit=c.pit==1?0:1;message(driverName(id)+(c.pit==1?" / BOX THIS LAP - "+TYRES[c.nextTyre]:" / pit call cancelled"));}
+    public void SetDriverCommand(int id,int mode,int value){
+        if(id<0||id>=cars.Length||!isPlayer(id)||cars[id].finish>0)return;
+        var c=cars[id];string label;
+        switch(mode){
+            case 0: if(value<0||value>=PACE.Length||c.pace==value)return;c.pace=value;label="Pace: "+new[]{"conserve","light","standard","push","attack"}[value];break;
+            case 1: if(value<0||value>=ENERGY.Length||c.energyMode==value)return;c.energyMode=value;label="ERS: "+new[]{"harvest","neutral","deploy"}[value];break;
+            case 2: if(value<0||value>=FUEL.Length||c.fuelMode==value)return;c.fuelMode=value;label="Fuel: "+new[]{"conserve","balanced","push"}[value];break;
+            case 3: if(value<0||value>=TYRES.Length||c.nextTyre==value||c.pit>=2||c.tyreStock[value]<=0)return;c.nextTyre=value;label="Next tyres: "+TYRES[value];break;
+            default:return;
+        }
+        message(driverName(id)+" / "+label);
+    }
     private void message(string s){radio=s;radioVersion++;}
     public static float clamp(float x,float lo,float hi){return Math.Max(lo,Math.Min(hi,x));}
     private static float move(float x,float target,float amount){return x+clamp(target-x,-amount,amount);}

@@ -15,6 +15,11 @@ public static class EngineTone {
         gear=Math.Max(1,Math.Min(8,gear));float max=SpeedCeiling[gear-1];
         return RaceSim.clamp(Math.Max(4200,11500*speed/max),4200,11900);
     }
+    public static float LaunchRpm(int id,float elapsed){
+        // Different throttle settling/rev behavior per grid car; not an OEM sample.
+        float phase=elapsed*(2.6f+(id%5)*.18f)+id*.89f;
+        return 9350+(float)Math.Sin(phase)*570+(float)Math.Sin(phase*2.14f)*190;
+    }
     // slight speed reduction on the wider line while side-by-side, based on
     // the actual relative turn radius rather than forcing a car onto the apex.
     public static float CornerSpeedScale(float signedCurvature,float lane,float referenceLane){

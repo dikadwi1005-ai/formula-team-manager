@@ -8,13 +8,13 @@ public sealed partial class Pitwall {
     GameObject[] managementPanels=new GameObject[2];
     Button[] managementTabs=new Button[2];
     Text compactSpeedText,compactCameraText,compactHudText;
-    bool overlayVisible=true,onboardHudOverride;int managementSeat=-1;float radioUntil;string lastHudRadio="";
+    bool overlayVisible=true,onboardHudOverride;int managementSeat=-1;float radioUntil,fastestUntil;string lastHudRadio="";int lastRadioVersion=-1,lastFastest=-1;float lastFastestTime=float.PositiveInfinity;RaceControl.Event lastControlEvent;GameObject radioRoot,fastestRoot;Text radioHeader,fastestName,fastestTime;Text[] driverChip=new Text[2];
     RaceWorld hudWorld;
     static readonly string[] compactCameraNames={"TV","CHASE","ONBOARD","HELI","REAR WING","ORBIT","REAR VIEW","FRONT"};
     void ResetCompactHud(RaceWorld target){
         hudWorld=target;overlayVisible=true;onboardHudOverride=false;managementSeat=-1;hudPopup=null;compactMapRoot=null;
         raceTowerRoot=sessionTowerRoot=null;managementPanels=new GameObject[2];managementTabs=new Button[2];
-        compactSpeedText=compactCameraText=compactHudText=null;
+        compactSpeedText=compactCameraText=compactHudText=null;radioRoot=fastestRoot=null;radioText=radioHeader=fastestName=fastestTime=null;driverChip=new Text[2];lastRadioVersion=-1;lastControlEvent=null;lastFastest=-1;lastFastestTime=float.PositiveInfinity;radioUntil=fastestUntil=0;lastHudRadio="";
     }
     Button HudButton(Transform p,string value,float x,float y,float w,float h,Action action,bool selected=false,int textSize=18){
         var b=Btn(p,value,x,y,w,h,action,selected);
@@ -60,27 +60,62 @@ public sealed partial class Pitwall {
         bool tower=BroadcastHudLayout.ShowTiming(overlayVisible,onboard);
         if(raceTowerRoot)raceTowerRoot.SetActive(tower);
         if(sessionTowerRoot)sessionTowerRoot.SetActive(tower);
-        if(compactMapRoot)compactMapRoot.SetActive(tower);
+        if(compactMapRoot)compactMapRoot.SetActive(false);
         for(int i=0;i<2;i++){
             if(managementPanels[i])managementPanels[i].SetActive(BroadcastHudLayout.ShowManagement(overlayVisible,onboard,managementSeat)&&managementSeat==i);
             if(managementTabs[i])managementTabs[i].gameObject.SetActive(overlayVisible&&!onboard);
         }
         if(weatherText)weatherText.gameObject.SetActive(overlayVisible&&!onboard);
         if(profileText)profileText.gameObject.SetActive(overlayVisible&&!onboard&&profilerVisible);
-        if(radioText)radioText.gameObject.SetActive(overlayVisible&&!onboard&&Time.unscaledTime<radioUntil);
+        if(radioRoot)radioRoot.SetActive(Time.unscaledTime<radioUntil);
         if(compactCameraText)compactCameraText.text=compactCameraNames[hudWorld.CameraMode];
         if(compactHudText)compactHudText.text=overlayVisible&&(!hudWorld||!BroadcastHudLayout.IsOnboard(hudWorld.CameraMode)||onboardHudOverride)?"HUD":"HUD +";
     }
     void DriverTab(int seat,string title){
-        int i=seat;float x=seat==0?18:1260;
-        managementTabs[seat]=HudButton(screen,title+"  +",x,839,322,48,()=>{
+        int i=seat;float x=seat==0?16:1320;
+        managementTabs[seat]=HudButton(screen,title,x,844,264,42,()=>{
             managementSeat=managementSeat==i?-1:i;CloseHudPopup();ApplyCompactHud();
-        });
+        },false,16);
+        driverChip[seat]=ButtonText(managementTabs[seat]);
     }
-    void CompactRadio(string message){
-        if(!radioText)return;
-        if(message!=lastHudRadio){lastHudRadio=message;radioText.text=message;radioUntil=Time.unscaledTime+4.5f;}
-        radioText.gameObject.SetActive(overlayVisible&&hudWorld&&(!BroadcastHudLayout.IsOnboard(hudWorld.CameraMode)||onboardHudOverride)&&Time.unscaledTime<radioUntil&&!string.IsNullOrEmpty(message));
+    void BuildRadio(){
+        var p=Block(screen,1194,70,390,70,new Color(.045f,.05f,.066f,.79f));radioRoot=p.gameObject;Skin(p.GetComponent<Image>());
+        Block(p,0,0,11,H,new Color(.38f,.67f,.8f,.95f));
+        radioHeader=TimingText(p,"TEAM RADIO",43,48,1500,255,13,new Color(.74f,.80f,.88f));
+        radioText=Label(p,"",43,310,1500,560,16,White);
+        radioRoot.SetActive(false);
+    }
+    void BuildFastest(){
+        var p=Block(screen,1194,148,390,48,new Color(.09f,.055f,.15f,.82f));fastestRoot=p.gameObject;Skin(p.GetComponent<Image>());
+        Block(p,0,0,12,H,FastPurple);
+        fastestName=TimingText(p,"",45,0,1000,H,15,White);
+        fastestTime=TimingText(p,"",1000,0,545,H,17,FastPurple,TextAnchor.MiddleRight,true);
+        fastestRoot.SetActive(false);
+    }
+    void CompactRadio(string message,string header="TEAM RADIO",bool force=false){
+        if(!radioRoot||!radioHeader||!radioText||string.IsNullOrWhiteSpace(message))return;
+        if(force||message!=lastHudRadio){lastHudRadio=message;radioHeader.text=header;radioText.text=message;radioUntil=Time.unscaledTime+5.5f;radioRoot.SetActive(true);}
+    }
+    void TickRaceMessages(){
+        if(!radioRoot||race==null)return;
+        if(lastRadioVersion!=race.radioVersion){lastRadioVersion=race.radioVersion;CompactRadio(race.radio,"TEAM RADIO",true);}
+        var events=race.control.events;
+        if(events.Count>0){
+            var e=events[events.Count-1];
+            if(e!=lastControlEvent){
+                lastControlEvent=e;
+                bool control=e.type=="YELLOW"||e.type=="VSC"||e.type=="GREEN"||e.type=="WEATHER";
+                if(control)CompactRadio(e.text,"RACE CONTROL",true);
+                else if(e.type=="PIT STOP"&&e.car>=0&&race.isPlayer(e.car))CompactRadio(e.text,"PIT WALL",true);
+            }
+        }
+        int id=BroadcastHudLayout.FastestDriver(race);
+        if(id>=0){
+            float best=race.cars[id].best;
+            if(id!=lastFastest||best<lastFastestTime-.0001f){lastFastest=id;lastFastestTime=best;fastestName.text="FASTEST LAP  •  "+TimingDisplay.Code(race.driverName(id));fastestTime.text=FormatLap(best);fastestUntil=Time.unscaledTime+5.5f;}
+        }
+        if(fastestRoot)fastestRoot.SetActive(Time.unscaledTime<fastestUntil);
+        if(radioRoot)radioRoot.SetActive(Time.unscaledTime<radioUntil);
     }
 }
 }

@@ -15,8 +15,8 @@ static class Program {
     try{yield return null;yield return "grid";if(fail)throw new InvalidOperationException("model missing");yield return "camera";}finally{onDispose();}
  }
  static void MotionChecks(){
-    Check(BroadcastHudLayout.TowerWidth<250&&BroadcastHudLayout.TowerHeight<400&&BroadcastHudLayout.Rows==10,"compact timing tower leaves centre free");
-    Check(BroadcastHudLayout.IsOnboard(2)&&BroadcastHudLayout.IsOnboard(6)&&!BroadcastHudLayout.IsOnboard(5)&&!BroadcastHudLayout.ShowTiming(true,true)&&BroadcastHudLayout.ShowTiming(true,false),"onboard defaults to unobstructed view");
+    Check(BroadcastHudLayout.TowerWidth<200&&BroadcastHudLayout.Height(22)==539&&BroadcastHudLayout.Height(24)==585&&BroadcastHudLayout.Rows==24&&BroadcastHudLayout.TowerOpacity<.75f,"translucent full-field tower fits both 22 and 24 cars");
+    Check(BroadcastHudLayout.IsOnboard(2)&&BroadcastHudLayout.IsOnboard(6)&&!BroadcastHudLayout.IsOnboard(5)&&BroadcastHudLayout.ShowTiming(true,true)&&BroadcastHudLayout.ShowTiming(true,false)&&BroadcastHudLayout.ShowTiming(false,true)&&BroadcastHudLayout.ShowTiming(false,false),"timing remains visible with every camera and HUD state");
     Check(!BroadcastHudLayout.ShowManagement(true,false,-1)&&BroadcastHudLayout.ShowManagement(true,false,0)&&!BroadcastHudLayout.ShowManagement(true,true,0)&&!BroadcastHudLayout.ShowManagement(false,false,1),"one collapsible management drawer");
     float inside=VehicleMotion.RigidWheelTravel(1,.04f,.75f,1.69f),outside=VehicleMotion.RigidWheelTravel(1,.04f,-.75f,1.69f);
     Check(inside<outside&&inside>.9f&&outside<1.1f&&VehicleMotion.RigidWheelTravel(1,0,.75f,1.69f)==1,"turning rigid axle produces smooth independent wheel travel");
@@ -24,7 +24,9 @@ static class Program {
     Check(VehicleMotion.UprightTravel(.08f,false)==0&&Math.Abs(VehicleMotion.UprightTravel(.08f,true)-.022f)<.00001f,"front upright fixed on asphalt and bounded on kerbs");
     Check(TimingDisplay.Code("C. Leclerc")=="LEC"&&TimingDisplay.Code("M. Verstappen")=="VER","compact driver timing codes");
     Check(TimingDisplay.Gap(1,1.23f,0,false,0)=="+1.230"&&TimingDisplay.Gap(1,122,1,false,0)=="+1 LAP"&&TimingDisplay.Gap(0,0,0,false,0)=="LEADER","independent timing columns and lapped leader gaps");
-    Check(TimingDisplay.PageCount(22,10)==3&&TimingDisplay.PageCount(24,10)==3,"ten-row broadcast timing pagination covers entire roster");
+    Check(TimingDisplay.PageCount(22,BroadcastHudLayout.Rows)==1&&TimingDisplay.PageCount(24,BroadcastHudLayout.Rows)==1,"whole roster without pagination");
+    Check(BroadcastHudLayout.RedLights(.99f,6.2f)==0&&BroadcastHudLayout.RedLights(1f,6.2f)==1&&BroadcastHudLayout.RedLights(3.6f,6.2f)==3&&BroadcastHudLayout.RedLights(5.9f,6.2f)==5&&BroadcastHudLayout.RedLights(6.2f,6.2f)==0&&BroadcastHudLayout.LightsOut(6.2f,6.2f),"five start lamps extinguish simultaneously at actual release");
+    Check(EngineTone.LaunchRpm(0,1)>8000&&EngineTone.LaunchRpm(0,1)<11000&&EngineTone.LaunchRpm(0,1)!=EngineTone.LaunchRpm(1,1),"grid launch RPM varies independently by car");
     var spring=new MotionSpring();spring.Reset(0);float oldRate=0,prevValue=0;bool boundedRate=true;float dt=1f/60;
     for(int i=0;i<240;i++){
         float target=i<60?28:i<120?-28:0;float value=spring.Step(target,dt,18,58,420);
@@ -227,6 +229,17 @@ static class Program {
       Check(managed.practiceDone&&managed.qualified&&managed.qualifying.Any(float.IsFinite),"session grid finalized "+field.carCount());
       var managedRace=new RaceSim(bh,57,1,1,false,2026,field);managed.apply(managedRace);
       Check(managedRace.order.SequenceEqual(managed.grid),"managed qualifying grid carried to race "+field.carCount());
+      Check(BroadcastHudLayout.FastestDriver(managedRace)==-1,"no fastest lap on unrun grid "+field.carCount());
+      var fastA=managedRace.cars[0];var fastB=managedRace.cars[1];fastA.best=90;fastA.lap=1;fastB.best=89;fastB.lap=1;
+      Check(BroadcastHudLayout.FastestDriver(managedRace)==1,"fastest lap resolves genuine completed laps "+field.carCount());
+      fastA.best=88;Check(BroadcastHudLayout.FastestDriver(managedRace)==0,"new fastest lap replaces previous holder "+field.carCount());
+      fastA.lap=fastB.lap=0;fastA.best=fastB.best=0;
+      int playerId=field.playerSlot(0);var commandCar=managedRace.cars[playerId];int v=managedRace.radioVersion;int originalPace=commandCar.pace;
+      managedRace.SetDriverCommand(playerId,0,4);
+      Check(commandCar.pace==4&&managedRace.radioVersion==v+1&&managedRace.radio.Contains("Pace: attack"),"pace commands generate player radio "+field.carCount());
+      managedRace.SetDriverCommand(playerId,0,4);Check(managedRace.radioVersion==v+1,"unchanged command does not spam radio");
+      commandCar.pace=originalPace;managedRace.callPit(playerId);Check(commandCar.pit==1&&managedRace.radio.Contains("BOX THIS LAP"),"real pit request emits box message");managedRace.callPit(playerId);
+
       var formation=new FormationLap(managedRace);var originalGrid=managedRace.cars.Select(c=>c.d).ToArray();var originalLanes=managedRace.cars.Select(c=>c.lane).ToArray();
       var originalWear=managedRace.cars.Select(c=>c.wear).ToArray();bool separated=true,moved=false,staggered=false;
       int formationTicks=0;while(!formation.Complete&&formationTicks++<5000){

@@ -307,7 +307,7 @@ public sealed class RaceWorld : MonoBehaviour {
         for(int i=0;i<cars.Length;i++){if(race.cars[i].cooldownDone&&cars[i].gameObject.activeSelf)SetCarVisible(i,false);if(cars[i].gameObject.activeSelf)PoseCar(i,alpha,dtMotion);}
         if(focus<0||focus>=cars.Length||!cars[focus].gameObject.activeSelf){
             var p0=track.lanePoint(track.pitExit-85,track.width*.5f+10);var p1=track.point(track.pitExit+30);
-            cam.transform.position=V(p0)+Vector3.up*11;cam.transform.LookAt(V(p1)+Vector3.up*1.2f);cam.fieldOfView=53;snap=true;if(engineAudio)engineAudio.Set("",0,0,.05f,200,false,false);return;
+            cam.transform.position=V(p0)+Vector3.up*11;cam.transform.LookAt(V(p1)+Vector3.up*1.2f);cam.fieldOfView=53;snap=true;if(engineAudio)engineAudio.Silence();return;
         }
         cam.nearClipPlane=cameraMode==2||cameraMode==6?.12f:.55f;cam.farClipPlane=1800;
         Vector3 target=cars[focus].position,forward=cars[focus].forward,right=cars[focus].right;
@@ -352,8 +352,29 @@ public sealed class RaceWorld : MonoBehaviour {
         cam.transform.position=cameraMode==2||cameraMode==3||cameraMode==6?desired:SafeCameraPosition(desired,target);
         var direction=target-cam.transform.position;
         if(direction.sqrMagnitude>.01f){var aim=Quaternion.LookRotation(direction,cameraMode==2||cameraMode==6?cars[focus].up:Vector3.up);cam.transform.rotation=cut||cameraMode==2||cameraMode==4||cameraMode==6||cameraMode==7?aim:Quaternion.Slerp(cam.transform.rotation,aim,1-Mathf.Exp(-dt*28f));}
-        if(engineAudio){var r=race.cars[focus];engineAudio.Set(race.roster.slotTeam(focus/2).id,r.speed,r.prevSpeed,snapshotDuration,Vector3.Distance(cam.transform.position,cars[focus].position),race.time>0||race.presentationTime>0,PlayerPrefs.GetInt("engineAudio",1)==1);}
+        UpdateEngineAudio(timeScale);
         UpdateMirror(dt);snap=false;
+    }
+    readonly int[] audioNearest=new int[5];readonly float[] audioDistances=new float[5];
+    public void SetLaunchAudio(bool value){if(engineAudio)engineAudio.SetLaunch(value);}
+    void UpdateEngineAudio(float timeScale){
+        if(!engineAudio)return;
+        bool enabled=PlayerPrefs.GetInt("engineAudio",1)==1;
+        if(!enabled){engineAudio.Silence();return;}
+        for(int j=0;j<audioNearest.Length;j++){audioNearest[j]=-1;audioDistances[j]=float.PositiveInfinity;}
+        audioNearest[0]=focus;audioDistances[0]=Vector3.Distance(cam.transform.position,cars[focus].position);
+        for(int i=0;i<cars.Length;i++){
+            if(i==focus||!cars[i].gameObject.activeSelf)continue;
+            float d=Vector3.Distance(cam.transform.position,cars[i].position);if(d>160)continue;
+            for(int j=1;j<audioNearest.Length;j++)if(d<audioDistances[j]){for(int k=audioNearest.Length-1;k>j;k--){audioNearest[k]=audioNearest[k-1];audioDistances[k]=audioDistances[k-1];}audioNearest[j]=i;audioDistances[j]=d;break;}
+        }
+        for(int i=0;i<cars.Length;i++){
+            int ix=Array.IndexOf(audioNearest,i);if(ix<0){engineAudio.MuteCar(i);continue;}
+            var r=race.cars[i];Vector3 delta=cars[i].position-cam.transform.position;
+            float radial=delta.sqrMagnitude>1?Vector3.Dot(cars[i].forward*r.speed,delta.normalized):0;
+            float pan=delta.sqrMagnitude>1?Vector3.Dot(cam.transform.right,delta.normalized):0;
+            engineAudio.SetCar(i,race.roster.slotTeam(i/2).id,r.speed,r.prevSpeed,snapshotDuration,audioDistances[ix],pan,radial,i==focus,true,enabled,timeScale);
+        }
     }
     void UpdateMirror(float dt){
         if(!Application.isPlaying||focus<0||focus>=rigs.Length)return;
