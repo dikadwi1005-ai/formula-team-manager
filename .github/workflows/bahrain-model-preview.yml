@@ -1,0 +1,32 @@
+name: Bahrain actual model visual preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bahrain-model-preview.yml','scripts/render_bahrain_preview.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: bahrain-authored-unity-asset
+          run-id: 46556259109
+          github-token: ${{ github.token }}
+          path: authored
+      - name: Install Blender (free)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender
+      - name: Render actual source geometry
+        run: blender --background --factory-startup --disable-autoexec --python scripts/render_bahrain_preview.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bahrain-actual-model-preview
+          path: preview/
+          if-no-files-found: error
