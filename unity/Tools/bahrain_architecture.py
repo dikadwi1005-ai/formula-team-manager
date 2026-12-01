@@ -376,8 +376,8 @@ class Architecture:
         # garage bays). Keep behind the parapet, not on the track or pit lane.
         for i in range(0,cfg["garages"],3):
             center=x0+(i+.5)*bay
-            for j in range(4):
-                px=center+(j-1.5)*.53;pz=z0-.53
+            for j in range(3):
+                px=center+(j-1)*.61;pz=z0-.53
                 s.box("PitComplex","WhiteSteel" if (i+j)%3 else "BlackFrame",px-.18,px+.18,f1+.36,f1+1.11,pz-.16,pz+.16)
                 s.box("PitComplex","Limestone",px-.115,px+.115,f1+1.11,f1+1.35,pz-.11,pz+.11)
         for a in np.arange(x0,x1-.2,cfg["canopyBayM"]):
@@ -544,7 +544,7 @@ class Architecture:
                     for dx in (-.7,.38):
                         s.box(zone,"MarshalOrange",x+dx-.20,x+dx+.20,y+.72,y+1.50,z-.20,z+.20)
                         s.box(zone,"ServiceWall",x+dx-.12,x+dx+.12,y+1.50,y+1.73,z-.12,z+.12)
-                        for leg in (-.10,.10):s.box(zone,"ServiceWall",x+dx+leg-.07,x+dx+leg+.07,y+.20,y+.74,z-.09,z+.09)
+                        s.box(zone,"ServiceWall",x+dx-.15,x+dx+.15,y+.20,y+.74,z-.09,z+.09)
                     occupied.append((p-3,p+3));posts+=1;break
                 else:continue
                 break
