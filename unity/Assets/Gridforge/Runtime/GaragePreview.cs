@@ -10,6 +10,7 @@ public sealed class GaragePreview : MonoBehaviour {
     const int Layer=27;
     readonly List<Material> materials=new List<Material>();
     readonly Camera[] cameras=new Camera[2];readonly VehicleRig[] cars=new VehicleRig[2];
+    readonly PitMechanicRig[,] mechanics=new PitMechanicRig[2,2];float nextRender;int renderSeat;
     readonly RenderTexture[] textures=new RenderTexture[2];readonly Transform[] bays=new Transform[2];
     public Texture View(int i)=>textures[i];
     Material Mat(string name,Color color,float metallic=0,float smooth=.3f){
@@ -27,7 +28,7 @@ public sealed class GaragePreview : MonoBehaviour {
         transform.position=new Vector3(7000,0,7000);
         for(int i=0;i<2;i++){
             int id=roster.playerSlot(i);var t=roster.slotTeam(id/2);Color col=Color.white;ColorUtility.TryParseHtmlString("#"+t.color,out col);
-            Transform b=new GameObject("Pit garage "+roster.slotDriver(id).number).transform;b.SetParent(transform,false);b.localPosition=new Vector3(i*28,0,0);bays[i]=b;
+            Transform b=new GameObject("Pit garage "+roster.slotDriver(id).number).transform;b.SetParent(transform,false);b.localPosition=new Vector3(i*28,0,0);b.gameObject.layer=Layer;bays[i]=b;
             var floor=Mat("Epoxy pit floor",new Color(.23f,.26f,.29f),.22f,.54f);
             var wall=Mat("Garage panels",new Color(.065f,.08f,.106f),.15f,.36f);
             var metal=Mat("Cabinet graphite",new Color(.21f,.24f,.29f),.48f,.42f);
@@ -46,18 +47,26 @@ public sealed class GaragePreview : MonoBehaviour {
             }
             for(int j=0;j<2;j++){
                 float x=j==0?-1.32f:1.32f;Box(b,"Parking box edge",new Vector3(x,.003f,0),new Vector3(.06f,.006f,6.2f),bright);
-                Box(b,"Tyre trolley",new Vector3(j==0?-2.7f:2.7f,.46f,-3.0f),new Vector3(.81f,.92f,1.15f),metal);
+                var cart=PitVisualArt.Spawn("pit_equipment",b,j==0?"tyre_trolley":"garage_cart").transform;cart.localPosition=new Vector3(j==0?-2.62f:2.62f,0,-2.65f);cart.localRotation=Quaternion.Euler(0,j==0?22:-15,0);PitVisualArt.Paint(cart,col,Color.white);
+                var crew=new PitMechanicRig(b,false);mechanics[i,j]=crew;crew.Paint(col);
+                crew.root.localPosition=new Vector3(j==0?-1.9f:1.92f,0,j==0?.9f:-.7f);crew.root.localRotation=Quaternion.Euler(0,j==0?90:-90,0);crew.Pose(j==0?.16f:0,j,Vector3.zero,false);
             }
             Lamp(b,new Vector3(2.5f,3.7f,3),new Vector3(0,.45f,0),3.1f,new Color(.88f,.94f,1));Lamp(b,new Vector3(-2.5f,3.7f,-1),new Vector3(0,.65f,0),2.5f,new Color(1,.92f,.82f));
             var model=ChassisCatalog.ForTeam(t.id);var prefab=Resources.Load<GameObject>("Gridforge/"+model);if(!prefab)throw new InvalidOperationException("Garage rig missing: "+model);
             var rig=new VehicleRig(prefab,b,roster.slotDriver(id).name,model);cars[i]=rig;rig.root.localPosition=new Vector3(0,-rig.groundBind+.014f,0);rig.Paint(col,t.id,roster.slotDriver(id).number);rig.SetAero(0);for(int k=0;k<4;k++)rig.SetWheelPose(k,0,0,0);rig.SetCompound(weekend.drivers[i].compound[0]);
             foreach(var child in rig.root.GetComponentsInChildren<Transform>(true))child.gameObject.layer=Layer;
-            var cam=new GameObject("Driver pit box camera").AddComponent<Camera>();cam.transform.SetParent(b,false);cam.transform.localPosition=new Vector3(2.8f,2.1f,6.0f);cam.transform.LookAt(b.TransformPoint(new Vector3(0,.66f,-.12f)));
+            var cam=new GameObject("Driver pit box camera").AddComponent<Camera>();cam.transform.SetParent(b,false);cam.transform.localPosition=new Vector3(3.05f,2.45f,6.75f);cam.transform.LookAt(b.TransformPoint(new Vector3(0,.66f,-.12f)));
             cam.cullingMask=1<<Layer;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.05f,.07f,.09f);cam.fieldOfView=48;cam.nearClipPlane=.12f;cam.farClipPlane=17;cam.allowHDR=false;cam.enabled=false;
             var rt=new RenderTexture(768,594,24,RenderTextureFormat.ARGB32){name="Live garage driver "+i,antiAliasing=2};textures[i]=rt;cameras[i]=cam;if(render&&SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null){rt.Create();cam.targetTexture=rt;cam.Render();}
         }
     }
     public void Refresh(int i,int tyre){if(cars[i]!=null&&cars[i].Compound!=tyre){cars[i].SetCompound(tyre);if(textures[i]!=null&&textures[i].IsCreated())cameras[i].Render();}}
+    void LateUpdate(){
+        if(Time.unscaledTime<nextRender)return;nextRender=Time.unscaledTime+.15f;
+        int i=renderSeat++%2;if(cameras[i]==null||textures[i]==null||!textures[i].IsCreated())return;
+        for(int j=0;j<2;j++)if(mechanics[i,j]!=null)mechanics[i,j].Pose(j==0?.16f:0,Time.unscaledTime*.5f+j,Vector3.zero,false);
+        cameras[i].Render();
+    }
     void OnDestroy(){for(int i=0;i<2;i++){if(cameras[i])cameras[i].targetTexture=null;if(textures[i]){textures[i].Release();DisposeObject(textures[i]);}}foreach(var m in materials)if(m)DisposeObject(m);}
 }
 }

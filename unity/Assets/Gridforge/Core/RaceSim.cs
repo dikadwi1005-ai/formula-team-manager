@@ -18,7 +18,7 @@ public sealed class RaceSim {
         public readonly float[] lapTimes=new float[100],lapWear=new float[100],lapFuel=new float[100];
         public bool straight,boost,battle;
         public float hazardUntil;public bool cooldownDone;
-        public int tyre,nextTyre,pace=2,fuelMode=1,energyMode=1,pit,stops,lap,sector;
+        public int gridPosition;public int tyre,nextTyre,pace=2,fuelMode=1,energyMode=1,pit,stops,lap,sector;
         public readonly float[] sectors=new float[3];
         public readonly int[] stintTyres=new int[16],stintLap=new int[16];
         public int stints=1;
@@ -45,7 +45,7 @@ public sealed class RaceSim {
         track=t;laps=lapCount;changingWeather=weather;random=new JavaRandom(seed);control=new RaceControl(lapCount,seed);weatherETA=laps*.38f;
         fuelPerLap=t.length/1000f*.53f;
         for(int i=0;i<cars.Length;i++){
-            Car c=cars[i]=new Car(i);order[i]=i;
+            Car c=cars[i]=new Car(i);order[i]=i;c.gridPosition=i+1;
             c.d=c.prevD=t.GridDistance(roster.tuning,i);c.lane=c.prevLane=t.GridLane(roster.tuning,i);
             c.quality=roster.slotTeam(i/2).strength+random.nextFloat()*.009f;c.skill=.88f+random.nextFloat()*.22f;c.aggression=random.nextFloat();
             c.tyre=i==roster.playerSlot(0)?compound1:i==roster.playerSlot(1)?compound2:i%5==0?0:i%7==0?2:1;c.nextTyre=1;

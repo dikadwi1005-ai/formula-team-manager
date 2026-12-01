@@ -19,7 +19,7 @@ public sealed class VehicleRig {
     public int MirrorCount=>mirrors.Count;
     public readonly float wheelbase,halfTrack,groundBind,bodyLength,bodyWidth,rearAxleZ;
     public VehicleRig(GameObject prefab,Transform parent,string name,string modelKey){
-        SourcePrefab=prefab;root=new GameObject(name).transform;root.SetParent(parent,false);
+        helmetModel=modelKey;SourcePrefab=prefab;root=new GameObject(name).transform;root.SetParent(parent,false);
         var imported=UnityEngine.Object.Instantiate(prefab,root);imported.name="Preserved source model";
         var nodes=imported.GetComponentsInChildren<Transform>(true);
         Transform fl=null,fr=null,rl=null,rr=null;
@@ -57,7 +57,8 @@ public sealed class VehicleRig {
                 n.SetParent(spin,true);n.localPosition=Vector3.zero;
                 var sidewall=WheelMarkings.AttachSidewall(tyreModel,n);
                 wheels[k]=new Wheel{steer=steer,spin=spin,mesh=n,bindPosition=hub,radius=radius,compoundBand=sidewall,sidewall=sidewall,interTread=WheelMarkings.AttachTread(tyreModel,n,false),wetTread=WheelMarkings.AttachTread(tyreModel,n,true)};
-            }else if(n.name=="front_flap"){front=n;frontBase=n.localRotation;}
+            }else if(n.name=="cockpit_wheel"){CockpitWheel=n;wheelBind=n.localRotation;}
+            else if(n.name=="front_flap"){front=n;frontBase=n.localRotation;}
             else if(n.name=="rear_flap"){rear=n;}else if(n.name=="rear_secondary"){rearSecondary=n;}
         }
         for(int k=0;k<4;k++)if(wheels[k]==null)throw new InvalidOperationException("Missing independent wheel "+k+" on "+prefab.name);
@@ -103,6 +104,8 @@ public sealed class VehicleRig {
     }
     static Color Hex(string code){ColorUtility.TryParseHtmlString("#"+code,out var c);return c;}
     public int LiverySurfaceCount {get;private set;}
+    public Transform DriverHelmet {get;private set;}
+    string helmetModel;public Transform CockpitWheel {get;private set;} Quaternion wheelBind;
     bool IsStaticBody(Transform t){
         while(t&&t!=root){if(t.name=="body")return true;t=t.parent;}
         return false;
@@ -157,7 +160,14 @@ public sealed class VehicleRig {
             }
         }
         if(LiverySurfaceCount==0)throw new InvalidOperationException("Static chassis paint surface not found");
+        if(!DriverHelmet){
+            DriverHelmet=PitVisualArt.Spawn("driver_helmet",root).transform;
+            DriverHelmet.localPosition=PitVisualArt.HelmetAnchor(helmetModel,groundBind);
+        }
+        var helmetColor=number%2==0?Color.Lerp(primary,Color.white,.27f):primary;
+        PitVisualArt.Paint(DriverHelmet,helmetColor,PitVisualArt.Accent(primary,number));
     }
+    public void SetDriverLook(float steering,float load){if(CockpitWheel)CockpitWheel.localRotation=wheelBind*Quaternion.AngleAxis(Mathf.Clamp(-steering*2.4f,-80,80),Vector3.forward);if(DriverHelmet)DriverHelmet.localRotation=Quaternion.Euler(Mathf.Clamp(load,-1,1)*4,Mathf.Clamp(steering*.38f,-12,12),Mathf.Clamp(-steering*.12f,-4,4));}
     static Color RimColor(string id){
         // Team-specific metallic finish on independently differentiated rim geometry.
         switch(id){

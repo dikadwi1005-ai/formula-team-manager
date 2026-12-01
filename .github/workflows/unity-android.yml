@@ -57,6 +57,14 @@ jobs:
           python scripts/check_rigged_chassis.py assets/native authored/rigged
           python scripts/check_chassis_variants.py authored/rigged
           python scripts/check_livery_geometry.py authored/rigged --report authored/livery-geometry-report.json
+      - name: Articulate the source cockpit steering assemblies after geometric checks
+        run: |
+          python unity/Tools/rig_cockpit_wheels.py authored/rigged --out authored/cockpit-rigged
+          mv authored/cockpit-rigged/*.glb authored/rigged/
+          mv authored/cockpit-rigged/cockpit-wheel-report.json authored/
+          rmdir authored/cockpit-rigged
+      - name: Build original helmet, crew and pit equipment meshes
+        run: python unity/Tools/build_pit_art.py --out authored/pit-art
       - uses: actions/upload-artifact@v4
         with:
           name: bahrain-authored-unity-asset
@@ -172,6 +180,6 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.23' || 'gridforge-unity-android-test-0.6.23' }}
-          path: '**/Gridforge-Pitwall-Unity-0.6.23.apk'
+          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.24' || 'gridforge-unity-android-test-0.6.24' }}
+          path: '**/Gridforge-Pitwall-Unity-0.6.24.apk'
           if-no-files-found: error

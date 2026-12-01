@@ -137,7 +137,7 @@ public sealed class Weekend {
     public bool stockValid(int d){int[] stock={4,3,2,4,3};Driver a=drivers[d];for(int j=0;j<=a.stops;j++)if(--stock[a.compound[j]]<0)return false;return true;}
     public bool dryRule(int d){Driver a=drivers[d];int comp=-1;for(int j=0;j<=a.stops;j++){int b=a.compound[j];if(b>=3)return true;if(comp==-1)comp=b;else if(comp!=b)return true;}return false;}
     public void apply(RaceSim race){
-        if(!qualified)throw new InvalidOperationException("Qualifying grid is not ready");for(int pos=0;pos<grid.Length;pos++){int id=grid[pos];RaceSim.Car c=race.cars[id];c.d=c.prevD=track.GridDistance(roster.tuning,pos);c.lane=c.prevLane=track.GridLane(roster.tuning,pos);race.order[pos]=id;}
+        if(!qualified)throw new InvalidOperationException("Qualifying grid is not ready");for(int pos=0;pos<grid.Length;pos++){int id=grid[pos];RaceSim.Car c=race.cars[id];c.d=c.prevD=track.GridDistance(roster.tuning,pos);c.lane=c.prevLane=track.GridLane(roster.tuning,pos);race.order[pos]=id;c.gridPosition=pos+1;}
         for(int i=0;i<2;i++){Driver a=drivers[i];a.planIndex=0;RaceSim.Car c=race.cars[roster.playerSlot(i)];c.quality*=.96f+.044f*confidence(i);c.confidence=RaceSim.clamp(.45f+.35f*confidence(i)+.2f*Familiarity(i),.45f,1);c.fuel=race.fuelPerLap*(race.laps+a.fuelMargin);c.startFuel=c.fuel;c.tyreStock[c.tyre]++;c.tyre=a.compound[0];c.tyreStock[c.tyre]--;c.stintTyres[0]=c.tyre;c.nextTyre=a.compound[1];}
     }
     public void update(RaceSim race){

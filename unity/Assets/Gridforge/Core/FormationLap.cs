@@ -11,6 +11,14 @@ public sealed class FormationLap {
     public string Stage => Complete?"GRID READY":Progress<110?"FIELD RELEASE":Progress<race.track.length-190?"TYRE WARM-UP":"REFORMING GRID";
     public int CarsSettled {get {int n=0;for(int p=0;p<race.order.Length;p++){var c=race.cars[race.order[p]];if(Complete||c.d>=gridDistance[p]+race.track.length-.025f)n++;}return n;}}
     public static bool DepartureRev(float elapsed,int gridRank,float speed)=>elapsed>0&&speed<2.8f&&elapsed>=gridRank*ReleaseDelay-.38f&&elapsed<=gridRank*ReleaseDelay+.55f;
+    public string DriverStatus(int rank){
+        if(rank<0||rank>=race.order.Length)return "—";
+        if(Complete)return "GRID";
+        var c=race.cars[race.order[rank]];float travel=c.d-gridDistance[rank];
+        if(travel>=race.track.length-.03f)return "GRID";
+        if(travel<.1f)return "WAIT";
+        return travel>race.track.length-190?"RETURN":travel<110?"ROLL":"WARM";
+    }
     public void Skip(){if(!Complete)Finish();}
     public FormationLap(RaceSim race){
         this.race=race;int n=race.order.Length;

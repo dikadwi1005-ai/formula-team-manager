@@ -40,6 +40,7 @@ public static class UnityBuild {
             if(fingerprints.Distinct().Count()!=ChassisCatalog.Required.Count)throw new InvalidOperationException("Twelve chassis must have distinct asset binaries");
         }
         foreach(string n in ChassisCatalog.Required)File.Copy(Path.Combine(rigged,n+".glb"),ResourceRoot+"/"+n+".glb",true);
+        foreach(string n in new[]{"driver_helmet","pit_mechanic","pit_equipment"})File.Copy(Path.Combine(authored,"pit-art",n+".glb"),ResourceRoot+"/"+n+".glb",true);
         File.Copy(source+"/native/tyre-sidewall.png",ResourceRoot+"/tyre-sidewall.png",true);
         foreach(string n in new[]{"title-garage-069.jpg","title-team-069.jpg","title-race-069.jpg","title-wordmark-069.png"})File.Copy(source+"/native/"+n,ResourceRoot+"/"+n,true);
         foreach(var path in Directory.GetFiles(source+"/fonts","*.ttf"))File.Copy(path,ResourceRoot+"/"+Path.GetFileName(path),true);
@@ -101,23 +102,29 @@ public static class UnityBuild {
                 if(!rig.front||!rig.rear||!rig.rearSecondary||rig.lights.Count<2||rig.MirrorCount<1)throw new InvalidOperationException("Independent wing hinges missing: "+name);
                 var paint=rig.root.GetComponentsInChildren<Renderer>(true).SelectMany(r=>r.sharedMaterials).Where(m=>m).Select(m=>m.name);
                 if(!paint.Any(n=>n.IndexOf("paint_primary",StringComparison.OrdinalIgnoreCase)>=0))throw new InvalidOperationException("Neutral paint material missing: "+name);
-                rig.Paint(Color.gray,"team-mclaren",81);if(rig.LiverySurfaceCount<=0)throw new InvalidOperationException("Paint layout not applied to static body: "+name);rig.SetAero(1);
+                rig.Paint(Color.gray,"team-mclaren",81);if(!rig.DriverHelmet||rig.DriverHelmet.parent!=rig.root||!rig.CockpitWheel||rig.LiverySurfaceCount<=0)throw new InvalidOperationException("Paint layout not applied to static body: "+name);rig.SetAero(1);
                 for(int k=0;k<4;k++)rig.SetWheelPose(k,20,135,0);
             }finally{UnityEngine.Object.DestroyImmediate(testRoot);}
 
         }
+        var qa=new GameObject("Pit art import QA");
+        try{
+            var crew=new Gridforge.UnityApp.PitMechanicRig(qa.transform,true);crew.Paint(Color.red);crew.Pose(1,.5f,qa.transform.position+Vector3.forward,true);
+            var squad=new Gridforge.UnityApp.PitServiceVisual(qa.transform);if(squad.CrewCount!=4||squad.Active)throw new InvalidOperationException("Pit service pool invalid");
+            if(crew.hips==null||crew.elbowR==null||crew.Gun==null)throw new InvalidOperationException("Articulated crew missing");
+        }finally{UnityEngine.Object.DestroyImmediate(qa);}
         var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
         BahrainModelCheck.Validate(ResourceRoot);
         var go=new GameObject("Gridforge • Pitwall");
         go.AddComponent<Gridforge.UnityApp.Pitwall>();
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
-        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.23";
+        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.24";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.gridforge.pitwall.unity");
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;PlayerSettings.allowedAutorotateToLandscapeLeft=true;PlayerSettings.allowedAutorotateToLandscapeRight=true;PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=83;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
+        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=84;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3,GraphicsDeviceType.Vulkan});
         var standard=Shader.Find("Standard");if(!standard)throw new InvalidOperationException("Standard shader missing");
         var material=new Material(standard);
@@ -137,7 +144,7 @@ public static class UnityBuild {
     }
     public static void BuildAndroid(){
         Prepare();EditorUserBuildSettings.buildAppBundle=false;
-        string path="build/Android/Gridforge-Pitwall-Unity-0.6.23.apk";
+        string path="build/Android/Gridforge-Pitwall-Unity-0.6.24.apk";
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         try{
             // GameCI decodes androidKeystoreBase64 into the Unity project root before starting the Editor.

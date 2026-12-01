@@ -134,6 +134,11 @@ public static class RaceStartupCheck {
                     }
                     rig.SetWheelPose(k,0,0,0);
                 }
+                Require(rig.DriverHelmet&&rig.DriverHelmet.parent==rig.root,"driver helmet missing or not bound");
+                Require(rig.CockpitWheel,"independent cockpit steering assembly missing");
+                var beforeSteer=rig.CockpitWheel.localRotation;var beforePivot=rig.CockpitWheel.localPosition;
+                rig.SetDriverLook(25,1);Require(Quaternion.Angle(Quaternion.identity,rig.DriverHelmet.localRotation)>3,"driver head look did not animate");
+                Require(Quaternion.Angle(beforeSteer,rig.CockpitWheel.localRotation)>20&&Vector3.Distance(beforePivot,rig.CockpitWheel.localPosition)<.0001f,"cockpit steering articulation failed");rig.SetDriverLook(0,0);
                 Require(rig.MirrorCount>0&&rig.lights.Count>=2&&rig.rearSecondary&&rig.rearAssembly,"missing source aero or safety lights");
                 rig.SetAero(0);var rear=rig.rear.localRotation;var front=rig.front.localRotation;var secondary=rig.rearSecondary.localRotation;Vector3 secondaryHinge=rig.rearSecondary.localPosition;rig.SetAero(.5f);
                 Require(Quaternion.Angle(front,rig.front.localRotation)>3,"front wing did not animate");
@@ -152,7 +157,7 @@ public static class RaceStartupCheck {
                 Require(world.BahrainVisualActive&&world.AuthoredPavementSlots>0&&camera.clearFlags==CameraClearFlags.Skybox&&camera.GetComponent<Skybox>().material,"Bahrain source-material/weather/sky not active");
                 var look=JsonUtility.FromJson<BahrainLook>(Resources.Load<TextAsset>("Gridforge/bahrain-look").text);
                 var profile=TeamCameraProfile.For(roster.slotTeam(roster.playerSlot(0)/2).id);
-                float[] fov={look.camera.tracksideFov,look.camera.chaseFov,profile.Lens(look.camera.onboardFov),look.camera.aerialFov,49,49,profile.Lens(75),52,profile.Lens(68),profile.Lens(68)};
+                float[] fov={look.camera.tracksideFov,look.camera.chaseFov,profile.Lens(look.camera.onboardFov),look.camera.aerialFov,49,49,profile.Lens(75),52,profile.Lens(68),profile.Lens(68),profile.Lens(74)};
                 for(int mode=0;mode<fov.Length;mode++){
                     world.UpdateWorld(1f);
                     Require(mode==0?(camera.fieldOfView>=18&&camera.fieldOfView<=54):Mathf.Abs(camera.fieldOfView-fov[mode])<.01f,"Bahrain camera FOV "+mode+" mismatch");

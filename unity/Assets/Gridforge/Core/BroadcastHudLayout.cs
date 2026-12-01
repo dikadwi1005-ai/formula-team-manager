@@ -6,7 +6,7 @@ public static class BroadcastHudLayout {
     public const int Rows=24;
     public const float TowerHeight=TowerHeader+TowerRow*Rows;
     public static float Height(int count)=>TowerHeader+TowerRow*Math.Max(1,Math.Min(Rows,count));
-    public static bool IsOnboard(int mode)=>mode==2||mode==6||mode==8||mode==9;
+    public static bool IsOnboard(int mode)=>mode==2||mode==6||mode==8||mode==9||mode==10;
     public static bool ShowTiming(bool overlay,bool onboard)=>true;
     public static bool ShowManagement(bool overlay,bool onboard,int seat)=>overlay&&!onboard&&seat>=0&&seat<2;
     public static int RedLights(float elapsed,float release)=>elapsed>=release?0:Math.Max(0,Math.Min(5,(int)Math.Floor(elapsed)));

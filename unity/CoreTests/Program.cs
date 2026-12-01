@@ -15,6 +15,10 @@ static class Program {
     try{yield return null;yield return "grid";if(fail)throw new InvalidOperationException("model missing");yield return "camera";}finally{onDispose();}
  }
  static void MotionChecks(){
+    var pitStart=PitServiceMotion.At(0);var pitWork=PitServiceMotion.At(.46f);var pitEnd=PitServiceMotion.At(1);
+    Check(pitStart.approach==0&&pitStart.work==0&&pitWork.approach>.99f&&pitWork.work>.99f&&pitWork.swap>0&&pitWork.swap<1&&pitEnd.clear==1&&pitEnd.lift==0,"pit service presentation phases and release");
+    Check(Math.Abs(PitServiceMotion.Progress(1.5f,3)-.5f)<.001f&&PitServiceMotion.Progress(-1,3)==1&&PitServiceMotion.Progress(9,3)==0,"pit animation follows actual stop clock");
+
     var liveryIds=new[]{"team-mclaren","team-ferrari","team-red-bull-racing","team-mercedes","team-aston-martin","team-alpine","team-racing-bulls","team-haas","team-williams","team-audi","team-cadillac","custom"};
     var allLiveries=liveryIds.Select(LiveryDesign.ForTeam).ToArray();
     Check(allLiveries.Select(v=>(v.Edge,v.Sweep,v.Curve,v.Stripe,v.Spine,v.Tail)).Distinct().Count()==12,"twelve independent paint layouts");
@@ -36,7 +40,7 @@ static class Program {
     Check(VehicleMotion.UprightTravel(.08f,false)==0&&Math.Abs(VehicleMotion.UprightTravel(.08f,true)-.012f)<.00001f,"front upright fixed on asphalt and bounded on kerbs");
     Check(TimingDisplay.Code("C. Leclerc")=="LEC"&&TimingDisplay.Code("M. Verstappen")=="VER","compact driver timing codes");
     Check(TimingDisplay.Gap(1,1.23f,0,false,0)=="+1.230"&&TimingDisplay.Gap(1,122,1,false,0)=="+1 LAP"&&TimingDisplay.Gap(0,0,0,false,0)=="LEADER","independent timing columns and lapped leader gaps");
-    Check(BroadcastFeatures.Next(TowerMetric.Sector)==TowerMetric.Leader&&BroadcastFeatures.LapTime(91.25f)=="1:31.250"&&BroadcastFeatures.LapTime(float.PositiveInfinity)=="—","broadcast timing modes cycle with invariant lap formatting");
+    Check(BroadcastFeatures.Next(TowerMetric.Sector)==TowerMetric.GridDelta&&BroadcastFeatures.Next(TowerMetric.GridDelta)==TowerMetric.Leader&&BroadcastFeatures.LapTime(91.25f)=="1:31.250"&&BroadcastFeatures.LapTime(float.PositiveInfinity)=="—","broadcast timing modes cycle with invariant lap formatting");
     Check(BroadcastHudLayout.IsOnboard(8)&&BroadcastHudLayout.IsOnboard(9),"left and right nose cameras retain timing overlay");
     var mcl=TeamCameraProfile.For("team-mclaren");var fer=TeamCameraProfile.For("team-ferrari");
     Check(mcl.height!=fer.height&&mcl.side!=fer.side&&mcl.Lens(62)!=fer.Lens(62)&&mcl.horizon>0&&mcl.horizon<1,"independent team camera anchors and optics");
@@ -294,6 +298,7 @@ static class Program {
 
       int secondCarId=managedRace.order[1];var sample=managedRace.cars[secondCarId];
       sample.interval=1.25f;sample.gapLeader=3.25f;sample.last=91.25f;sample.best=90;sample.sector=1;sample.sectors[0]=28.5f;
+      Check(BroadcastFeatures.RaceTiming(managedRace,1,TowerMetric.GridDelta,false)=="0","grid delta begins at qualifying rank");
       Check(BroadcastFeatures.RaceTiming(managedRace,1,TowerMetric.Leader,false)=="+3.250"&&BroadcastFeatures.RaceTiming(managedRace,1,TowerMetric.Interval,false)=="+1.250"&&BroadcastFeatures.RaceTiming(managedRace,1,TowerMetric.LastLap,false)=="1:31.250"&&BroadcastFeatures.RaceTiming(managedRace,1,TowerMetric.Sector,false)=="S1 28.50"&&BroadcastFeatures.RaceTiming(managedRace,1,TowerMetric.TyreAge,false)=="0 L","live broadcast metrics read true race state");
       sample.last=sample.best=0;sample.sector=0;sample.sectors[0]=0;
       var director=new CommentaryDirector();Check(director.Observe(managedRace)!=null&&director.Observe(managedRace)==null,"commentary opening once");
@@ -301,13 +306,14 @@ static class Program {
       var skipRace=new RaceSim(bh,57,1,1,false,77,field);var skipPositions=skipRace.cars.Select(c=>c.d).ToArray();var skipFuel=skipRace.cars.Select(c=>c.fuel).ToArray();
       var skipped=new FormationLap(skipRace);skipped.Advance(.1f);skipped.Skip();skipped.Skip();
       Check(skipped.Complete&&skipped.CarsSettled==field.carCount()&&skipRace.cars.Select(c=>c.d).SequenceEqual(skipPositions)&&skipRace.cars.Select(c=>c.fuel).SequenceEqual(skipFuel)&&skipRace.time==0&&skipRace.passes==0,"skip formation restores grid without scoring or fuel loss");
-      var formation=new FormationLap(managedRace);var originalGrid=managedRace.cars.Select(c=>c.d).ToArray();var originalLanes=managedRace.cars.Select(c=>c.lane).ToArray();
+      var formation=new FormationLap(managedRace);Check(formation.DriverStatus(0)=="WAIT"&&formation.DriverStatus(-1)=="—","formation tower states before release");var originalGrid=managedRace.cars.Select(c=>c.d).ToArray();var originalLanes=managedRace.cars.Select(c=>c.lane).ToArray();
       var originalWear=managedRace.cars.Select(c=>c.wear).ToArray();bool separated=true,moved=false,staggered=false;
       int formationTicks=0;while(!formation.Complete&&formationTicks++<5000){
         formation.Advance(.1f);moved|=formation.Progress>1000;
         if(formation.Progress>bh.length-10&&!formation.Complete&&managedRace.cars.Any(c=>c.speed<.05f)&&managedRace.cars.Any(c=>c.speed>1))staggered=true;
         for(int i=1;i<managedRace.order.Length;i++)separated&=managedRace.cars[managedRace.order[i-1]].d>managedRace.cars[managedRace.order[i]].d;
       }
+      Check(formation.DriverStatus(0)=="GRID"&&formation.DriverStatus(field.carCount()-1)=="GRID","formation tower confirms every grid slot");
       Check(formation.Complete&&moved&&separated&&formation.Elapsed>100&&staggered,"formation lap travels circuit and preserves starting order "+field.carCount());
       Check(managedRace.time==0&&managedRace.passes==0&&managedRace.cars.All(c=>c.lap==0&&c.stops==0&&c.speed==0)&&managedRace.cars.Select(c=>c.d).SequenceEqual(originalGrid)&&managedRace.cars.Select(c=>c.lane).SequenceEqual(originalLanes)&&managedRace.cars.Select(c=>c.wear).SequenceEqual(originalWear),"formation returns to grid without scoring or modifying race wear "+field.carCount());
       managedRace.tick(.1f);Check(managedRace.time>0&&managedRace.order.Distinct().Count()==field.carCount(),"race starts only after formation "+field.carCount());
