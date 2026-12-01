@@ -1,0 +1,596 @@
+{
+  "rb22": {
+    "source_sha256": "16eee6365ce3d77d4e69e5c60a596cbb39b2517461842df9e1fbc3e529f9c71d",
+    "source_triangles": 281075,
+    "removed_decals": 12968,
+    "removed_duplicates_degenerate": 1105,
+    "output_triangles": 267002,
+    "size_bytes": 5951156,
+    "raw_wheelbase": 3.4026784896850586,
+    "dimensions": [
+      1.899999976158142,
+      1.1851706504821777,
+      5.360968589782715
+    ],
+    "flap_source_triangles": {
+      "front_flap": 1848,
+      "rear_flap": 2232
+    },
+    "parts": {
+      "body": {
+        "triangles": 221386,
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "materials": [
+          "paint_primary",
+          "paint_secondary",
+          "carbon",
+          "cockpit",
+          "mirror",
+          "light_red",
+          "metal_details"
+        ]
+      },
+      "wheel_FL": {
+        "triangles": 10112,
+        "pivot": [
+          0.7711724042892456,
+          0.3542417585849762,
+          1.4522926807403564
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "wheel_FR": {
+        "triangles": 10112,
+        "pivot": [
+          -0.7711724042892456,
+          0.35444149374961853,
+          1.4522926807403564
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "wheel_RL": {
+        "triangles": 10666,
+        "pivot": [
+          0.7324604988098145,
+          0.3562794029712677,
+          -1.9277079105377197
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "wheel_RR": {
+        "triangles": 10666,
+        "pivot": [
+          -0.7324780821800232,
+          0.35627949237823486,
+          -1.9277069568634033
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "front_flap": {
+        "triangles": 1848,
+        "pivot": [
+          -8.806075129541568e-06,
+          0.2874317169189453,
+          2.2914273738861084
+        ],
+        "materials": [
+          "paint_accent",
+          "carbon"
+        ]
+      },
+      "rear_flap": {
+        "triangles": 2212,
+        "pivot": [
+          -8.806075129541568e-06,
+          0.9418903589248657,
+          -2.463404417037964
+        ],
+        "materials": [
+          "paint_accent",
+          "carbon"
+        ]
+      }
+    },
+    "output_sha256": "309b17db50b2764634aa424a972a2b9ad3c3703751366ac0d9f53d05f51bb0e8",
+    "packaged": {
+      "sha256": "2bafec5f5e524f0bef80562ec64177bb660b9a46b7eb499ba04a3638d584d046",
+      "size_bytes": 3657816,
+      "triangles": 134841
+    }
+  },
+  "sf26": {
+    "source_sha256": "ed671317baa51cc334573d466779c10be8fc0cd9a20521944ac68daec17131d4",
+    "source_triangles": 272041,
+    "removed_decals": 8196,
+    "removed_duplicates_degenerate": 1399,
+    "output_triangles": 262446,
+    "size_bytes": 5959112,
+    "raw_wheelbase": 3.5329837799072266,
+    "dimensions": [
+      1.899999976158142,
+      1.2240606546401978,
+      5.287415027618408
+    ],
+    "flap_source_triangles": {
+      "front_flap": 672,
+      "rear_flap": 864
+    },
+    "parts": {
+      "body": {
+        "triangles": 194062,
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "materials": [
+          "paint_primary",
+          "paint_secondary",
+          "paint_accent",
+          "carbon",
+          "cockpit",
+          "mirror",
+          "light_red",
+          "metal_details"
+        ]
+      },
+      "wheel_FL": {
+        "triangles": 16764,
+        "pivot": [
+          0.7768090963363647,
+          0.36351263523101807,
+          1.4322158098220825
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "wheel_FR": {
+        "triangles": 16764,
+        "pivot": [
+          -0.7768093943595886,
+          0.36608651280403137,
+          1.4322158098220825
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "wheel_RL": {
+        "triangles": 16660,
+        "pivot": [
+          0.7413148283958435,
+          0.35757556557655334,
+          -1.9477845430374146
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "wheel_RR": {
+        "triangles": 16660,
+        "pivot": [
+          -0.7410879135131836,
+          0.3583908975124359,
+          -1.9477840662002563
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "front_flap": {
+        "triangles": 672,
+        "pivot": [
+          0.0001130643067881465,
+          0.32942473888397217,
+          2.2273664474487305
+        ],
+        "materials": [
+          "carbon"
+        ]
+      },
+      "rear_flap": {
+        "triangles": 864,
+        "pivot": [
+          0.0001130643067881465,
+          0.9872666597366333,
+          -2.4575695991516113
+        ],
+        "materials": [
+          "paint_accent",
+          "carbon"
+        ]
+      }
+    },
+    "output_sha256": "352410228db63372d4e8bb6bc2f90f7fbc651e0d004b6187e0595d9ec8cbde9d",
+    "packaged": {
+      "sha256": "aa2e11d91822740a5efeda9fac6a4038a66efcd04306ffac06791af96190c575",
+      "size_bytes": 3700504,
+      "triangles": 134123
+    }
+  },
+  "w17": {
+    "source_sha256": "1d274f08d532e60826a7de5a93ccef7ddabe0b3377cca243679adb46e841a8d8",
+    "source_triangles": 267698,
+    "removed_decals": 10149,
+    "removed_duplicates_degenerate": 759,
+    "output_triangles": 256790,
+    "size_bytes": 6234604,
+    "raw_wheelbase": 3.4002115726470947,
+    "dimensions": [
+      1.899999976158142,
+      1.2014116048812866,
+      5.358254909515381
+    ],
+    "flap_source_triangles": {
+      "front_flap": 1048,
+      "rear_flap": 1434
+    },
+    "parts": {
+      "body": {
+        "triangles": 207986,
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "materials": [
+          "paint_primary",
+          "paint_secondary",
+          "carbon",
+          "cockpit",
+          "mirror",
+          "light_red",
+          "metal_details"
+        ]
+      },
+      "wheel_FL": {
+        "triangles": 12224,
+        "pivot": [
+          0.7719114422798157,
+          0.3632816970348358,
+          1.4378057718276978
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "wheel_FR": {
+        "triangles": 12224,
+        "pivot": [
+          -0.7719113826751709,
+          0.36332640051841736,
+          1.4378048181533813
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "wheel_RL": {
+        "triangles": 10937,
+        "pivot": [
+          0.7297409772872925,
+          0.3541901111602783,
+          -1.942195177078247
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "wheel_RR": {
+        "triangles": 10937,
+        "pivot": [
+          -0.7300735712051392,
+          0.3541901707649231,
+          -1.9421942234039307
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "front_flap": {
+        "triangles": 1048,
+        "pivot": [
+          -0.0001665352756390348,
+          0.2791827619075775,
+          2.358424186706543
+        ],
+        "materials": [
+          "carbon"
+        ]
+      },
+      "rear_flap": {
+        "triangles": 1434,
+        "pivot": [
+          -0.0001665352756390348,
+          0.9434226155281067,
+          -2.522322177886963
+        ],
+        "materials": [
+          "paint_accent",
+          "carbon"
+        ]
+      }
+    },
+    "output_sha256": "eb177e9f58212347e4a622af7ff2920f51742ac7796716f1dcf8153055d8bf15",
+    "packaged": {
+      "sha256": "1500d199c26552ae338de2747808b6be54293f2f87c838c518547fc7756d39f8",
+      "size_bytes": 3235336,
+      "triangles": 129640
+    }
+  },
+  "mcl40": {
+    "source_sha256": "f11dbe2b17373763b21a34f5ff58f58f5f4a091bb7af23500d5ff2286b00c3c5",
+    "source_triangles": 276870,
+    "removed_decals": 11206,
+    "removed_duplicates_degenerate": 1499,
+    "output_triangles": 264165,
+    "size_bytes": 6747124,
+    "raw_wheelbase": 3.258077383041382,
+    "dimensions": [
+      1.899999976158142,
+      1.1958506107330322,
+      5.506712913513184
+    ],
+    "flap_source_triangles": {
+      "front_flap": 1900,
+      "rear_flap": 1182
+    },
+    "parts": {
+      "body": {
+        "triangles": 209583,
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "materials": [
+          "paint_primary",
+          "paint_secondary",
+          "carbon",
+          "cockpit",
+          "mirror",
+          "light_red",
+          "metal_details"
+        ]
+      },
+      "wheel_FL": {
+        "triangles": 12236,
+        "pivot": [
+          0.766818106174469,
+          0.3550183176994324,
+          1.4062790870666504
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "wheel_FR": {
+        "triangles": 12236,
+        "pivot": [
+          -0.7668185234069824,
+          0.35621076822280884,
+          1.4062790870666504
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "wheel_RL": {
+        "triangles": 13514,
+        "pivot": [
+          0.7285640835762024,
+          0.3551526665687561,
+          -1.973720669746399
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "wheel_RR": {
+        "triangles": 13514,
+        "pivot": [
+          -0.7286109328269958,
+          0.3589412569999695,
+          -1.9737212657928467
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "front_flap": {
+        "triangles": 1900,
+        "pivot": [
+          0.00016309565398842096,
+          0.3044334650039673,
+          2.3156962394714355
+        ],
+        "materials": [
+          "paint_accent",
+          "carbon"
+        ]
+      },
+      "rear_flap": {
+        "triangles": 1182,
+        "pivot": [
+          0.00016309565398842096,
+          0.9433711171150208,
+          -2.576042652130127
+        ],
+        "materials": [
+          "paint_accent",
+          "carbon"
+        ]
+      }
+    },
+    "output_sha256": "3e58894a5cfdcd2e2360d608c52e5b83853320b34e0e663b5e4fd9aa29e5e80a",
+    "packaged": {
+      "sha256": "d923eaa63d6cd81f7c530f518ad294724e7ff1cf2ca87d3ac5ba87494f959828",
+      "size_bytes": 3745216,
+      "triangles": 134062
+    }
+  },
+  "r26": {
+    "source_sha256": "f57c0c95f0d0a683dcfc7ab05730ca1c6aa3c648df3e9d14c472b107ad2d926b",
+    "source_triangles": 265138,
+    "removed_decals": 5748,
+    "removed_duplicates_degenerate": 408,
+    "output_triangles": 258982,
+    "size_bytes": 5799172,
+    "raw_wheelbase": 3.367666006088257,
+    "dimensions": [
+      1.899999976158142,
+      1.198196291923523,
+      5.38074254989624
+    ],
+    "flap_source_triangles": {
+      "front_flap": 1514,
+      "rear_flap": 1596
+    },
+    "parts": {
+      "body": {
+        "triangles": 210604,
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "materials": [
+          "paint_primary",
+          "paint_secondary",
+          "carbon",
+          "cockpit",
+          "mirror",
+          "light_red",
+          "metal_details"
+        ]
+      },
+      "wheel_FL": {
+        "triangles": 12238,
+        "pivot": [
+          0.7718663811683655,
+          0.3572356104850769,
+          1.4345076084136963
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "wheel_FR": {
+        "triangles": 12238,
+        "pivot": [
+          -0.771866500377655,
+          0.35725072026252747,
+          1.434505581855774
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "wheel_RL": {
+        "triangles": 10408,
+        "pivot": [
+          0.7263885140419006,
+          0.3541901707649231,
+          -1.9454933404922485
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "wheel_RR": {
+        "triangles": 10408,
+        "pivot": [
+          -0.7265255451202393,
+          0.35419005155563354,
+          -1.9454933404922485
+        ],
+        "materials": [
+          "rubber",
+          "wheel_metal",
+          "brake_disc"
+        ]
+      },
+      "front_flap": {
+        "triangles": 1514,
+        "pivot": [
+          -6.855074025224894e-05,
+          0.28171592950820923,
+          2.3017914295196533
+        ],
+        "materials": [
+          "paint_accent",
+          "carbon"
+        ]
+      },
+      "rear_flap": {
+        "triangles": 1572,
+        "pivot": [
+          -6.855074025224894e-05,
+          0.9442247152328491,
+          -2.5175750255584717
+        ],
+        "materials": [
+          "paint_accent",
+          "carbon"
+        ]
+      }
+    },
+    "output_sha256": "5fffd5249fb7cc6e3cb9193996b07b04c2e4d9bf27e6cc4127e09df46b91050c",
+    "packaged": {
+      "sha256": "f051dc6b8ba6fcff6e10af951d9b636f0ebb3a1b4c119a28fd83ddf4116ccda6",
+      "size_bytes": 3525244,
+      "triangles": 130894
+    }
+  }
+}

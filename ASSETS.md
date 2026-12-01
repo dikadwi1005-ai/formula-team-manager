@@ -11,6 +11,20 @@ The game is an independent formula racing team management simulation. The cars a
 
 Car material and shape are adaptations; no official liveries, logos, game models, or licensed game UI are included. The real-world 2026 concept styling is not a claim of exact technical homologation.
 
+## Five chassis atlas (Unity v0.6.11)
+
+Five separately authored fan models, all by **Dave Love SketchFab (@Tyler_Dave)**, downloaded directly from their original-format files under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). These are independent licensed fan meshes, not manufacturer CAD or commercial-game assets. All original textures, trademark decals and driver numbers were removed; original body panels and source geometry retained, duplicate/degenerate triangles removed, source wheel axes and two movable blade panels separated, metric width and wheelbase normalized and geometry reduced while protecting the characteristic shape. The independent team paint system replaces all source liveries. 
+   
+| Packaged file | Original model | Final triangles |
+|---|---|---:|
+| `assets/native/rb22_active.glb` | [2026 Redbull RB22](https://sketchfab.com/3d-models/2026-redbull-rb22-0a3d24a58e0549d591a5a48c22eec383) | 134,841 |
+| `assets/native/sf26_active.glb` | [2026 Ferrari SF-26](https://sketchfab.com/3d-models/2026-ferrari-sf-26-e5ca6cecdc42449283f4bed27360f2a7) | 134,123 |
+| `assets/native/w17_active.glb` | [2026 Mercedes W17](https://sketchfab.com/3d-models/2026-mercedes-w17-b806f1e70aa343219e7158169549b97b) | 129,640 |
+| `assets/native/mcl40_active.glb` | [2026 McLaren MCL40](https://sketchfab.com/3d-models/2026-mclaren-mcl40-96214ad5624f42a0861f77008f8d29e7) | 134,062 |
+| `assets/native/r26_active.glb` | [2026 Audi R26](https://sketchfab.com/3d-models/2026-audi-r26-32bf228264b047669b100b0f1b8769ac) | 130,894 |
+
+Other teams use repainted geometry proxies as specified in the chassis catalog. No claims are made that their proxies are exact manufacturer bodywork. 
+
 ## Venue databases
 
 `assets/tracks/calendar.track` contains the real 24 shared 2024/2025 circuits and a heritage Sepang event. Individual gzip JSON `*.venue.track` files are ready to load in-game. They contain:
