@@ -111,5 +111,19 @@
       5.5,
       7.5
     ]
+  },
+  "access": {
+    "sampleStepM": 7,
+    "minRunM": 14,
+    "pavementClearanceM": 1.5,
+    "raceClearanceM": 20,
+    "maxLocalReliefM": 3.2,
+    "maxCenterErrorM": 0.11,
+    "liftM": 0.16,
+    "maxTriangles": 2040,
+    "minMappedSegments": 12,
+    "joinToleranceM": 3.5,
+    "minNetworkM": 110,
+    "minNetworkSegments": 3
   }
 }

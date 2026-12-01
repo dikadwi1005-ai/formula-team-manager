@@ -22,6 +22,8 @@ static class Program {
       var profile=arch.RootElement;
       Check(profile.GetProperty("pit").GetProperty("garages").GetInt32()==39&&profile.GetProperty("tower").GetProperty("floors").GetInt32()==8,"Bahrain documented pit and Sakhir Tower counts");
       Check(profile.GetProperty("budget").GetProperty("maxNewTriangles").GetInt32()<=26000&&profile.GetProperty("budget").GetProperty("maxNewBatches").GetInt32()<=85,"Bahrain architecture mobile geometry budget");
+      var access=profile.GetProperty("access");
+      Check(access.GetProperty("maxTriangles").GetInt32()<=2040&&access.GetProperty("raceClearanceM").GetSingle()>=20&&access.GetProperty("minNetworkSegments").GetInt32()>=3,"Bahrain mapped service access budget and safety clearance");
     }
     Check(look.dry.sunIntensity>look.wet.sunIntensity&&look.dry.fogEnd>look.wet.fogEnd,"Bahrain weather reduces light and visibility coherently");
     Check(Math.Abs(look.Roughness(0)-look.dryRoughness)<.0001f&&Math.Abs(look.Roughness(1)-look.wetRoughness)<.0001f&&look.Roughness(.5f)<look.Roughness(.25f),"Bahrain asphalt roughness dry to wet");

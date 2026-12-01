@@ -78,3 +78,46 @@ print("Pit misses:",len(miss2),miss2[:30])
 print("Actual GLB road triangles:",len(road),"pit-side triangles:",len(pit))
 assert not miss and not miss2, "Exported pavement alignment failed"
 print("PASS GLB route/pit projection")
+
+
+# Independently inspect exported access meshes (not the converter's report alone).
+# Source asphalt, pit, runoff/kerb surfaces retain absolute priority.
+access=[];protected=[];ground=[]
+for m in doc['meshes']:
+    for p in m['primitives']:
+        mat=doc['materials'][p['material']]['name']
+        target=None
+        if m['name'].startswith('Architecture_Access_'):
+            assert mat=='BahrainArch_ServiceAsphalt' and 'COLOR_0' in p['attributes']
+            target=access
+        elif m['name'].startswith(('Road_','Pit_')) or (m['name'].startswith('Circuit_') and any(t in mat.lower() for t in ('asphalt','runoff','curb','concrete','concdal'))):target=protected
+        elif m['name'].startswith('Circuit_') and 'desertsand' in mat.lower():target=ground
+        if target is None:continue
+        ac=doc['accessors'][p['attributes']['POSITION']];bv=doc['bufferViews'][ac['bufferView']]
+        xyz=np.frombuffer(blob,dtype='<f4',count=ac['count']*3,offset=offset+bv.get('byteOffset',0)+ac.get('byteOffset',0)).reshape(-1,3).copy();xyz[:,0]*=-1
+        target.append(xyz.reshape(-1,3,3))
+assert access and protected and ground
+access,protected,ground=map(np.concatenate,(access,protected,ground))
+# All exported access triangles must be outside original pavement AABBs in XZ.
+pmin=protected[:,:,[0,2]].min(1);pmax=protected[:,:,[0,2]].max(1)
+amin=access[:,:,[0,2]].min(1);amax=access[:,:,[0,2]].max(1)
+for lo,hi in zip(amin,amax):
+    assert not np.any(np.all(hi>=pmin,axis=1)&np.all(lo<=pmax,axis=1)), 'Access mesh overlaps authored pavement'
+points=access.reshape(-1,3)
+min_clear=min(float(np.sqrt(np.min(np.sum((q[:,None,[0,2]]-xy[None,:,:])**2,axis=2)))) for q in np.array_split(points,max(1,len(points)//100)))
+assert min_clear>=20, ('Access mesh racing clearance',min_clear)
+# Test actual ground projection at every access mesh vertex using barycentric height.
+ga=ground[:,0,:][:,[0,2]];gb=ground[:,1,:][:,[0,2]]-ga;gc=ground[:,2,:][:,[0,2]]-ga
+gd=gb[:,0]*gc[:,1]-gb[:,1]*gc[:,0];valid=np.abs(gd)>1e-8;gd=np.where(valid,gd,1)
+worst=0.
+for pos in np.unique(points,axis=0):
+    r=pos[[0,2]]-ga;u=(r[:,0]*gc[:,1]-r[:,1]*gc[:,0])/gd;w=(gb[:,0]*r[:,1]-gb[:,1]*r[:,0])/gd
+    hit=valid&(u>=-.001)&(w>=-.001)&(u+w<=1.001)
+    assert np.any(hit), ('Access vertex not grounded',pos)
+    elevations=ground[:,0,1]+u*(ground[:,1,1]-ground[:,0,1])+w*(ground[:,2,1]-ground[:,0,1])
+    dy=float(np.min(np.abs(elevations[hit]-pos[1])));worst=max(worst,dy)
+    assert dy<.2, ('Access vertex too far from source terrain',pos,dy)
+report=json.loads((base/'geometry_report.json').read_text())
+assert len(access)==report['mapped_access_triangles']<=2040
+assert report['mapped_access_networks']>=1 and report['mapped_access_segments']>=12
+print('PASS mapped access GLB:',len(access),'triangles, minimum race clearance',round(min_clear,3),'m, worst ground projection',round(worst,3),'m, zero overlap with source pavement')

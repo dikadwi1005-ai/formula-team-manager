@@ -3,6 +3,7 @@ Road, kerbs, pit asphalt, source crowds and poles are not regenerated.
 Coordinates remain in the original source frame until the corrected glTF transform.
 """
 import collections
+import copy
 import io
 import json
 import math
@@ -10,6 +11,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from bahrain_orientation import Relief, gltf_xyz, gltf_to_source
+from bahrain_access_roads import build_access_roads
 
 CONFIG=json.loads((Path(__file__).resolve().parents[2]/"assets/data/bahrain-architecture.json").read_text())
 PALETTE={
@@ -170,7 +172,10 @@ class Scene:
         g=self.groups[(zone,mat,shade)];g[0].extend(p.tolist());g[1].extend([n.tolist()]*3)
         if uv is not None:g[2].extend(uv)
         else:g[2].extend([[0,0],[1,1],[1,0]])
-        if shade:g[3].extend(self.ground_shade(np.array([a,b,c])).tolist())
+        if shade:
+            light=self.ground_shade(np.array([a,b,c]))
+            if zone.startswith("Access_"):light=.14+.86*light
+            g[3].extend(light.tolist())
         self.triangles+=1
     def quad(self,z,m,a,b,c,d,uv=None,shade=False):
         self.tri(z,m,a,b,c,uv[:3] if uv else None,shade)
@@ -241,8 +246,8 @@ class Scene:
         return len(self.groups)
 
 class Architecture:
-    def __init__(self,geo,world,objects,origin):
-        self.geo=geo;self.world=world;self.origin=origin;self.source_objects=objects
+    def __init__(self,geo,world,objects,origin,map_data):
+        self.geo=geo;self.world=world;self.origin=origin;self.source_objects=objects;self.map_data=map_data
         self.transform,self.fit,to_geo=geographic_fit(geo,world)
         self.relief=Relief(geo,to_geo)
         self.pit_objects=[o for o in objects if o["tex"]=="concdal.png" and o["name"] in ("P1ts1299","P2ts1299","P32ts1372")]
@@ -430,6 +435,13 @@ class Architecture:
                 s.quad(zone,"ServiceDoor",(u[0],base+.2,u[1]),(v[0],base+.2,v[1]),(v[0],min(top-.45,base+2.6),v[1]),(u[0],min(top-.45,base+2.6),u[1]))
             occupied.append((lo,hi));services.append(idx)
         assert len(services)>=24, ("missing mapped auxiliary structures",len(services))
+        # Reuse source unmarked asphalt, never overwrite an authored surface.
+        asphalt=next(i for i,m in enumerate(glb.doc['materials']) if m['name']=='Bahrain_asphalt2-nolines-sandy.png')
+        road_mat=copy.deepcopy(glb.doc['materials'][asphalt])
+        road_mat['name']='BahrainArch_ServiceAsphalt'
+        road_mat['pbrMetallicRoughness']['baseColorFactor']=[.86,.81,.72,1]
+        asphalt=len(glb.doc['materials']);glb.doc['materials'].append(road_mat)
+        access=build_access_roads(self,s,self.map_data,occupied,asphalt,CONFIG['access'])
         # Continuous desert surround starts at the exact authored terrain perimeter.
         # Only outside the authored ground is extended; no fabricated road or venue buildings.
         vv=np.concatenate([o["v"]-self.origin for o in self.terrain])
@@ -448,4 +460,4 @@ class Architecture:
                     tower_floors=t["floors"],tower_center_unity_m=[round(cz,2),round(cx,2)],tower_footprint_radius_m=round(radius,2),
                     tower_footprint_index=t["footprintIndex"],tower_ground_y_m=round(ground+float(self.relief.height([cx,cz])),2),mapped_tower_palms=palms,paddock_footprints=added,mapped_auxiliary_footprints=services,source_poles=len(self.poles),source_lamp_faces=self.lamp_faces,
                     source_roof_faces=self.roof_faces,source_pit_objects_replaced=len(self.removed),geographic_fit_rms_m=round(self.fit,2),
-                    source_pit_triangles_removed=self.removed_faces)
+                    source_pit_triangles_removed=self.removed_faces,**access)

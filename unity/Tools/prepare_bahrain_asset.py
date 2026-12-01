@@ -411,6 +411,7 @@ def main():
     args.out.mkdir(parents=True,exist_ok=True)
     assert hashlib.sha256(args.source.read_bytes()).hexdigest()==SOURCE_SHA
     geo=json.loads(gzip.decompress(args.venue.read_bytes()))
+    map_data=json.loads(gzip.decompress((args.venue.parent/"mapdetail.track").read_bytes()))["bahrain"]
     with zipfile.ZipFile(args.source) as z:
         mats,objects=parse_ac(z.read("Dilmun/Dilmun.ac"))
         sections=cross_sections(objects,"tkMn")
@@ -422,7 +423,7 @@ def main():
                     comparison=geo_comparison(geo,unity,geo["length"]))
         report["pit_sections"]=pit_analysis(objects,raw,geo["length"])
         glb=GLB(z,mats,origin,args.shared_textures)
-        architecture=Architecture(geo,unity,objects,origin)
+        architecture=Architecture(geo,unity,objects,origin,map_data)
         report.update(glb.export(objects,args.out/"bahrain_dilmun.glb",architecture))
         route=dict(geo)
         corrected=unity_xyz(architecture.relief.deform(unity))
@@ -446,7 +447,7 @@ def main():
         assert report["comparison"]["rotation"]["direction"]==1, "Wrong travel direction"
         (args.out/"bahrain_authored_route.json").write_text(json.dumps(route,separators=(",",":")))
         (args.out/"geometry_report.json").write_text(json.dumps(report,indent=2))
-        (args.out/"ATTRIBUTION.txt").write_text(f"Dilmun (Grand Prix of Bahrain), {AUTHOR}, March 2023.\nOriginal author source: {SOURCE}\nFree Art License: {LICENSE}\nModified: AC3D-to-glTF conversion, FIA-clockwise corrected axis handedness and geographic DEM relief, sub-metre seam snap, material/texture batching, mobile texture limits, source-derived asphalt micro-normal maps with tangent basis, restored front-facing signage UV orientation, original pit building replaced with reference-based independent 39-bay architecture, mapped eight-floor tower and team facilities (OpenStreetMap contributors, ODbL), white canopy material on existing roofs, emissive original pole lenses, vertex-colored desert surround, independently lettered real venue name panels and source runoff recolor, sampled centerline and pit positions. Shared concrete.png and tr-barrier.png are from Speed Dreams project common artwork, mirrored at https://github.com/argos-research/speed-dreams/tree/master/data/data/textures ; exact upstream Git blobs recorded in converter. Source art remains separately available from the author.\n")
+        (args.out/"ATTRIBUTION.txt").write_text(f"Dilmun (Grand Prix of Bahrain), {AUTHOR}, March 2023.\nOriginal author source: {SOURCE}\nFree Art License: {LICENSE}\nModified: AC3D-to-glTF conversion, FIA-clockwise corrected axis handedness and geographic DEM relief, sub-metre seam snap, material/texture batching, mobile texture limits, source-derived asphalt micro-normal maps with tangent basis, restored front-facing signage UV orientation, original pit building replaced with reference-based independent 39-bay architecture, mapped eight-floor tower and team facilities (OpenStreetMap contributors, ODbL), white canopy material on existing roofs, emissive original pole lenses, vertex-colored desert surround, selectively projected OSM-derived mapped access roads on uncovered source ground, independently lettered real venue name panels and source runoff recolor, sampled centerline and pit positions. Shared concrete.png and tr-barrier.png are from Speed Dreams project common artwork, mirrored at https://github.com/argos-research/speed-dreams/tree/master/data/data/textures ; exact upstream Git blobs recorded in converter. Source art remains separately available from the author.\n")
         summary={k:v for k,v in report.items() if k!="pit_sections"}
         print(json.dumps(summary,indent=2))
         print("PIT TEXTURE RANGES")

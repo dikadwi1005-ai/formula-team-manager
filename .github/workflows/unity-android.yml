@@ -9,6 +9,8 @@ on:
       - 'assets/native/**'
       - '.github/workflows/unity-android.yml'
       - '.gitignore'
+      - 'scripts/check_bahrain_mesh.py'
+      - 'scripts/render_bahrain_preview.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -128,6 +130,7 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: gridforge-unity-android-0.6.5
-          path: '**/Gridforge-Pitwall-Unity-0.6.5.apk'
+          name: gridforge-unity-android-0.6.6
+          path: '**/Gridforge-Pitwall-Unity-0.6.6.apk'
           if-no-files-found: error
+

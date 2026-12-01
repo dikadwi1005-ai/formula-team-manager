@@ -41,6 +41,7 @@ public static class BahrainModelCheck {
             int normalMeshes=filters.Count(f=>f.sharedMesh&&f.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Tangent)&&(f.name.StartsWith("Road_")||f.sharedMesh.name.StartsWith("Road_")));
             if(!filters.Any(f=>f.name.StartsWith("Road_")&&f.sharedMesh&&f.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color)))throw new InvalidOperationException("Bahrain baked pavement lighting missing");
             if(!filters.Any(f=>f.name.StartsWith("Architecture_Auxiliary_")))throw new InvalidOperationException("Mapped auxiliary structures missing");
+            if(!filters.Any(f=>f.name.StartsWith("Architecture_Access_")&&f.sharedMesh&&f.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color))||!mats.Any(n=>n.Contains("BahrainArch_ServiceAsphalt")))throw new InvalidOperationException("Mapped service road meshes or material missing");
             if(normalMeshes==0)throw new InvalidOperationException("Bahrain asphalt tangent basis missing after Unity import");
             Debug.Log("PASS Bahrain authored road tangent basis: "+normalMeshes+" meshes");
             Physics.SyncTransforms();

@@ -65,7 +65,7 @@ public sealed class RaceWorld : MonoBehaviour {
                 var shared=renderer.sharedMaterials;
                 for(int j=0;j<shared.Length;j++){
                     var m=shared[j];if(!m)continue;
-                    if(!pavement&&!m.name.StartsWith("BahrainRoad_")&&!m.name.StartsWith("BahrainPit_"))continue;
+                    if(!pavement&&!m.name.StartsWith("BahrainRoad_")&&!m.name.StartsWith("BahrainPit_")&&!m.name.StartsWith("BahrainArch_ServiceAsphalt"))continue;
                     int? colorId=FirstProperty(m,"_BaseColor","_Color","baseColorFactor");
                     int? roughnessId=FirstProperty(m,"_Roughness","roughnessFactor");
                     bool inverse=false;

@@ -1,0 +1,17 @@
+# Bahrain 0.6.6 — mapped service access and terrain projection
+
+Scope: retain the independently authored Dilmun mesh and the accepted clockwise/DEM correction from 0.6.5; enrich surrounding service access without replacing the race track, pit or existing buildings. No gameplay, season, save schema, other venue or engine change.
+
+## Data, design and boundaries
+
+Use the existing `assets/tracks/mapdetail.track` ODbL mapped road database (© OpenStreetMap contributors). Its 582 Bahrain road line segments have estimated class widths, not surveyed paving widths. Project them through the same non-reflected source geographic fit used by the 0.6.5 architecture. The access road surface reuses the author's original unmarked sandy asphalt texture, with a distinct material and baked terrain lighting. No new textures or dynamic lighting. Only connected mapped runs are included; short/isolated, unsupported terrain, building conflict, or source pavement candidates are deliberately rejected. Network junctions and road width remain approximate; excluded roads are not falsely shown as complete. Main and pit geometry retain priority, including all road, runoff, kerb, concrete and paving asset surfaces. Each strip is grounded against the actual exported DEM-deformed terrain triangles; reject significant local deviation. In wet weather the added material follows the same existing runtime pavement weather interpolation, not a new simulation.
+
+## Reproducible local preflight (same pinned author archive)
+
+- `python unity/Tools/prepare_bahrain_asset.py --source source/Dilmun.zip --venue assets/tracks/bahrain.venue.track --out authored --shared-textures source/shared` — PASS. Source archive SHA-256 confirmed. The original mapdetail asset hash was checked against the repository.
+- `python scripts/check_bahrain_mesh.py` — PASS. Zero racing-line/pit projection misses, clockwise -360°, Turn 1 right, right-side pit, unchanged 16.5292 m elevation span. Independently read 1,970 road-access triangles from GLB; zero XZ AABB overlap with protected source pavement, min sampled main route clearance 21.33 m and max vertex-to-ground offset 0.160 m.
+- `cmp authored-065/bahrain_authored_route.json authored/bahrain_authored_route.json` — PASS, byte-identical authored route SHA-256 `7c659db3d0074ff2f243a62535e1889e3ac294fd48eb8aabadbaf3ba62f583b8`.
+- Geometry: 113 contributing mapped segments in 23 connected components, 6,480.26 m rendered; 188 isolated runs rejected. Combined 88,137 triangles / 361 mesh batches vs 86,167 / 347 previously. Architecture remains within existing 26,000-triangle and 85-batch limits (25,929 / 85). GLB 19,661,584 bytes, +276,988 bytes; same 73.58 MiB uncompressed texture estimate. Added static geometry only, estimated 0.1–0.4 ms/frame (not measured), no per-frame mesh allocation, 14 extra mesh batches. Existing wetness updates also affect the new pavement material. 
+- Blender preview rendered from actual converted GLB; verified aerial and trackside. It is source-mesh preview, not Unity runtime screenshot. Editor import check now asserts access vertex colors/material; .NET budget regression extended; neither Unity Android nor C# build was executable locally. CI must validate the new version and POCO F3 60 FPS must be measured physically. No save migration required.
+
+Remaining: full venue surroundings, junction continuity, photo-accurate surfaces and landmarks, true photometric lighting, and physical-device profiling. Visual equivalence has not been claimed.

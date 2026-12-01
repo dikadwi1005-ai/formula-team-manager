@@ -50,7 +50,7 @@ def weather(wet):
     ramp.color_ramp.elements[0].color=(*state["horizon"],1)
     ramp.color_ramp.elements[1].color=(*state["zenith"],1)
     for mat in bpy.data.materials:
-        if not mat.use_nodes or not mat.name.startswith(("BahrainRoad_","BahrainPit_")):continue
+        if not mat.use_nodes or not mat.name.startswith(("BahrainRoad_","BahrainPit_","BahrainArch_ServiceAsphalt")):continue
         for node in list(mat.node_tree.nodes):
             if node.type=="BSDF_PRINCIPLED":
                 node.inputs["Roughness"].default_value=look["wetRoughness" if wet else "dryRoughness"]
@@ -124,6 +124,8 @@ def point(x,y,z):
 render("02-pit-straight",point(-306,12,-310),point(-70,8,-277),30)
 render("03-tower-turn-one",point(490,6,-307),point(387,23,-208),39)
 trackside("04-mid-circuit",2600)
+render("06-venue-aerial",center+Vector((330,-1100,930)),center,40)
 weather(True)
 render("05-wet-pit-straight",point(-306,12,-310),point(-70,8,-277),30)
-print("PASS: rendered",len(mesh),"actual GLB mesh objects into five dry/wet views")
+print("PASS: rendered",len(mesh),"actual GLB mesh objects into six dry/wet views")
+
