@@ -15,6 +15,13 @@ static class Program {
     try{yield return null;yield return "grid";if(fail)throw new InvalidOperationException("model missing");yield return "camera";}finally{onDispose();}
  }
  static void MotionChecks(){
+    var liveryIds=new[]{"team-mclaren","team-ferrari","team-red-bull-racing","team-mercedes","team-aston-martin","team-alpine","team-racing-bulls","team-haas","team-williams","team-audi","team-cadillac","custom"};
+    var allLiveries=liveryIds.Select(LiveryDesign.ForTeam).ToArray();
+    Check(allLiveries.Select(v=>(v.Edge,v.Sweep,v.Curve,v.Stripe,v.Spine,v.Tail)).Distinct().Count()==12,"twelve independent paint layouts");
+    bool validPaint=true;foreach(var design in allLiveries)for(int z=0;z<=100;z++)for(int x=0;x<=100;x++){
+        var w=design.Weights(x/100f,z/100f);validPaint&=w.side>=0&&w.side<=1&&w.accent>=0&&w.accent<=1;
+    }
+    Check(validPaint&&allLiveries.All(d=>d.Weights(d.Boundary(.6f),.6f).accent>.9f&&d.Weights(1,.6f).side>.99f),"original accent lines and body paint regions are bounded");
     Check(BroadcastHudLayout.TowerWidth<200&&BroadcastHudLayout.Height(22)==539&&BroadcastHudLayout.Height(24)==585&&BroadcastHudLayout.Rows==24&&BroadcastHudLayout.TowerOpacity<=.62f,"translucent full-field tower fits both 22 and 24 cars");
     Check(BroadcastHudLayout.IsOnboard(2)&&BroadcastHudLayout.IsOnboard(6)&&!BroadcastHudLayout.IsOnboard(5)&&BroadcastHudLayout.ShowTiming(true,true)&&BroadcastHudLayout.ShowTiming(true,false)&&BroadcastHudLayout.ShowTiming(false,true)&&BroadcastHudLayout.ShowTiming(false,false),"timing remains visible with every camera and HUD state");
     Check(!BroadcastHudLayout.ShowManagement(true,false,-1)&&BroadcastHudLayout.ShowManagement(true,false,0)&&!BroadcastHudLayout.ShowManagement(true,true,0)&&!BroadcastHudLayout.ShowManagement(false,false,1),"one collapsible management drawer");

@@ -214,7 +214,7 @@ public sealed class RaceWorld : MonoBehaviour {
     }
     void SpawnCar(int i,GameObject prefab){
         var rig=new VehicleRig(prefab,root,race.driverName(i),ChassisCatalog.ForTeam(race.roster.slotTeam(i/2).id));rigs[i]=rig;cars[i]=rig.root;foreach(var t in rig.root.GetComponentsInChildren<Transform>(true))t.gameObject.layer=CarLayer;
-        ColorUtility.TryParseHtmlString("#"+race.roster.slotTeam(i/2).color,out var color);rig.Paint(color,race.roster.slotTeam(i/2).id);
+        ColorUtility.TryParseHtmlString("#"+race.roster.slotTeam(i/2).color,out var color);rig.Paint(color,race.roster.slotTeam(i/2).id,race.roster.slotDriver(i).number);
         rig.SetCompound(race.cars[i].tyre);
         // Single physical sun shadow only; no extra projected transparent footprint.
 

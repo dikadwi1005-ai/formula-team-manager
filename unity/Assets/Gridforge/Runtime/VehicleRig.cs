@@ -102,7 +102,12 @@ public sealed class VehicleRig {
         Bounds b=rs[0].bounds;for(int i=1;i<rs.Length;i++)b.Encapsulate(rs[i].bounds);return b;
     }
     static Color Hex(string code){ColorUtility.TryParseHtmlString("#"+code,out var c);return c;}
-    public void Paint(Color color,string teamId=""){
+    public int LiverySurfaceCount {get;private set;}
+    bool IsStaticBody(Transform t){
+        while(t&&t!=root){if(t.name=="body")return true;t=t.parent;}
+        return false;
+    }
+    public void Paint(Color color,string teamId="",int number=0){
         this.teamId=teamId;
         // Separate the authored primary/secondary/accent surfaces; no default blue wings left on every team.
         Color primary=color,secondary=Hex("20262E"),accent=Color.Lerp(color,Color.white,.22f);
@@ -120,18 +125,38 @@ public sealed class VehicleRig {
             case "team-cadillac":primary=Hex("292C31");secondary=Hex("E0DDD1");accent=Hex("B6A16B");break;
         }
         var block=new MaterialPropertyBlock();
+        var livery=Resources.Load<Material>("Gridforge/LiveryPaint");
+        if(!livery)throw new InvalidOperationException("Original livery coat material missing");
+        var layout=LiveryDesign.ForTeam(teamId);
+        LiverySurfaceCount=0;
         foreach(var renderer in root.GetComponentsInChildren<Renderer>(true)){
             var ms=renderer.sharedMaterials;
+            bool fixedBody=IsStaticBody(renderer.transform),changed=false;
+            if(fixedBody)for(int j=0;j<ms.Length;j++)if(ms[j]&&ms[j].name.IndexOf("paint_primary",StringComparison.OrdinalIgnoreCase)>=0){ms[j]=livery;changed=true;}
+            if(changed)renderer.sharedMaterials=ms;
             for(int j=0;j<ms.Length;j++)if(ms[j]){
                 string name=ms[j].name;Color c;
-                if(name.IndexOf("paint_primary",StringComparison.OrdinalIgnoreCase)>=0)c=primary;
+                bool primarySurface=name.IndexOf("paint_primary",StringComparison.OrdinalIgnoreCase)>=0||ms[j]==livery;
+                if(primarySurface)c=primary;
                 else if(name.IndexOf("paint_secondary",StringComparison.OrdinalIgnoreCase)>=0)c=secondary;
                 else if(name.IndexOf("paint_accent",StringComparison.OrdinalIgnoreCase)>=0)c=accent;
                 else if(name.IndexOf("wheel_metal",StringComparison.OrdinalIgnoreCase)>=0)c=RimColor(teamId);
                 else continue;
-                block.Clear();block.SetColor("_BaseColor",c);block.SetColor("_Color",c);block.SetColor("baseColorFactor",c);renderer.SetPropertyBlock(block,j);
+                block.Clear();block.SetColor("_BaseColor",c);block.SetColor("_Color",c);block.SetColor("baseColorFactor",c);
+                if(ms[j]==livery&&fixedBody){
+                    LiverySurfaceCount++;
+                    block.SetMatrix("_PaintToCar",root.worldToLocalMatrix*renderer.localToWorldMatrix);
+                    block.SetVector("_CarShape",new Vector4(bodyWidth*.5f,bodyLength*.5f,groundBind,0));
+                    block.SetVector("_PaintLayout",new Vector4(layout.Edge,layout.Sweep,layout.Curve,layout.Stripe));
+                    block.SetVector("_PaintExtra",new Vector4(layout.Spine,layout.Tail,0,0));
+                    block.SetColor("_SecondaryColor",secondary);block.SetColor("_AccentColor",accent);
+                    block.SetColor("_NumberColor",primary.grayscale>.62f?Hex("111820"):Hex("F2F3F4"));
+                    block.SetFloat("_RaceNumber",Mathf.Clamp(number,0,99));
+                }
+                renderer.SetPropertyBlock(block,j);
             }
         }
+        if(LiverySurfaceCount==0)throw new InvalidOperationException("Static chassis paint surface not found");
     }
     static Color RimColor(string id){
         // Team-specific metallic finish on independently differentiated rim geometry.

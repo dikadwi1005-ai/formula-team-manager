@@ -50,7 +50,7 @@ public sealed class GaragePreview : MonoBehaviour {
             }
             Lamp(b,new Vector3(2.5f,3.7f,3),new Vector3(0,.45f,0),3.1f,new Color(.88f,.94f,1));Lamp(b,new Vector3(-2.5f,3.7f,-1),new Vector3(0,.65f,0),2.5f,new Color(1,.92f,.82f));
             var model=ChassisCatalog.ForTeam(t.id);var prefab=Resources.Load<GameObject>("Gridforge/"+model);if(!prefab)throw new InvalidOperationException("Garage rig missing: "+model);
-            var rig=new VehicleRig(prefab,b,roster.slotDriver(id).name,model);cars[i]=rig;rig.root.localPosition=new Vector3(0,-rig.groundBind+.014f,0);rig.Paint(col,t.id);rig.SetAero(0);for(int k=0;k<4;k++)rig.SetWheelPose(k,0,0,0);rig.SetCompound(weekend.drivers[i].compound[0]);
+            var rig=new VehicleRig(prefab,b,roster.slotDriver(id).name,model);cars[i]=rig;rig.root.localPosition=new Vector3(0,-rig.groundBind+.014f,0);rig.Paint(col,t.id,roster.slotDriver(id).number);rig.SetAero(0);for(int k=0;k<4;k++)rig.SetWheelPose(k,0,0,0);rig.SetCompound(weekend.drivers[i].compound[0]);
             foreach(var child in rig.root.GetComponentsInChildren<Transform>(true))child.gameObject.layer=Layer;
             var cam=new GameObject("Driver pit box camera").AddComponent<Camera>();cam.transform.SetParent(b,false);cam.transform.localPosition=new Vector3(2.8f,2.1f,6.0f);cam.transform.LookAt(b.TransformPoint(new Vector3(0,.66f,-.12f)));
             cam.cullingMask=1<<Layer;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.05f,.07f,.09f);cam.fieldOfView=48;cam.nearClipPlane=.12f;cam.farClipPlane=17;cam.allowHDR=false;cam.enabled=false;
