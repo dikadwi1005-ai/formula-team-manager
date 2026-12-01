@@ -2,7 +2,7 @@ name: Bahrain authored 3D conversion
 on:
   push:
     branches: [main]
-    paths: ['unity/Tools/prepare_bahrain_asset.py','.github/workflows/bahrain-authored-conversion.yml']
+    paths: ['unity/Tools/prepare_bahrain_asset.py','unity/Tools/bahrain_architecture.py','assets/data/bahrain-architecture.json','.github/workflows/bahrain-authored-conversion.yml']
   workflow_dispatch:
 permissions:
   contents: read

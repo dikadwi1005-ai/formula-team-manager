@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageFilter
+from bahrain_architecture import Architecture, material as architecture_material
 
 LOOK=json.loads((Path(__file__).resolve().parents[2]/"assets/data/bahrain-look.json").read_text())
 
@@ -331,12 +332,14 @@ class GLB:
             return refs,False
         return refs,False
 
-    def export(self,objects,out):
+    def export(self,objects,out,architecture):
         groups=collections.defaultdict(lambda:[[],[],[],[]])
         triangles=0
         degenerate=0
         corrected_signs=0
         for o in objects:
+            if architecture.is_removed(o):
+                architecture.removed_faces+=sum(len(refs)-2 for _,_,refs in o['faces']);continue
             v=(o["v"]-self.origin)*np.array([-1,1,1])
             road=1 if re.fullmatch(r"tkMn\d+",o["name"]) else 2 if o["tex"] and "asphalt" in o["tex"].lower() and re.fullmatch(r"(?:tkRS|t\d+RB)\d+",o["name"]) else 0
             for mi,flags,refs in o["faces"]:
@@ -355,16 +358,20 @@ class GLB:
                     normal/=length
                     mid=pos.mean(axis=0)
                     cell=(math.floor(mid[0]/300),math.floor(mid[2]/300))
-                    key=(cell,o["tex"],mi,road)
+                    override=architecture.face_override(o,pos,normal)
+                    key=(cell,o["tex"],mi,road,override)
                     g=groups[key]
                     g[0].extend(pos.tolist())
                     g[1].extend([normal.tolist()]*3)
                     uv=np.array([(u,1-w) for _,u,w in rr]);g[2].extend(uv.tolist())
                     if road and o['tex'] and 'asphalt' in o['tex'].lower():g[3].extend([self.triangle_tangent(pos,uv,normal)]*3)
                     triangles+=1
-        for (cell,tex,mi,road),(pos,norm,uv,tangent) in groups.items():
-            mat=self.material(tex,mi,road)
+        terrain_mat=None
+        for (cell,tex,mi,road,override),(pos,norm,uv,tangent) in groups.items():
+            mat=architecture_material(self,override) if override else self.material(tex,mi,road)
             primitive=dict(attributes=dict(POSITION=self.accessor(pos,"VEC3"),NORMAL=self.accessor(norm,"VEC3"),TEXCOORD_0=self.accessor(uv,"VEC2")),material=mat,mode=4)
+            if tex=="Desertsand.png" and not override:
+                primitive["attributes"]["COLOR_0"]=self.accessor(architecture.shade(pos),"VEC3");terrain_mat=mat
             if "normalTexture" in self.doc["materials"][mat]:
                 assert len(tangent)==len(pos)
                 primitive["attributes"]["TANGENT"]=self.accessor(tangent,"VEC4")
@@ -372,6 +379,9 @@ class GLB:
             self.doc["meshes"].append(dict(name=name,primitives=[primitive]))
             self.doc["nodes"].append(dict(name=name,mesh=len(self.doc["meshes"])-1))
             self.doc["scenes"][0]["nodes"].append(len(self.doc["nodes"])-1)
+        assert terrain_mat is not None
+        arch_report=architecture.build(self,terrain_mat)
+        assert arch_report["source_lamp_faces"]>1500 and arch_report["source_roof_faces"]>500
         assert self.normal_cache, "No authored asphalt micro-normal maps"
         assert corrected_signs>0, "Expected reflected signage UVs to be corrected"
         while len(self.binary)%4:self.binary.append(0)
@@ -380,7 +390,7 @@ class GLB:
         js+=b" "*((-len(js))%4)
         data=struct.pack("<4sII",b"glTF",2,12+8+len(js)+8+len(self.binary))+struct.pack("<I4s",len(js),b"JSON")+js+struct.pack("<I4s",len(self.binary),b"BIN\0")+self.binary
         out.write_bytes(data)
-        return dict(triangles=triangles,degenerate=degenerate,mesh_batches=len(groups),materials=len(self.doc["materials"]),normal_textures=len(self.normal_cache),corrected_sign_uv_faces=corrected_signs,textures=len(self.doc["textures"]),texture_pixels=self.texture_pixels,glb_bytes=len(data),texture_rgba_memory_estimate=round(self.texture_pixels*4/1048576,2))
+        return dict(triangles=triangles+arch_report['architecture_triangles'],source_triangles_retained=triangles,degenerate=degenerate,mesh_batches=len(self.doc['meshes']),**arch_report,materials=len(self.doc["materials"]),normal_textures=len(self.normal_cache),corrected_sign_uv_faces=corrected_signs,textures=len(self.doc["textures"]),texture_pixels=self.texture_pixels,glb_bytes=len(data),texture_rgba_memory_estimate=round(self.texture_pixels*4/1048576,2))
 
 
 def main():
@@ -404,7 +414,8 @@ def main():
                     comparison=geo_comparison(geo,unity,geo["length"]))
         report["pit_sections"]=pit_analysis(objects,raw,geo["length"])
         glb=GLB(z,mats,origin,args.shared_textures)
-        report.update(glb.export(objects,args.out/"bahrain_dilmun.glb"))
+        architecture=Architecture(geo,unity,objects,origin)
+        report.update(glb.export(objects,args.out/"bahrain_dilmun.glb",architecture))
         route=dict(geo)
         route["path"]=np.column_stack([unity[:,0],-unity[:,2],unity[:,1]]).round(5).ravel().tolist()
         route["banks"]=banks.round(5).tolist()
@@ -421,7 +432,7 @@ def main():
         assert report["comparison"]["rotation"]["direction"]==1, "Wrong travel direction"
         (args.out/"bahrain_authored_route.json").write_text(json.dumps(route,separators=(",",":")))
         (args.out/"geometry_report.json").write_text(json.dumps(report,indent=2))
-        (args.out/"ATTRIBUTION.txt").write_text(f"Dilmun (Grand Prix of Bahrain), {AUTHOR}, March 2023.\nOriginal author source: {SOURCE}\nFree Art License: {LICENSE}\nModified: AC3D-to-glTF conversion, corrected axis handedness, sub-metre seam snap, material/texture batching, mobile texture limits, source-derived asphalt micro-normal maps with tangent basis, restored front-facing signage UV orientation, sampled centerline and pit positions. Shared concrete.png and tr-barrier.png are from Speed Dreams project common artwork, mirrored at https://github.com/argos-research/speed-dreams/tree/master/data/data/textures ; exact upstream Git blobs recorded in converter. Source art remains separately available from the author.\n")
+        (args.out/"ATTRIBUTION.txt").write_text(f"Dilmun (Grand Prix of Bahrain), {AUTHOR}, March 2023.\nOriginal author source: {SOURCE}\nFree Art License: {LICENSE}\nModified: AC3D-to-glTF conversion, corrected axis handedness, sub-metre seam snap, material/texture batching, mobile texture limits, source-derived asphalt micro-normal maps with tangent basis, restored front-facing signage UV orientation, original pit building replaced with reference-based independent 39-bay architecture, mapped eight-floor tower and team facilities (OpenStreetMap contributors, ODbL), white canopy material on existing roofs, emissive original pole lenses, vertex-colored desert surround, sampled centerline and pit positions. Shared concrete.png and tr-barrier.png are from Speed Dreams project common artwork, mirrored at https://github.com/argos-research/speed-dreams/tree/master/data/data/textures ; exact upstream Git blobs recorded in converter. Source art remains separately available from the author.\n")
         summary={k:v for k,v in report.items() if k!="pit_sections"}
         print(json.dumps(summary,indent=2))
         print("PIT TEXTURE RANGES")

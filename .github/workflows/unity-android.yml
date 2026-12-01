@@ -32,6 +32,8 @@ jobs:
           done
       - name: Convert source asset and derive real mesh route
         run: python unity/Tools/prepare_bahrain_asset.py --source source/Dilmun.zip --venue assets/tracks/bahrain.venue.track --out authored --shared-textures source/shared
+      - name: Independently verify actual GLB road and pit projection
+        run: python scripts/check_bahrain_mesh.py
       - uses: actions/upload-artifact@v4
         with:
           name: bahrain-authored-unity-asset
@@ -126,6 +128,6 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: gridforge-unity-android-0.6.3
-          path: '**/Gridforge-Pitwall-Unity-0.6.3.apk'
+          name: gridforge-unity-android-0.6.4
+          path: '**/Gridforge-Pitwall-Unity-0.6.4.apk'
           if-no-files-found: error

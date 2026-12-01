@@ -1,0 +1,43 @@
+{
+  "pit": {
+    "garages": 39,
+    "depthM": 24,
+    "doorHeightM": 4.3,
+    "lowerFloorM": 5.3,
+    "upperFloorM": 4.2,
+    "canopyBayM": 24
+  },
+  "tower": {
+    "footprintIndex": 39,
+    "floors": 8,
+    "floorHeightM": 4.4,
+    "ringSegments": 48,
+    "roofMastM": 9
+  },
+  "paddock": {
+    "footprints": [
+      37,
+      46,
+      48,
+      45,
+      41,
+      40,
+      38
+    ],
+    "heightM": 7.8
+  },
+  "lighting": {
+    "poleMinHeightM": 32,
+    "beamRangeM": 70,
+    "terrainFloor": 0.13,
+    "terrainPeak": 0.86
+  },
+  "surround": {
+    "extentM": 3600,
+    "stepM": 100
+  },
+  "budget": {
+    "maxNewTriangles": 26000,
+    "maxNewBatches": 85
+  }
+}

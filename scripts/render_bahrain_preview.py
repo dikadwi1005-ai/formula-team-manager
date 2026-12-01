@@ -1,4 +1,4 @@
-"""Render actual converted Bahrain GLB, no generated replacement geometry."""
+"""Render actual integrated Bahrain GLB with reference-based architecture and night lighting."""
 import bpy
 from mathutils import Vector
 import json
@@ -93,7 +93,7 @@ def render(name,pos,target,lens=42):
     scene.render.filepath=str(out/(name+".png"))
     bpy.ops.render.render(write_still=True)
 center=sum(route,Vector((0,0,0)))/len(route)
-render("01-overview",center+Vector((160,-1250,1510)),center,37)
+render("01-overview",center+Vector((90,-1160,1250)),center,38)
 def trackside(name,d):
     j=int(d/venue["length"]*len(route))%len(route)
     target=route[j]
@@ -102,8 +102,12 @@ def trackside(name,d):
     c=look["camera"]
     pos=target-tang*26+side*(c["tracksideOffset"]+5)+Vector((0,0,c["tracksideHeight"]))
     render(name,pos,target+tang*c["tracksideLookAhead"]+Vector((0,0,1)),42)
-for name,d in (("02-start-grid",0),("03-turn-one",550),("04-mid-circuit",2600)):
-    trackside(name,d)
+# Explicit views toward the pit frontage and tower from the actual track coordinate frame.
+report=json.loads((src/"geometry_report.json").read_text())
+def point(x,y,z):return Vector((-x,-z,y))
+render("02-pit-straight",point(-306,12,-310),point(-70,8,-277),30)
+render("03-tower-turn-one",point(490,6,-307),point(387,23,-208),39)
+trackside("04-mid-circuit",2600)
 weather(True)
-trackside("05-wet-start-grid",0)
+render("05-wet-pit-straight",point(-306,12,-310),point(-70,8,-277),30)
 print("PASS: rendered",len(mesh),"actual GLB mesh objects into five dry/wet views")
