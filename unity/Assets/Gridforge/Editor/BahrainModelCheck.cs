@@ -13,6 +13,10 @@ public static class BahrainModelCheck {
         var venue=JsonUtility.FromJson<VenueData>(File.ReadAllText(resourceRoot+"/Tracks/bahrain.json"));
         var tuning=JsonUtility.FromJson<GridTuning>(File.ReadAllText(resourceRoot+"/grid-tuning.json"));
         var track=new Track("bahrain",venue,tuning.bahrainLine);
+        float winding=0;for(int i=0;i<track.n;i++){var a=track.path[i];var b=track.path[(i+1)%track.n];winding+=a.x*b.z-a.z*b.x;}
+        if(winding>=0||track.pitSide!=1||track.path.Max(p=>p.y)-track.path.Min(p=>p.y)<12)throw new InvalidOperationException("Bahrain incorrect handedness, pit side or DEM relief");
+        var t0=track.point(380);var t1=track.point(400);var t2=track.point(500);var t3=track.point(520);
+        if((t1.x-t0.x)*(t3.z-t2.z)-(t1.z-t0.z)*(t3.x-t2.x)>=0)throw new InvalidOperationException("Bahrain T1 must turn right");
         var obj=UnityEngine.Object.Instantiate(prefab);
         try{
             var filters=obj.GetComponentsInChildren<MeshFilter>(true);
@@ -35,6 +39,8 @@ public static class BahrainModelCheck {
             }
             if(road.Count==0||pit.Count==0||filters.Length<60)throw new InvalidOperationException("Incomplete authored circuit import");
             int normalMeshes=filters.Count(f=>f.sharedMesh&&f.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Tangent)&&(f.name.StartsWith("Road_")||f.sharedMesh.name.StartsWith("Road_")));
+            if(!filters.Any(f=>f.name.StartsWith("Road_")&&f.sharedMesh&&f.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color)))throw new InvalidOperationException("Bahrain baked pavement lighting missing");
+            if(!filters.Any(f=>f.name.StartsWith("Architecture_Auxiliary_")))throw new InvalidOperationException("Mapped auxiliary structures missing");
             if(normalMeshes==0)throw new InvalidOperationException("Bahrain asphalt tangent basis missing after Unity import");
             Debug.Log("PASS Bahrain authored road tangent basis: "+normalMeshes+" meshes");
             Physics.SyncTransforms();

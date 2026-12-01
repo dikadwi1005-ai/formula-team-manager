@@ -1,6 +1,6 @@
 """Reference-based, independently authored architectural enrichment of Dilmun.
 Road, kerbs, pit asphalt, source crowds and poles are not regenerated.
-Coordinates are source Unity metres (x,y,z); exporter performs glTF reflection.
+Coordinates remain in the original source frame until the corrected glTF transform.
 """
 import collections
 import io
@@ -9,6 +9,7 @@ import math
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+from bahrain_orientation import Relief, gltf_xyz, gltf_to_source
 
 CONFIG=json.loads((Path(__file__).resolve().parents[2]/"assets/data/bahrain-architecture.json").read_text())
 PALETTE={
@@ -27,6 +28,9 @@ PALETTE={
     "PalmLeaf":([.05,.16,.06],0,.91,None),
     "PalmLeafDark":([.026,.09,.04],0,.93,None),
     "Apron":([.29,.29,.27],0,.94,None),
+    "ServiceWall":([.58,.53,.45],0,.87,None),
+    "ServiceRoof":([.39,.40,.38],0,.84,None),
+    "ServiceDoor":([.10,.14,.16],.1,.55,None),
 }
 
 def material(glb,name):
@@ -124,11 +128,34 @@ def geographic_fit(geo,world):
     err,rot,scale=best
     assert err<15
     def transform(x):return (x-pm)@rot.T/scale+qm
-    return transform,err
+    def to_geo(x):return (x-qm)@rot*scale+pm
+    return transform,err,to_geo
+
+def triangulate_polygon(poly):
+    """Ear clipping for real concave footprints, independent of mesh generation."""
+    p=np.asarray(poly)
+    ids=list(range(len(p)))
+    if len(ids)<3:return []
+    signed=np.sum(p[:,0]*np.roll(p[:,1],-1)-p[:,1]*np.roll(p[:,0],-1))
+    if signed<0:ids.reverse()
+    def cross(a,b,c):
+        u=p[b]-p[a];v=p[c]-p[a]
+        return u[0]*v[1]-u[1]*v[0]
+    result=[]
+    while len(ids)>3:
+        found=False
+        for i,b in enumerate(ids):
+            a=ids[i-1];c=ids[(i+1)%len(ids)]
+            if cross(a,b,c)<1e-7:continue
+            if any(cross(a,b,j)>=-1e-7 and cross(b,c,j)>=-1e-7 and cross(c,a,j)>=-1e-7 for j in ids if j not in (a,b,c)):continue
+            result.append((a,b,c));ids.pop(i);found=True;break
+        if not found:return []
+    result.append(tuple(ids))
+    return result
 
 class Scene:
-    def __init__(self,glb,poles,road):
-        self.glb=glb;self.poles=np.asarray(poles);self.road=road[:,[0,2]]
+    def __init__(self,glb,poles,road,relief):
+        self.glb=glb;self.poles=np.asarray(poles);self.road=road[:,[0,2]];self.relief=relief
         self.groups=collections.defaultdict(lambda:[[],[],[],[]]);self.triangles=0
     def ground_shade(self,pts):
         p=np.asarray(pts)
@@ -136,14 +163,14 @@ class Scene:
         k=CONFIG["lighting"];v=k["terrainFloor"]+(k["terrainPeak"]-k["terrainFloor"])*np.exp(-dist/(k["beamRangeM"]**2))
         return np.repeat(v[:,None],3,axis=1)
     def tri(self,zone,mat,a,b,c,uv=None,shade=False):
-        p=np.array([a,c,b],dtype=float)*[-1,1,1]
+        p=gltf_xyz(self.relief.deform([a,b,c]))
         n=np.cross(p[1]-p[0],p[2]-p[0]);l=np.linalg.norm(n)
         if l<1e-6:return
         n/=l
         g=self.groups[(zone,mat,shade)];g[0].extend(p.tolist());g[1].extend([n.tolist()]*3)
-        if uv is not None:g[2].extend([uv[0],uv[2],uv[1]])
+        if uv is not None:g[2].extend(uv)
         else:g[2].extend([[0,0],[1,1],[1,0]])
-        if shade:g[3].extend(self.ground_shade(np.array([a,c,b])).tolist())
+        if shade:g[3].extend(self.ground_shade(np.array([a,b,c])).tolist())
         self.triangles+=1
     def quad(self,z,m,a,b,c,d,uv=None,shade=False):
         self.tri(z,m,a,b,c,uv[:3] if uv else None,shade)
@@ -215,8 +242,9 @@ class Scene:
 
 class Architecture:
     def __init__(self,geo,world,objects,origin):
-        self.geo=geo;self.world=world;self.origin=origin
-        self.transform,self.fit=geographic_fit(geo,world)
+        self.geo=geo;self.world=world;self.origin=origin;self.source_objects=objects
+        self.transform,self.fit,to_geo=geographic_fit(geo,world)
+        self.relief=Relief(geo,to_geo)
         self.pit_objects=[o for o in objects if o["tex"]=="concdal.png" and o["name"] in ("P1ts1299","P2ts1299","P32ts1372")]
         assert len(self.pit_objects)==3
         self.removed={o["name"] for o in self.pit_objects}
@@ -243,7 +271,7 @@ class Architecture:
         return None
     def shade(self,positions):
         # Vertex colors are only used on the original sand and continuous outer terrain.
-        pts=np.array(positions)*[-1,1,1]
+        pts=gltf_to_source(positions)
         d=np.min(np.sum((pts[:,None,[0,2]]-self.pole_xy[None,:,:])**2,axis=2),axis=1)
         k=CONFIG["lighting"];v=k["terrainFloor"]+(k["terrainPeak"]-k["terrainFloor"])*np.exp(-d/k["beamRangeM"]**2)
         return np.repeat(v[:,None],3,axis=1).tolist()
@@ -264,7 +292,7 @@ class Architecture:
     def footprint(self,index):
         return self.transform(np.array(self.geo["buildings"][index][2:]).reshape(-1,2)*[1,-1])
     def build(self,glb,glb_terrain_mat):
-        s=Scene(glb,self.pole_xy,self.world)
+        s=Scene(glb,self.pole_xy,self.world,self.relief)
         # Retain exactly the original garage length/track-facing wall, preserving pit-box alignment.
         # The old three-wall pit block is replaced, not buried beneath another mesh.
         v=np.concatenate([o["v"]-self.origin for o in self.pit_objects]);lo,hi=v.min(0),v.max(0)
@@ -289,7 +317,7 @@ class Architecture:
             # Number plates on each existing frontage bay.
             u0=(i%8)/8;u1=u0+1/8;v0=(i//8)/5;v1=v0+1/5
             c=(a+b)/2;yb=y+cfg["doorHeightM"]+.04;yt=yb+.64;front=z0-.027
-            s.quad(zone,number_mat,(c-.32,yb,front),(c-.32,yt,front),(c+.32,yt,front),(c+.32,yb,front),uv=[(u0,v1),(u0,v0),(u1,v0),(u1,v1)])
+            s.quad(zone,number_mat,(c-.32,yb,front),(c-.32,yt,front),(c+.32,yt,front),(c+.32,yb,front),uv=[(u1,v1),(u1,v0),(u0,v0),(u0,v1)])
             # Upper hospitality ribbon with mullions and a deep balcony edge.
             s.box(zone,"BlueGlass" if i%4 else "WarmGlass",a+.45,b-.45,f1+.55,f2-.52,z0+.6,z0+.77)
             s.box(zone,"BlackFrame",a+.3,a+.45,f1+.55,f2-.52,z0+.52,z0+.79)
@@ -360,6 +388,48 @@ class Architecture:
                         s.quad(zone,"WarmGlass" if k%3==0 else "BlueGlass",(p[0],l,p[1]),(r[0],l,r[1]),(r[0],l+1.9,r[1]),(p[0],l+1.9,p[1]))
                 s.tri(zone,"RoofFabric",(center[0],top+.25,center[1]),(b[0],top+.25,b[1]),(a[0],top+.25,a[1]))
             added.append(idx)
+        # Real mapped auxiliary footprints. Avoid duplicate author buildings, pit, tower,
+        # and the complete main/pit corridor. Heights/façades remain approximations.
+        extra=CONFIG["service"]
+        occupied=[(np.array([x0,z0]),np.array([x1,z1]))]
+        for o in self.pit_objects:
+            a=o["v"]-self.origin
+            occupied.append((a[:,[0,2]].min(0),a[:,[0,2]].max(0)))
+        occupied.append((np.array([cx-radius,cz-radius]),np.array([cx+radius,cz+radius])))
+        for idx in added:
+            q=self.footprint(idx);occupied.append((q.min(0),q.max(0)))
+        # Existing source structures of substantial height (grandstands/gantries/buildings).
+        for o in self.source_objects:
+            a=o["v"]-self.origin;lo,hi=a.min(0),a.max(0);d=hi-lo
+            if d[1]>2.8 and hi[1]>4 and d[0]>2 and d[2]>2 and max(d[0],d[2])<360 and o["tex"] not in ("PalmTree.png","Brushedmetal.png","Desertsand.png"):
+                occupied.append((lo[[0,2]],hi[[0,2]]))
+        services=[]
+        for idx in extra["footprints"]:
+            q=self.footprint(idx);lo,hi=q.min(0),q.max(0)
+            if any(np.all(hi>a-3) and np.all(lo<b+3) for a,b in occupied):continue
+            if s.min_clearance(q)<extra["clearanceM"]:continue
+            service_ground=[self.ground_y(*v) for v in q]
+            if any(x is None for x in service_ground):continue
+            tris=triangulate_polygon(q)
+            if not tris:continue
+            area=abs(np.sum(q[:,0]*np.roll(q[:,1],-1)-q[:,1]*np.roll(q[:,0],-1)))/2
+            h=extra["heightM"][0 if area<160 else 1 if area<900 else 2]
+            base=min(service_ground)-.18;top=max(service_ground)+h
+            mid=q.mean(0)
+            zone="Auxiliary_"+str(int(mid[0]//650))+"_"+str(int(mid[1]//650))
+            for a,b in zip(q,np.roll(q,-1,axis=0)):
+                s.quad(zone,"ServiceWall",(a[0],base,a[1]),(b[0],base,b[1]),(b[0],top,b[1]),(a[0],top,a[1]))
+            for a,b,c in tris:
+                s.tri(zone,"ServiceRoof",(q[a,0],top+.10,q[a,1]),(q[b,0],top+.10,q[b,1]),(q[c,0],top+.10,q[c,1]))
+            # Original facade detailing on the longest wall, not a copied texture.
+            i=int(np.argmax(np.linalg.norm(np.roll(q,-1,axis=0)-q,axis=1)));a=q[i];b=q[(i+1)%len(q)]
+            out=(a+b)/2-mid;out/=max(np.linalg.norm(out),.001)
+            n=max(1,min(5,int(np.linalg.norm(b-a)/7)))
+            for k in range(n):
+                u=a+(b-a)*(k+.21)/n+out*.058;v=a+(b-a)*(k+.79)/n+out*.058
+                s.quad(zone,"ServiceDoor",(u[0],base+.2,u[1]),(v[0],base+.2,v[1]),(v[0],min(top-.45,base+2.6),v[1]),(u[0],min(top-.45,base+2.6),u[1]))
+            occupied.append((lo,hi));services.append(idx)
+        assert len(services)>=24, ("missing mapped auxiliary structures",len(services))
         # Continuous desert surround starts at the exact authored terrain perimeter.
         # Only outside the authored ground is extended; no fabricated road or venue buildings.
         vv=np.concatenate([o["v"]-self.origin for o in self.terrain])
@@ -375,7 +445,7 @@ class Architecture:
         batches=s.emit()
         assert s.triangles<=CONFIG["budget"]["maxNewTriangles"] and batches<=CONFIG["budget"]["maxNewBatches"],(s.triangles,batches)
         return dict(architecture_triangles=s.triangles,architecture_batches=batches,pit_garages=cfg["garages"],pit_clearance_m=round(pit_clear,2),
-                    tower_floors=t["floors"],tower_center_unity_m=[round(cx,2),round(cz,2)],tower_footprint_radius_m=round(radius,2),
-                    tower_footprint_index=t["footprintIndex"],tower_ground_y_m=round(ground,2),mapped_tower_palms=palms,paddock_footprints=added,source_poles=len(self.poles),source_lamp_faces=self.lamp_faces,
+                    tower_floors=t["floors"],tower_center_unity_m=[round(cz,2),round(cx,2)],tower_footprint_radius_m=round(radius,2),
+                    tower_footprint_index=t["footprintIndex"],tower_ground_y_m=round(ground+float(self.relief.height([cx,cz])),2),mapped_tower_palms=palms,paddock_footprints=added,mapped_auxiliary_footprints=services,source_poles=len(self.poles),source_lamp_faces=self.lamp_faces,
                     source_roof_faces=self.roof_faces,source_pit_objects_replaced=len(self.removed),geographic_fit_rms_m=round(self.fit,2),
                     source_pit_triangles_removed=self.removed_faces)

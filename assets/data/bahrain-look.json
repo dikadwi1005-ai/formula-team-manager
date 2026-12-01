@@ -1,15 +1,15 @@
 {
   "dry": {
-    "sunIntensity": 1.38,
+    "sunIntensity": 0.93,
     "sunColor": [
       0.94,
       0.97,
       1
     ],
     "sky": [
-      0.13,
-      0.17,
-      0.24
+      0.19,
+      0.23,
+      0.3
     ],
     "horizon": [
       0.006,
@@ -17,9 +17,9 @@
       0.027
     ],
     "ground": [
-      0.069,
-      0.065,
-      0.058
+      0.09,
+      0.08,
+      0.07
     ],
     "zenith": [
       0.001,
@@ -30,16 +30,16 @@
     "fogEnd": 1900
   },
   "wet": {
-    "sunIntensity": 0.88,
+    "sunIntensity": 0.59,
     "sunColor": [
       0.79,
       0.87,
       1
     ],
     "sky": [
-      0.1,
-      0.14,
-      0.21
+      0.13,
+      0.17,
+      0.24
     ],
     "horizon": [
       0.013,
@@ -66,7 +66,7 @@
   ],
   "dryRoughness": 0.84,
   "wetRoughness": 0.34,
-  "sunPitch": 66,
+  "sunPitch": 76,
   "sunYaw": -25,
   "weatherStep": 0.015,
   "camera": {

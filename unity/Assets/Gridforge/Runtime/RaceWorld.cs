@@ -190,7 +190,7 @@ public sealed class RaceWorld : MonoBehaviour {
                 case 1:p=target-forward*c.chaseDistance+Vector3.up*c.chaseHeight;target+=forward*c.chaseLookAhead;cam.fieldOfView=c.chaseFov;break;
                 case 2:p=target+Vector3.up*c.onboardHeight-forward*c.onboardBack;target+=forward*c.onboardLookAhead;cam.fieldOfView=c.onboardFov;break;
                 case 3:p=target+Vector3.up*c.aerialHeight-forward*c.aerialBack;cam.fieldOfView=c.aerialFov;break;
-                default:p=V(track.lanePoint(c.Anchor(distance),track.width*.5f+c.tracksideOffset))+Vector3.up*c.tracksideHeight;target+=forward*c.tracksideLookAhead;cam.fieldOfView=c.tracksideFov;break;
+                default:p=V(track.lanePoint(c.Anchor(distance),-(track.width*.5f+c.tracksideOffset)))+Vector3.up*c.tracksideHeight;target+=forward*c.tracksideLookAhead;cam.fieldOfView=c.tracksideFov;break;
             }
         }else switch(cameraMode){case 1:p=target-forward*10+Vector3.up*4;target+=forward*10;break;case 2:p=target+Vector3.up*1.5f-forward*.7f;target+=forward*35;break;case 3:p=target+Vector3.up*42-forward*15;break;default:float anchor=Mathf.Floor(distance/72)*72+35;p=V(track.lanePoint(anchor,track.width*.5f+7))+Vector3.up*5;target+=forward*5;break;}
         float smoothing=bahrainLook!=null?bahrainLook.camera.smoothing:12;

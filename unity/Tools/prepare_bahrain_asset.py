@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 from bahrain_architecture import Architecture, material as architecture_material, venue_texture
+from bahrain_orientation import gltf_xyz, unity_xyz, signed_winding
 
 LOOK=json.loads((Path(__file__).resolve().parents[2]/"assets/data/bahrain-look.json").read_text())
 
@@ -119,7 +120,7 @@ def sample_route(sections, nominal_length):
     n=math.ceil(nominal_length/2)
     d=np.arange(n)*measured/n
     raw=np.column_stack([np.interp(d,arc,c[:,i]) for i in range(3)])
-    # Export reflected glTF X; glTFast flips X on import to match the geographic layout.
+    # Retain the source reference frame for footprint/DEM fitting before final orientation.
     unity=raw-origin
     # derive lateral slope in Unity from the source edges
     bank=np.degrees(np.arctan2(pairs[:,0,1]-pairs[:,1,1],np.linalg.norm((pairs[:,1,:]-pairs[:,0,:])[:,[0,2]],axis=1)))
@@ -310,12 +311,12 @@ class GLB:
 
     @staticmethod
     def correct_sign_uv(vertices,refs,texture):
-        # Geometry is reflected to align the source track to the coordinate frame.
+        # Validate readability after converting the source into corrected glTF coordinates.
         # Preserve left-to-right readability on the existing near-vertical panels.
         # Correct each complete UV island (the original polygon), not each triangle.
         if not texture or not re.fullmatch(r"(?:BannerTex\d+\.png|pylon3\.png|turn\d+[LR]\.rgb)",texture,re.I):return refs,False
         for j in range(1,len(refs)-1):
-            rr=[refs[i] for i in (0,j+1,j)]
+            rr=[refs[i] for i in (0,j,j+1)]
             pos=np.array([vertices[a[0]] for a in rr])
             uv=np.array([(u,1-w) for _,u,w in rr])
             e1,e2=pos[1]-pos[0],pos[2]-pos[0]
@@ -343,13 +344,14 @@ class GLB:
         for o in objects:
             if architecture.is_removed(o):
                 architecture.removed_faces+=sum(len(refs)-2 for _,_,refs in o['faces']);continue
-            v=(o["v"]-self.origin)*np.array([-1,1,1])
+            source_v=o["v"]-self.origin
+            v=gltf_xyz(architecture.relief.deform(source_v))
             road=1 if re.fullmatch(r"tkMn\d+",o["name"]) else 2 if o["tex"] and "asphalt" in o["tex"].lower() and re.fullmatch(r"(?:tkRS|t\d+RB)\d+",o["name"]) else 0
             for mi,flags,refs in o["faces"]:
                 refs,corrected=self.correct_sign_uv(v,refs,o["tex"])
                 corrected_signs+=int(corrected)
                 for j in range(1,len(refs)-1):
-                    rr=[refs[i] for i in (0,j+1,j)] # reflection reverses winding
+                    rr=[refs[i] for i in (0,j,j+1)] # source-to-glTF is a proper rotation
                     pos=np.array([v[a[0]] for a in rr])
                     normal=np.cross(pos[1]-pos[0],pos[2]-pos[0])
                     length=float(np.linalg.norm(normal))
@@ -361,7 +363,7 @@ class GLB:
                     normal/=length
                     mid=pos.mean(axis=0)
                     cell=(math.floor(mid[0]/300),math.floor(mid[2]/300))
-                    override=architecture.face_override(o,pos,normal)
+                    override=architecture.face_override(o,source_v[[a[0] for a in rr]],normal)
                     key=(cell,o["tex"],mi,road,override)
                     g=groups[key]
                     g[0].extend(pos.tolist())
@@ -375,6 +377,9 @@ class GLB:
             primitive=dict(attributes=dict(POSITION=self.accessor(pos,"VEC3"),NORMAL=self.accessor(norm,"VEC3"),TEXCOORD_0=self.accessor(uv,"VEC2")),material=mat,mode=4)
             if tex=="Desertsand.png" and not override:
                 primitive["attributes"]["COLOR_0"]=self.accessor(architecture.shade(pos),"VEC3");terrain_mat=mat
+            elif road:
+                # Bake local lamp attenuation into road vertices with a bright floor for night racing.
+                tint=np.asarray(architecture.shade(pos));primitive["attributes"]["COLOR_0"]=self.accessor((.78+.22*tint).tolist(),"VEC3")
             if "normalTexture" in self.doc["materials"][mat]:
                 assert len(tangent)==len(pos)
                 primitive["attributes"]["TANGENT"]=self.accessor(tangent,"VEC4")
@@ -386,7 +391,7 @@ class GLB:
         arch_report=architecture.build(self,terrain_mat)
         assert arch_report["source_lamp_faces"]>1500 and arch_report["source_roof_faces"]>500
         assert self.normal_cache, "No authored asphalt micro-normal maps"
-        assert corrected_signs>0, "Expected reflected signage UVs to be corrected"
+        assert corrected_signs>0, "Expected source signage readability corrections"
         while len(self.binary)%4:self.binary.append(0)
         self.doc["buffers"]=[dict(byteLength=len(self.binary))]
         js=json.dumps(self.doc,separators=(",",":")).encode()
@@ -420,22 +425,28 @@ def main():
         architecture=Architecture(geo,unity,objects,origin)
         report.update(glb.export(objects,args.out/"bahrain_dilmun.glb",architecture))
         route=dict(geo)
-        route["path"]=np.column_stack([unity[:,0],-unity[:,2],unity[:,1]]).round(5).ravel().tolist()
-        route["banks"]=banks.round(5).tolist()
+        corrected=unity_xyz(architecture.relief.deform(unity))
+        route["path"]=np.column_stack([corrected[:,0],-corrected[:,2],corrected[:,1]]).round(5).ravel().tolist()
+        route["banks"]=architecture.relief.bank(unity,banks).round(5).tolist()
+        report["corrected_winding_deg"]=round(signed_winding(corrected),3)
+        report["corrected_road_min_y"]=round(float(corrected[:,1].min()),3)
+        report["corrected_road_max_y"]=round(float(corrected[:,1].max()),3)
+        assert abs(report["corrected_winding_deg"]+360)<.01, "Bahrain must be clockwise"
+        assert np.ptp(corrected[:,1])>12, "Geographic terrain relief not applied"
         route["width"]=14.0
         # Pit box positions come directly from the author's marked pit asphalt.
         marker=[r["d"] for r in report["pit_sections"] if r["texture"]=="asphalt2-pits.png"]
         assert len(marker)>40
         entry=min(marker)-120
         exit_m=375.0
-        route["pit"]=[-1,entry,exit_m]
+        route["pit"]=[1,entry,exit_m]
         route["pitBoxes"]=[min(marker)+12-entry,max(marker)-12-entry]
         report["pit_gate"]={"entry":entry,"exit":exit_m,"first_box":min(marker)+12,"last_box":max(marker)-12}
         assert report["comparison"]["rotation"]["rms_m"]<15, "Authored road shape differs excessively from geographic layout"
         assert report["comparison"]["rotation"]["direction"]==1, "Wrong travel direction"
         (args.out/"bahrain_authored_route.json").write_text(json.dumps(route,separators=(",",":")))
         (args.out/"geometry_report.json").write_text(json.dumps(report,indent=2))
-        (args.out/"ATTRIBUTION.txt").write_text(f"Dilmun (Grand Prix of Bahrain), {AUTHOR}, March 2023.\nOriginal author source: {SOURCE}\nFree Art License: {LICENSE}\nModified: AC3D-to-glTF conversion, corrected axis handedness, sub-metre seam snap, material/texture batching, mobile texture limits, source-derived asphalt micro-normal maps with tangent basis, restored front-facing signage UV orientation, original pit building replaced with reference-based independent 39-bay architecture, mapped eight-floor tower and team facilities (OpenStreetMap contributors, ODbL), white canopy material on existing roofs, emissive original pole lenses, vertex-colored desert surround, independently lettered real venue name panels and source runoff recolor, sampled centerline and pit positions. Shared concrete.png and tr-barrier.png are from Speed Dreams project common artwork, mirrored at https://github.com/argos-research/speed-dreams/tree/master/data/data/textures ; exact upstream Git blobs recorded in converter. Source art remains separately available from the author.\n")
+        (args.out/"ATTRIBUTION.txt").write_text(f"Dilmun (Grand Prix of Bahrain), {AUTHOR}, March 2023.\nOriginal author source: {SOURCE}\nFree Art License: {LICENSE}\nModified: AC3D-to-glTF conversion, FIA-clockwise corrected axis handedness and geographic DEM relief, sub-metre seam snap, material/texture batching, mobile texture limits, source-derived asphalt micro-normal maps with tangent basis, restored front-facing signage UV orientation, original pit building replaced with reference-based independent 39-bay architecture, mapped eight-floor tower and team facilities (OpenStreetMap contributors, ODbL), white canopy material on existing roofs, emissive original pole lenses, vertex-colored desert surround, independently lettered real venue name panels and source runoff recolor, sampled centerline and pit positions. Shared concrete.png and tr-barrier.png are from Speed Dreams project common artwork, mirrored at https://github.com/argos-research/speed-dreams/tree/master/data/data/textures ; exact upstream Git blobs recorded in converter. Source art remains separately available from the author.\n")
         summary={k:v for k,v in report.items() if k!="pit_sections"}
         print(json.dumps(summary,indent=2))
         print("PIT TEXTURE RANGES")

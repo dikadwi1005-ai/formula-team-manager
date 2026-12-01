@@ -17,7 +17,7 @@ static class Program {
  static void Main(string[] args){
     string assets=Path.GetFullPath(args.Length>0?args[0]:"assets");
     var look=Data<BahrainLook>(assets+"/data/bahrain-look.json");look.Validate();
-    Check(look.dry.zenith.Max()<.02f&&look.dry.horizon.Max()<.05f&&look.dry.sunIntensity>1&&look.sunPitch>50,"Bahrain night sky and overhead floodlight approximation");
+    Check(look.dry.zenith.Max()<.02f&&look.dry.horizon.Max()<.05f&&look.dry.sunIntensity>.8f&&look.sunPitch>70,"Bahrain night sky and overhead floodlight approximation");
     using(var arch=JsonDocument.Parse(File.ReadAllText(assets+"/data/bahrain-architecture.json"))){
       var profile=arch.RootElement;
       Check(profile.GetProperty("pit").GetProperty("garages").GetInt32()==39&&profile.GetProperty("tower").GetProperty("floors").GetInt32()==8,"Bahrain documented pit and Sakhir Tower counts");
@@ -112,7 +112,12 @@ static class Program {
     Check(c.record(0,result,classified)&&c.constructorPoints(11)==43&&!c.record(0,result,classified),"points and double record guard");
     if(args.Length>1){
       var author=Data<VenueData>(args[1]);var authored=new Track("bahrain",author,tuning.bahrainLine);
-      Check(author.pitBoxes!=null&&author.pitBoxes.Length==2&&author.pit[0]==-1&&author.width==14,"authored Bahrain source road and pit geometry");
+      Check(author.pitBoxes!=null&&author.pitBoxes.Length==2&&author.pit[0]==1&&author.width==14,"authored Bahrain source road and pit geometry");
+      float signed=0;for(int i=0;i<authored.n;i++){var a=authored.path[i];var b=authored.path[(i+1)%authored.n];signed+=a.x*b.z-a.z*b.x;}
+      Check(signed<0&&authored.pitSide==1,"Bahrain clockwise lap and pit on right");
+      var before=authored.point(400);var earlier=authored.point(380);var after=authored.point(520);var corner=authored.point(500);
+      Check((before.x-earlier.x)*(after.z-corner.z)-(before.z-earlier.z)*(after.x-corner.x)<0,"Bahrain Turn 1 is right-hand");
+      Check(authored.path.Max(x=>x.y)-authored.path.Min(x=>x.y)>12,"Bahrain geographic elevation range");
       Check(authored.racingLine.Count==2706&&Math.Abs(authored.racingLine.measuredCenterLength-authored.length)<authored.length*.02f,"authored Bahrain closed continuous lap");
       for(int n=11;n<=12;n++){float first=authored.PitBox(tuning,0,n),last=authored.PitBox(tuning,n-1,n);Check(first>0&&last<authored.pitSpan&&(last-first)/(n-1)>=4.7f,"authored Bahrain pit box capacity "+n);}
       foreach(var roster in new[]{standard,custom})foreach(bool wet in new[]{false,true}){

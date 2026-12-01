@@ -41,7 +41,7 @@ sun=bpy.data.objects.new("Sun",bpy.data.lights.new("Sun","SUN"))
 scene.collection.objects.link(sun)
 import math
 sun.rotation_euler=(math.radians(90-look["sunPitch"]),0,math.radians(look["sunYaw"]))
-sun.data.angle=math.radians(1.5)
+sun.data.angle=math.radians(12)
 def weather(wet):
     state=look["wet" if wet else "dry"]
     sun.data.energy=state["sunIntensity"]*1.8
@@ -75,7 +75,7 @@ camera.data.clip_end=5000
 camera.data.lens=42
 scene.render.engine="CYCLES"
 scene.cycles.device="CPU"
-scene.cycles.samples=12
+scene.cycles.samples=24
 scene.cycles.use_denoising=True
 scene.render.resolution_x=1280
 scene.render.resolution_y=720
@@ -93,18 +93,34 @@ def render(name,pos,target,lens=42):
     scene.render.filepath=str(out/(name+".png"))
     bpy.ops.render.render(write_still=True)
 center=sum(route,Vector((0,0,0)))/len(route)
-render("01-overview",center+Vector((90,-1160,1250)),center,38)
+# FIA diagram frame: main straight on left, T1 at the top.
+bounds_min=Vector(tuple(min(v[i] for v in route) for i in range(3)))
+bounds_max=Vector(tuple(max(v[i] for v in route) for i in range(3)))
+mid=(bounds_min+bounds_max)/2
+camera.location=mid+Vector((0,0,1500))
+camera.rotation_euler=(0,0,math.pi)
+camera.data.type="ORTHO"
+camera.data.ortho_scale=1500
+scene.render.resolution_x=1120;scene.render.resolution_y=1280
+scene.render.filepath=str(out/"01-overview.png")
+bpy.ops.render.render(write_still=True)
+camera.data.type="PERSP"
+scene.render.resolution_x=1280;scene.render.resolution_y=720
 def trackside(name,d):
     j=int(d/venue["length"]*len(route))%len(route)
     target=route[j]
     tang=(route[(j+10)%len(route)]-route[(j-10)%len(route)]).normalized()
     side=Vector((-tang.y,tang.x,0))
     c=look["camera"]
-    pos=target-tang*26+side*(c["tracksideOffset"]+5)+Vector((0,0,c["tracksideHeight"]))
+    pos=target-tang*26-side*(c["tracksideOffset"]+5)+Vector((0,0,c["tracksideHeight"]))
     render(name,pos,target+tang*c["tracksideLookAhead"]+Vector((0,0,1)),42)
 # Explicit views toward the pit frontage and tower from the actual track coordinate frame.
 report=json.loads((src/"geometry_report.json").read_text())
-def point(x,y,z):return Vector((-x,-z,y))
+def point(x,y,z):
+    # Existing physical viewpoints, transformed into the corrected frame. Altitude follows DEM.
+    q=Vector((-z,-x,y));j=min(range(len(route)),key=lambda i:(route[i].x-q.x)**2+(route[i].y-q.y)**2)
+    q.z+=route[j].z-1
+    return q
 render("02-pit-straight",point(-306,12,-310),point(-70,8,-277),30)
 render("03-tower-turn-one",point(490,6,-307),point(387,23,-208),39)
 trackside("04-mid-circuit",2600)

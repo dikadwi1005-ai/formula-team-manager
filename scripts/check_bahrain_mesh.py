@@ -28,6 +28,17 @@ venue=json.loads((base/"bahrain_authored_route.json").read_text())
 v=np.asarray(venue["path"]).reshape(-1,3)[:,[0,2,1]]
 v[:,2]*=-1
 banks=np.asarray(venue["banks"])
+# Independent physical handedness test: T1 must turn right and lap is clockwise.
+xy=v[:,[0,2]]
+t=np.roll(xy,-1,axis=0)-xy
+heading=np.arctan2(t[:,1],t[:,0])
+winding=float(np.degrees(np.sum((np.roll(heading,-1)-heading+np.pi)%(2*np.pi)-np.pi)))
+assert abs(winding+360)<.01 and venue["pit"][0]==1, (winding,venue["pit"])
+assert np.ptp(v[:,1])>12, "DEM relief was lost"
+h0=xy[round(400/venue["length"]*len(v))]-xy[round(380/venue["length"]*len(v))]
+h1=xy[round(520/venue["length"]*len(v))]-xy[round(500/venue["length"]*len(v))]
+assert h0[0]*h1[1]-h0[1]*h1[0]<0, "T1 is not right-handed"
+print("PASS Bahrain clockwise winding, right-hand Turn 1, right-side pit and geographic relief",winding,float(np.ptp(v[:,1])))
 length=venue["length"]
 steps=len(v)
 def sample(d):
