@@ -104,6 +104,6 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: gridforge-unity-android-0.6.0
-          path: '**/Gridforge-Pitwall-Unity-0.6.0.apk'
+          name: gridforge-unity-android-0.6.1
+          path: '**/Gridforge-Pitwall-Unity-0.6.1.apk'
           if-no-files-found: error

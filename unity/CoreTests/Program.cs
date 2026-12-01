@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections;
 using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
@@ -10,6 +11,9 @@ static class Program {
  static JsonSerializerOptions json=new(){IncludeFields=true};
  static T Data<T>(string path)=>JsonSerializer.Deserialize<T>(File.ReadAllText(path),json);
  static Track ReadTrack(string root,string k,RacingLineTuning tuning=null){using var f=File.OpenRead(Path.Combine(root,k+".venue.track"));using var gz=new GZipStream(f,CompressionMode.Decompress);return new Track(k,JsonSerializer.Deserialize<VenueData>(gz,json),tuning);}
+ static IEnumerator LaunchSteps(bool fail,Action onDispose){
+    try{yield return null;yield return "grid";if(fail)throw new InvalidOperationException("model missing");yield return "camera";}finally{onDispose();}
+ }
  static void Main(string[] args){
     string assets=Path.GetFullPath(args.Length>0?args[0]:"assets");
     var d=Data<RosterData>(assets+"/data/season-2026.json");var tuning=Data<GridTuning>(assets+"/data/grid-tuning.json");var standard=new SeasonRoster(d.teams,3,tuning);
@@ -84,6 +88,21 @@ static class Program {
         Check(a.cars[roster.playerSlot(0)].stops>0,"authored Bahrain pit stop "+roster.carCount()+" wet="+wet);
       }
     }
+    bool disposed=false;int stages=0;
+    using(var gate=new RaceLoadGate(LaunchSteps(false,()=>disposed=true))){
+      while(gate.Advance()){if(gate.Ready)throw new Exception("Race started before loading finished");stages++;}
+      Check(gate.Ready&&gate.Finished&&gate.Error==null&&stages==3,"race launch gate completes all stages before commit");
+    }
+    Check(disposed,"race launch gate releases success iterator");
+    disposed=false;stages=0;
+    using(var gate=new RaceLoadGate(LaunchSteps(true,()=>disposed=true))){
+      while(gate.Advance())stages++;
+      Check(!gate.Ready&&gate.Finished&&gate.Error is InvalidOperationException&&stages==2&&!gate.Advance(),"race launch failure never activates simulation");
+    }
+    Check(disposed,"race launch failure releases partial iterator");
+    disposed=false;
+    var cancelled=new RaceLoadGate(LaunchSteps(false,()=>disposed=true));cancelled.Advance();cancelled.Dispose();
+    Check(disposed&&!cancelled.Ready&&!cancelled.Advance(),"race launch cancelled iterator cannot become ready");
     Console.WriteLine("TOTAL PASS "+count);
  }
 }

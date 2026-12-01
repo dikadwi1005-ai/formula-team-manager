@@ -1,0 +1,74 @@
+using System;
+using System.IO;
+using System.Linq;
+using Gridforge.Core;
+using Gridforge.UnityApp;
+using UnityEditor;
+using UnityEngine;
+
+namespace Gridforge.Editor {
+public static class RaceStartupCheck {
+    static T Read<T>(string path)=>JsonUtility.FromJson<T>(File.ReadAllText(path));
+    static void Require(bool condition,string message){if(!condition)throw new InvalidOperationException("Race startup: "+message);}
+    public static void Validate(string resourceRoot){
+        // Exercise the Resources names used on Android, not only the AssetDatabase paths.
+        var circuit=Resources.Load<GameObject>("Gridforge/bahrain_dilmun");
+        var medium=Resources.Load<GameObject>("Gridforge/f226_active");
+        var detail=Resources.Load<GameObject>("Gridforge/rb22_active");
+        Require(circuit&&medium&&detail,"runtime resource prefabs missing");
+        Require(Resources.Load<Material>("Gridforge/RoadMaterial")!=null,"runtime road material missing");
+        var tuning=Read<GridTuning>(resourceRoot+"/grid-tuning.json");
+        var data=Read<RosterData>(resourceRoot+"/season-2026.json");
+        var standard=new SeasonRoster(data.teams,3,tuning);
+        var custom=standard.withCustom(SeasonRoster.createCustom(tuning,"Apex GP","APX","30B49A","A. Morgan",2,"R. Silva",4));
+        var bahrain=new Track("bahrain",Read<VenueData>(resourceRoot+"/Tracks/bahrain.json"),tuning.bahrainLine);
+        Run(bahrain,standard,circuit,medium,detail,false);
+        Run(bahrain,custom,circuit,medium,detail,true);
+        var other=Directory.GetFiles(resourceRoot+"/Tracks","*.json").First(p=>Path.GetFileNameWithoutExtension(p)!="bahrain");
+        var track=new Track(Path.GetFileNameWithoutExtension(other),Read<VenueData>(other),tuning.bahrainLine);
+        Run(track,standard,null,medium,detail,false);
+        RunFailure(bahrain,standard,circuit,detail);
+        Debug.Log("PASS race startup smoke: Bahrain 22/24 and "+track.key+" 22 cars; staged grid, camera, live tick and failure gate");
+    }
+    static void RunFailure(Track track,SeasonRoster roster,GameObject circuit,GameObject detail){
+        var cameraObj=new GameObject("Race error QA camera");var camera=cameraObj.AddComponent<Camera>();camera.enabled=false;
+        var root=new GameObject("Race error QA world");var world=root.AddComponent<RaceWorld>();
+        var invalid=new GameObject("Invalid test car (no renderer)");
+        try{
+            var race=new RaceSim(track,12,1,1,false,27,roster);
+            using(var gate=new RaceLoadGate(world.SetupAsync(race,camera,_=>{},circuit,invalid,detail))){
+                int steps=0;while(gate.Advance())Require(++steps<1000,"failed startup did not terminate");
+                Require(gate.Error is InvalidOperationException&&!gate.Ready&&!world.Ready&&!camera.enabled,"bad asset activated race");
+            }
+            Debug.Log("PASS race startup rejects malformed car prefab before activating simulation");
+        }finally{UnityEngine.Object.DestroyImmediate(root);UnityEngine.Object.DestroyImmediate(cameraObj);UnityEngine.Object.DestroyImmediate(invalid);}
+    }
+    static void Run(Track track,SeasonRoster roster,GameObject circuit,GameObject medium,GameObject detail,bool wet){
+        var cameraObj=new GameObject("Race launch QA camera");
+        var camera=cameraObj.AddComponent<Camera>();camera.enabled=false;
+        var root=new GameObject("Race launch QA world");var world=root.AddComponent<RaceWorld>();
+        try{
+            var wk=new Weekend(track,12,wet,roster);
+            Require(wk.stockValid(0)&&wk.stockValid(1)&&wk.dryRule(0)&&wk.dryRule(1),"default strategy invalid");
+            var race=new RaceSim(track,wk.laps,wk.drivers[0].compound[0],wk.drivers[1].compound[0],wet,27,roster);
+            wk.apply(race);
+            int yields=0;
+            using(var gate=new RaceLoadGate(world.SetupAsync(race,camera,_=>{},circuit,medium,detail))){
+                while(gate.Advance()){
+                    Require(gate.Current==null,"unexpected editor resource wait");
+                    Require(!world.Ready,"scene ready before final step");
+                    Require(++yields<1000,"startup did not terminate");
+                }
+                if(gate.Error!=null)throw new InvalidOperationException("Startup scene creation failed for "+track.key,gate.Error);
+                Require(gate.Ready&&world.Ready&&world.SpawnedCars==roster.carCount(),"incomplete grid");
+            }
+            Require(yields>=roster.carCount(),"non-staged grid creation");
+            Require(!camera.enabled,"camera enabled before commit");
+            wk.update(race);race.tick(.1f);world.UpdateWorld(1f);
+            var p=camera.transform.position;
+            Require(!float.IsNaN(p.x)&&!float.IsNaN(p.y)&&!float.IsNaN(p.z)&&!float.IsInfinity(p.x)&&!float.IsInfinity(p.y)&&!float.IsInfinity(p.z)&&race.time>.0f,"camera or first tick invalid");
+            Debug.Log("PASS race startup "+track.key+" "+roster.carCount()+" cars, "+yields+" staged yields");
+        }finally{UnityEngine.Object.DestroyImmediate(root);UnityEngine.Object.DestroyImmediate(cameraObj);}
+    }
+}
+}
