@@ -127,7 +127,7 @@ static class Program {
         previousHeading=heading;
     }
     Check(finitePose&&maxDisplacement<=.081f&&peakHeadingChange<12,"continuous render road frame preserves Bahrain geometry: max offset "+maxDisplacement.ToString("F3")+" m, 0.5 m yaw delta "+peakHeadingChange.ToString("F2")+"°");
-    var seamA=visual.Point(-.001f,t.preferredLane(-.001f)),seamB=visual.Point(t.length-.001f,t.preferredLane(t.length-.001f));
+    var seamA=visual.Point(-.001f,t.preferredLane(-.001f));var seamB=visual.Point(t.length-.001f,t.preferredLane(t.length-.001f));
     Check(VehicleMotion.HorizontalDistance(seamA,seamB)<.003f,"render road frame periodic across lap");
     var parked=t.SurfacePoint(-42,t.GridLane(roster.tuning,0));var parkedVisual=visual.Position(-42,t.GridLane(roster.tuning,0),0,parked);
     Check(VehicleMotion.HorizontalDistance(parked,parkedVisual)<.00001f,"stationary grid positions are not filtered away");
