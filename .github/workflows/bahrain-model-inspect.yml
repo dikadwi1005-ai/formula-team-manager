@@ -51,6 +51,16 @@ jobs:
               root=ET.fromstring(xml)
               print('ROAD OBJECTS (sample)')
               for g in [g for g in groups if 'asphalt' in g.get('texture','')][:50]: print(json.dumps(g))
+              print('MAIN ROAD STRIPS')
+              roads=sorted([g for g in groups if re.fullmatch(r'"tkMn\d+"',g.get('name',''))],key=lambda g:int(re.search(r'\d+',g['name']).group()))
+              print('COUNT',len(roads))
+              for g in roads[:5]+roads[-5:]:
+                  line=g['line']-1
+                  vline=next(i for i in range(line,line+30) if a[i].startswith('numvert '))
+                  print(g['name'],g['bounds'],'vertices:',a[vline+1:vline+1+int(a[vline].split()[1])])
+              print('PIT MESHES')
+              for g in groups:
+                  if 'pits' in g.get('texture','').lower(): print(g)
               print('XML TOP-LEVEL')
               for item in root.findall('section'):
                   print(item.attrib,[(c.tag,c.attrib) for c in list(item)[:18]])
