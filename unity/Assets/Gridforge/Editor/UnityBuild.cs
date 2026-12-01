@@ -37,7 +37,7 @@ public static class UnityBuild {
         foreach(string model in sourceModels)if(!File.Exists(model))throw new FileNotFoundException("Required prepared neutral chassis is not installed yet: "+Path.GetFileName(model),model);
         using(var sha=System.Security.Cryptography.SHA256.Create()){
             var fingerprints=sourceModels.Select(p=>Convert.ToBase64String(sha.ComputeHash(File.ReadAllBytes(p)))).ToArray();
-            if(fingerprints.Distinct().Count()!=ChassisCatalog.Required.Count)throw new InvalidOperationException("Five chassis must have distinct asset binaries");
+            if(fingerprints.Distinct().Count()!=ChassisCatalog.Required.Count)throw new InvalidOperationException("Twelve chassis must have distinct asset binaries");
         }
         foreach(string n in ChassisCatalog.Required)File.Copy(Path.Combine(rigged,n+".glb"),ResourceRoot+"/"+n+".glb",true);
         foreach(string n in new[]{"title-garage-069.jpg","title-team-069.jpg","title-race-069.jpg","title-wordmark-069.png"})File.Copy(source+"/native/"+n,ResourceRoot+"/"+n,true);
@@ -82,12 +82,12 @@ public static class UnityBuild {
         go.AddComponent<Gridforge.UnityApp.Pitwall>();
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
-        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.13";
+        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.14";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.gridforge.pitwall.unity");
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;PlayerSettings.allowedAutorotateToLandscapeLeft=true;PlayerSettings.allowedAutorotateToLandscapeRight=true;PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=73;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
+        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=74;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3,GraphicsDeviceType.Vulkan});
         var standard=Shader.Find("Standard");if(!standard)throw new InvalidOperationException("Standard shader missing");
         var material=new Material(standard);
@@ -107,7 +107,7 @@ public static class UnityBuild {
     }
     public static void BuildAndroid(){
         Prepare();EditorUserBuildSettings.buildAppBundle=false;
-        string path="build/Android/Gridforge-Pitwall-Unity-0.6.13.apk";
+        string path="build/Android/Gridforge-Pitwall-Unity-0.6.14.apk";
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{ScenePath},locationPathName=path,target=BuildTarget.Android,options=BuildOptions.None});
         if(result.summary.result!=BuildResult.Succeeded)throw new Exception("Unity Android build failed: "+result.summary.result);

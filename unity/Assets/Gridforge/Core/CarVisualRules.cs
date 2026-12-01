@@ -2,10 +2,32 @@ using System;
 namespace Gridforge.Core {
 /// <summary>Reference-inspired visual behavior, not FIA ECU software or homologation telemetry.</summary>
 public static class CarVisualRules {
-    // Each team uses its own upgrade concept, only that team's chassis runs the rotating package.
-    // Red Bull's assembly turns the opposite direction to Ferrari; McLaren's later H-wing is modelled separately.
-    public static float RearAngle(string team)=>team=="team-ferrari"?180:team=="team-red-bull-racing"?-180:team=="team-mclaren"?-166:-32;
-    public static bool Rotating(string team)=>Math.Abs(RearAngle(team))>90;
+    // Package selection uses the venue identity, not the legacy career order.
+    // -1 is race/formation. 0..2 are FP1..FP3. 3..5 are qualifying.
+    // Unverified venues conservatively keep conventional aero where appropriate.
+    public static float RearAngle(string team,string venue,int session=-1){
+        if(team=="team-ferrari"){
+            // Bahrain FP1 is a test-inspired sandbox option in our fictional Bahrain
+            // race weekend; Shanghai FP1 and Miami race reflect documented use.
+            if((venue=="bahrain"||venue=="shanghai")&&session==0)return 180;
+            switch(venue){
+                case "miami":case "imola":case "monaco":case "catalunya":case "montreal":case "red-bull-ring":
+                case "silverstone":case "spa":case "hungaroring":case "zandvoort":case "monza":case "baku":
+                case "singapore":case "cota":case "mexico":case "interlagos":case "las-vegas":case "lusail":case "yas-marina":return 180;
+            }
+        }
+        if(team=="team-red-bull-racing"){
+            switch(venue){
+                case "miami":case "imola":case "monaco":case "catalunya":case "montreal":case "red-bull-ring":case "silverstone":return -180;
+            }
+        }
+        if(team=="team-mclaren"){
+            if(venue=="hungaroring"&&session==0)return -166;
+            if(venue=="monza"||venue=="baku")return -166;
+        }
+        return -32;
+    }
+    public static bool Rotating(string team,string venue,int session=-1)=>Math.Abs(RearAngle(team,venue,session))>90;
     public static float AeroProgress(float wing)=>Track.Smooth01(RaceSim.clamp(wing,0,1));
     public static bool EligibleAero(Track track,float d,float speed,float wet,bool pit,bool restricted){
         // Close in advance of the braking zone, not halfway through the corner.

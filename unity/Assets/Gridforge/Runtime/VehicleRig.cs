@@ -12,7 +12,8 @@ public sealed class VehicleRig {
     }
     public readonly Wheel[] wheels=new Wheel[4];int compound=-1;readonly MaterialPropertyBlock tyreBlock=new MaterialPropertyBlock();
     public Transform front,rear,rearSecondary,rearAssembly;Quaternion frontBase,rearBase,secondaryBase;
-    string teamId=""; Vector3 assemblyBind;public VehicleLights lights;public float RearAngle=>CarVisualRules.RearAngle(teamId);
+    string teamId="",aeroVenue="";int aeroSession=-1; Vector3 assemblyBind;public VehicleLights lights;public float RearAngle=>CarVisualRules.RearAngle(teamId,aeroVenue,aeroSession);
+    public void SetAeroPackage(string venue,int session){aeroVenue=venue;aeroSession=session;}
     public readonly float wheelbase,halfTrack,groundBind,bodyLength,bodyWidth;
     public VehicleRig(GameObject prefab,Transform parent,string name,string modelKey){
         SourcePrefab=prefab;root=new GameObject(name).transform;root.SetParent(parent,false);
@@ -45,12 +46,13 @@ public sealed class VehicleRig {
                 Bounds bounds=rs[0].bounds;for(int z=1;z<rs.Length;z++)bounds.Encapsulate(rs[z].bounds);
                 Vector3 hub=root.InverseTransformPoint(n.position);
                 // Y/Z extents are the radial dimensions; use the actual tyre, not guessed .34m size.
-                float radius=WheelMarkings.Radius(modelKey,n.name)*Mathf.Abs(n.lossyScale.y);
+                string tyreModel=ChassisCatalog.MarkingModel(modelKey);
+                float radius=WheelMarkings.Radius(tyreModel,n.name)*Mathf.Abs(n.lossyScale.y);
                 if(radius<.15f||radius>.8f)throw new InvalidOperationException("Wheel radius invalid "+n.name+" "+radius);
                 var steer=new GameObject(n.name+" steering").transform;steer.SetParent(root,false);steer.localPosition=hub;
                 var spin=new GameObject(n.name+" rolling").transform;spin.SetParent(steer,false);
                 n.SetParent(spin,true);n.localPosition=Vector3.zero;
-                wheels[k]=new Wheel{steer=steer,spin=spin,mesh=n,bindPosition=hub,radius=radius,compoundBand=WheelMarkings.Attach(modelKey,n),interTread=WheelMarkings.AttachTread(modelKey,n,false),wetTread=WheelMarkings.AttachTread(modelKey,n,true)};
+                wheels[k]=new Wheel{steer=steer,spin=spin,mesh=n,bindPosition=hub,radius=radius,compoundBand=WheelMarkings.Attach(tyreModel,n),interTread=WheelMarkings.AttachTread(tyreModel,n,false),wetTread=WheelMarkings.AttachTread(tyreModel,n,true)};
             }else if(n.name=="front_flap"){front=n;frontBase=n.localRotation;}
             else if(n.name=="rear_flap"){rear=n;}else if(n.name=="rear_secondary"){rearSecondary=n;}
         }
@@ -89,7 +91,7 @@ public sealed class VehicleRig {
             case "team-alpine":primary=Hex("2464AD");secondary=Hex("1B2540");accent=Hex("E696C9");break;
             case "team-racing-bulls":primary=Hex("E6E8EE");secondary=Hex("253D88");accent=Hex("648BDD");break;
             case "team-haas":primary=Hex("E5E5E3");secondary=Hex("191C22");accent=Hex("D13C41");break;
-            case "team-williams":primary=Hex("184E9B");secondary=Hex("152B55");accent=Hex("65B7E8");break;
+            case "team-williams":primary=Hex("2459AD");secondary=Hex("17232E");accent=Hex("E6E9ED");break;
             case "team-audi":primary=Hex("B4B9C0");secondary=Hex("24262B");accent=Hex("EB4B3A");break;
             case "team-cadillac":primary=Hex("292C31");secondary=Hex("E0DDD1");accent=Hex("B6A16B");break;
         }
@@ -108,8 +110,7 @@ public sealed class VehicleRig {
         }
     }
     static Color RimColor(string id){
-        // Original five meshes retain their own spoke/hub geometry. Proxy teams
-        // receive distinct neutral metallic finishes rather than identical rims.
+        // Team-specific metallic finish on independently differentiated rim geometry.
         switch(id){
             case "team-ferrari":return Hex("A9AEB3");
             case "team-mercedes":return Hex("474E55");
@@ -139,8 +140,8 @@ public sealed class VehicleRig {
     public void SetAero(float wing){
         float progress=CarVisualRules.AeroProgress(wing);
         if(front)front.localRotation=frontBase*Quaternion.AngleAxis(-24*progress,Vector3.right);
-        if(CarVisualRules.Rotating(teamId)){
-            rearAssembly.localRotation=Quaternion.AngleAxis(CarVisualRules.RearAngle(teamId)*progress,Vector3.right);
+        if(Mathf.Abs(RearAngle)>90){
+            rearAssembly.localRotation=Quaternion.AngleAxis(RearAngle*progress,Vector3.right);
             // The source geometry is the launch wing, so use a compact lift clearance for the rotating upgrade approximation.
             float lift=Mathf.Sin(Mathf.PI*progress)*(teamId=="team-red-bull-racing"?.045f:.019f);
             rearAssembly.localPosition=assemblyBind+Vector3.up*lift;rear.localRotation=rearBase;rearSecondary.localRotation=secondaryBase;

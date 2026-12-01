@@ -348,6 +348,25 @@ class Architecture:
             u0=(i%8)/8;u1=u0+1/8;v0=(i//8)/5;v1=v0+1/5
             c=(a+b)/2;yb=y+cfg["doorHeightM"]+.04;yt=yb+.64;front=z0-.027
             s.quad(zone,number_mat,(c-.32,yb,front),(c-.32,yt,front),(c+.32,yt,front),(c+.32,yb,front),uv=[(u1,v1),(u1,v0),(u0,v0),(u0,v1)])
+            # Recessed race-weekend equipment. All assets are independently
+            # authored and stay behind the garage frontage, away from the pit lane.
+            # A continuous tool bench, cabinet faces and monitor surfaces read
+            # appropriately in low pit-lane camera shots.
+            s.box(zone,"GarageInterior",a+.64,b-.65,y+.10,y+.89,z0+8.2,z0+9.4)
+            s.box(zone,"WhiteSteel",a+.63,b-.64,y+.89,y+.99,z0+8.15,z0+9.49)
+            for drawer in range(3):
+                h=y+.24+drawer*.21
+                s.box(zone,"BlackFrame",a+.78,b-.80,h,h+.045,z0+8.145,z0+8.185)
+            s.box(zone,"ServiceDoor",a+.75,a+1.60,y+.10,y+2.25,z0+4.9,z0+5.65)
+            s.box(zone,"WhiteSteel",a+.75,a+1.60,y+2.25,y+2.31,z0+4.9,z0+5.65)
+            for m in range(2):
+                xx=c+(m-.5)*1.45
+                s.box(zone,"BlackFrame",xx-.48,xx+.48,y+1.25,y+1.95,z0+8.16,z0+8.31)
+                s.quad(zone,"BlueGlass",(xx-.42,y+1.29,z0+8.151),(xx-.42,y+1.90,z0+8.151),(xx+.42,y+1.90,z0+8.151),(xx+.42,y+1.29,z0+8.151))
+            # Ceiling lighting continues into the bay, rather than a single
+            # bright strip outside an otherwise empty building.
+            s.box(zone,"GarageLamp",a+1.05,b-1.05,f1-.54,f1-.45,z0+4.1,z0+4.25)
+            s.box(zone,"GarageLamp",a+1.05,b-1.05,f1-.54,f1-.45,z0+7.8,z0+7.95)
             # Upper hospitality ribbon with mullions and a deep balcony edge.
             s.box(zone,"BlueGlass" if i%4 else "WarmGlass",a+.45,b-.45,f1+.55,f2-.52,z0+.6,z0+.77)
             s.box(zone,"BlackFrame",a+.3,a+.45,f1+.55,f2-.52,z0+.52,z0+.79)
@@ -483,7 +502,7 @@ class Architecture:
         batches=s.emit()
         assert s.triangles<=CONFIG["budget"]["maxNewTriangles"] and batches<=CONFIG["budget"]["maxNewBatches"],(s.triangles,batches)
         return dict(architecture_triangles=s.triangles,architecture_batches=batches,pit_garages=cfg["garages"],pit_clearance_m=round(pit_clear,2),
-                    tower_floors=t["floors"],tower_center_unity_m=[round(cz,2),round(cx,2)],tower_footprint_radius_m=round(radius,2),
+                    detailed_garage_bays=cfg["garages"],tower_floors=t["floors"],tower_center_unity_m=[round(cz,2),round(cx,2)],tower_footprint_radius_m=round(radius,2),
                     tower_footprint_index=t["footprintIndex"],tower_ground_y_m=round(ground+float(self.relief.height([cx,cz])),2),mapped_tower_palms=palms,paddock_footprints=added,mapped_auxiliary_footprints=services,source_poles=len(self.poles),source_lamp_faces=self.lamp_faces,
                     source_roof_faces=self.roof_faces,source_pit_objects_replaced=len(self.removed),geographic_fit_rms_m=round(self.fit,2),
                     source_pit_triangles_removed=self.removed_faces,**access,**parking)

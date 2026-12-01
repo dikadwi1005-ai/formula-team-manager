@@ -105,9 +105,13 @@ public static class RaceStartupCheck {
                 Require(rig.lights.Count>=2&&rig.rearSecondary&&rig.rearAssembly,"missing source aero or safety lights");
                 rig.SetAero(0);var rear=rig.rear.localRotation;var front=rig.front.localRotation;rig.SetAero(.5f);
                 Require(Quaternion.Angle(front,rig.front.localRotation)>3,"front wing did not animate");
-                if(CarVisualRules.Rotating(roster.slotTeam(i/2).id))Require(Quaternion.Angle(Quaternion.identity,rig.rearAssembly.localRotation)>65,"rotating rear assembly did not flip");
+                if(CarVisualRules.Rotating(roster.slotTeam(i/2).id,track.key))Require(Quaternion.Angle(Quaternion.identity,rig.rearAssembly.localRotation)>65,"rotating rear assembly did not flip");
                 else Require(Quaternion.Angle(rear,rig.rear.localRotation)>5,"standard rear flap did not animate");
                 rig.SetAero(1);rig.SetAero(0);Require(Quaternion.Angle(Quaternion.identity,rig.rearAssembly.localRotation)<.01f,"rear aero did not return to bind pose");
+                string id=roster.slotTeam(i/2).id,venue=id=="team-mclaren"?"monza":"miami";
+                rig.SetAeroPackage(venue,-1);rig.SetAero(.5f);
+                if(CarVisualRules.Rotating(id,venue))Require(Quaternion.Angle(Quaternion.identity,rig.rearAssembly.localRotation)>65,"alternate race aero package missing");
+                rig.SetAero(0);rig.SetAeroPackage(track.key,-1);
             }
             Debug.Log("PASS actual imported wheel rigs and independent steering/rolling pivots for "+roster.carCount()+" cars");
             Require(!camera.enabled,"camera enabled before commit");

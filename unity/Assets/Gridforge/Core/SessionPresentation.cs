@@ -10,7 +10,7 @@ public sealed class SessionPresentation {
     }
     public void Sync(WeekendFlow.Session session){
         if(session.weekend.track!=display.track||session.cars.Length!=display.cars.Length)throw new ArgumentException("Session presentation mismatch");
-        display.presentationTime=session.Elapsed;display.wetness=session.Wetness;display.trackTemp=session.TrackTemperature;
+        display.aeroSession=session.index;display.presentationTime=session.SimulationTime;display.wetness=session.Wetness;display.trackTemp=session.TrackTemperature;
         for(int i=0;i<visible.Length;i++){
             var source=session.cars[i];var c=display.cars[i];visible[i]=source.OnTrack;
             c.pit=source.OnPitLane?2:0;c.tyre=source.tyre;c.wear=source.wear;c.speed=source.renderSpeed;c.prevSpeed=source.previousRenderSpeed;

@@ -110,14 +110,14 @@ public sealed partial class Pitwall : MonoBehaviour {
             sessionPresentation=null;NewPage("SESSION LOAD FAILED",track.name);
             Label(screen,failure.Message,48,210,1504,160,26,White);Btn(screen,"RETRY 3D SESSION",48,660,720,84,OpenManagedSession,true);Btn(screen,"RETURN TO SETUP",832,660,720,84,WeekendPage);yield break;
         }
-        sessionWorld=pending;sessionWorld.SetSnapshotDuration(1);sessionWorld.SetDaylight(weekendFlow.Active.IsDaylight);ManagedSessionPage();
+        sessionWorld=pending;sessionWorld.SetSnapshotDuration(WeekendFlow.Session.Step);sessionWorld.SetDaylight(weekendFlow.Active.IsDaylight);ManagedSessionPage();
     }
     void UpdateManagedWorld(){
         if(!sessionWorld||!sessionWorld.Ready||sessionPresentation==null||weekendFlow.Active==null)return;
         var a=weekendFlow.Active;sessionPresentation.Sync(a);
         for(int i=0;i<sessionPresentation.visible.Length;i++)sessionWorld.SetCarVisible(i,sessionPresentation.visible[i]);
         managedCameraFocus=sessionPresentation.VisibleFocus(managedFocus,managedCameraFocus);sessionWorld.Focus(managedCameraFocus);
-        sessionWorld.UpdateWorld(Mathf.Clamp01(managedAccum));
+        sessionWorld.UpdateWorld(Mathf.Clamp01(managedAccum/WeekendFlow.Session.Step));
     }
     void ManagedSessionPage(){
         var a=weekendFlow.Active;managedSpeed=1;managedAccum=managedRefresh=0;managedPage=0;
@@ -277,7 +277,7 @@ public sealed partial class Pitwall : MonoBehaviour {
     void Update(){if(safe==null)return;if(previousWidth!=Screen.width||previousHeight!=Screen.height||lastSafeArea!=Screen.safeArea)Fit();float dt=Time.unscaledDeltaTime;frameMs[frameCursor]=dt*1000;frameCursor=(frameCursor+1)%frameMs.Length;frameCount=Math.Min(frameCount+1,frameMs.Length);
         if(weekendFlow!=null&&weekendFlow.Active!=null&&managedClock!=null){
             var active=weekendFlow.Active;managedAccum+=Math.Min(dt,.25f)*managedSpeed;
-            int seconds=Math.Min(120,(int)managedAccum);if(seconds>0){active.Advance(seconds);managedAccum-=seconds;}
+            int sessionSteps=0;while(managedAccum>=WeekendFlow.Session.Step&&!active.Finished&&sessionSteps<128){active.AdvanceTick();managedAccum-=WeekendFlow.Session.Step;sessionSteps++;}
             CameraGesture(sessionWorld);UpdateManagedWorld();managedRefresh+=dt;if(managedRefresh>=.25f){managedRefresh=0;RefreshManaged();}
         }
         if(startingRace||race==null||!world||!world.Ready||recorded)return;

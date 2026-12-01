@@ -1,9 +1,9 @@
 """Independent projection check on the actual exported GLB and authored route."""
-import json, struct
+import json, struct, sys
 from pathlib import Path
 import numpy as np
 
-base=Path("authored")
+base=Path(sys.argv[1] if len(sys.argv)>1 else "authored")
 blob=(base/"bahrain_dilmun.glb").read_bytes()
 assert blob[:4]==b"glTF"
 n,kind=struct.unpack_from("<I4s",blob,12)
@@ -170,3 +170,17 @@ wall=mesh_vertices('Architecture_PitWall_Concrete')
 assert np.ptp(fence[:,1])>2 and np.ptp(wall[:,1])>1
 assert report['pit_fence_total_height_m']==3.35
 print('PASS kerb contact atlas, pit catch-fence and mapped parking meshes:',report['mapped_parking_bays'],'bays')
+
+# New garage equipment and stationary parked event vehicles are actual exported meshes.
+if "detailed_garage_bays" in report:
+    assert report["detailed_garage_bays"]==39
+    cabinets=mesh_vertices("Architecture_PitComplex_BahrainArch_ServiceDoor")
+    assert len(cabinets)==39*36, ("garage equipment count",len(cabinets))
+    parked=mesh_vertices("Architecture_ParkingVehicles")
+    assert 15<=report["mapped_parked_vehicles"]<=report["mapped_parking_bays"]
+    # No new car intersects mapped race pavement or the racing corridor.
+    for lo,hi in zip(parked.reshape(-1,3,3)[:,:,[0,2]].min(1),parked.reshape(-1,3,3)[:,:,[0,2]].max(1)):
+        assert not np.any(np.all(hi>=pmin,axis=1)&np.all(lo<=pmax,axis=1)), "Parked vehicle on source pavement"
+    min_vehicle_clear=min(float(np.sqrt(np.min(np.sum((q[:,None,[0,2]]-xy[None,:,:])**2,axis=2)))) for q in np.array_split(parked,max(1,len(parked)//100)))
+    assert min_vehicle_clear>=45
+    print("PASS 39 recessed equipment bays and",report["mapped_parked_vehicles"],"stationary car meshes; race clearance",round(min_vehicle_clear,2),"m")

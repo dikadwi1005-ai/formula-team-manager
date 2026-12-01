@@ -3,7 +3,7 @@ namespace Gridforge.Core {
 /// <summary>Conservative collision reservation in physical track-space. No rigid-body
 /// crash simulation: drivers yield before two protected car volumes can intersect.</summary>
 public static class TrafficClearance {
-    public const float Length=6.2f, Width=2.2f;
+    public const float Length=6.2f, Width=2.20f;
     public static float SignedGap(Track track,float a,float b)=>track.wrap(b-a+track.length*.5f)-track.length*.5f;
     public static float Lateral(Track t,float d0,float l0,bool p0,float d1,float l1,bool p1){
         if(p0||p1)return Math.Abs(l0-l1);
@@ -24,18 +24,42 @@ public static class TrafficClearance {
             s=(float)Math.Sin(h);c=(float)Math.Cos(h);
         }
     }
-    static bool Overlap(Pose a,Pose b,float halfL,float halfW){
+    // Conservative convex planform of all five independently measured meshes.
+    // It follows the narrower nose and rear endplate tips instead of clipping
+    // the empty corners of an axis-aligned rectangle. Units are metres.
+    static readonly float[] X={-.68f,.68f,.968f,.968f,.18f,-.18f,-.968f,-.968f};
+    static readonly float[] Z={-2.78f,-2.78f,-2.32f,2.43f,2.78f,2.78f,2.43f,-2.32f};
+    static void Extent(Pose pose,float u,float v,out float lo,out float hi){
+        float lx=pose.c*u-pose.s*v,lz=pose.s*u+pose.c*v;
+        lo=float.PositiveInfinity;hi=float.NegativeInfinity;
+        for(int i=0;i<X.Length;i++){float t=X[i]*lx+Z[i]*lz;lo=Math.Min(lo,t);hi=Math.Max(hi,t);}
+    }
+    static float Penetration(Pose a,Pose b,float margin){
         float dx=b.p.x-a.p.x,dz=b.p.z-a.p.z;
-        if(dx*dx+dz*dz>4*(halfL*halfL+halfW*halfW))return false;
-        bool Separates(float u,float v)=>Math.Abs(dx*u+dz*v)>=halfL*(Math.Abs(a.s*u+a.c*v)+Math.Abs(b.s*u+b.c*v))+halfW*(Math.Abs(a.c*u-a.s*v)+Math.Abs(b.c*u-b.s*v));
-        return !Separates(a.s,a.c)&&!Separates(a.c,-a.s)&&!Separates(b.s,b.c)&&!Separates(b.c,-b.s);
+        if(dx*dx+dz*dz>(6.1f+margin*2)*(6.1f+margin*2))return -1;
+        float depth=float.PositiveInfinity;
+        for(int j=0;j<2;j++){
+            Pose p=j==0?a:b;
+            for(int i=0;i<X.Length;i++){
+                int k=(i+1)%X.Length;
+                float u=Z[k]-Z[i],v=X[i]-X[k],norm=(float)Math.Sqrt(u*u+v*v);
+                u/=norm;v/=norm;
+                float wx=u*p.c+v*p.s,wz=-u*p.s+v*p.c;
+                Extent(a,wx,wz,out float al,out float ah);Extent(b,wx,wz,out float bl,out float bh);
+                float shift=dx*wx+dz*wz;bl+=shift;bh+=shift;
+                float overlap=Math.Min(ah-bl,bh-al)+2*margin;
+                if(overlap<=0)return overlap;
+                depth=Math.Min(depth,overlap);
+            }
+        }
+        return depth;
     }
     static Pose P(Track t,RaceSim.Car a)=>new Pose(t,a.d,a.lane,a.laneVelocity,a.speed);
     static bool Intersects(Track t,RaceSim.Car a,RaceSim.Car b,float margin=0f){
         if(!Active(a)||!Active(b)||Math.Abs(SignedGap(t,a.d,b.d))>18)return false;
         var pa=t.lanePoint(a.d,a.lane);var pb=t.lanePoint(b.d,b.lane);
-        float dx=pa.x-pb.x,dz=pa.z-pb.z;if(dx*dx+dz*dz>36.5f)return false;
-        return Overlap(P(t,a),P(t,b),2.70f+margin,.94f+margin);
+        float dx=pa.x-pb.x,dz=pa.z-pb.z;if(dx*dx+dz*dz>42)return false;
+        return Penetration(P(t,a),P(t,b),margin)>0;
     }
     public static bool BodiesOverlap(Track t,RaceSim.Car a,RaceSim.Car b)=>Intersects(t,a,b);
     static float FollowLane(Track t,RaceSim.Car c,float d){
@@ -46,7 +70,7 @@ public static class TrafficClearance {
         c.d=d;c.lane=l;c.speed=Math.Min(c.speed,Math.Max(0,(d-c.prevD)/dt));c.laneVelocity=(l-c.prevLane)/dt;
     }
     static bool Free(Track track,RaceSim.Car[] cars,RaceSim.Car c){
-        foreach(var o in cars)if(o!=c&&Intersects(track,c,o,.022f))return false;
+        foreach(var o in cars)if(o!=c&&Intersects(track,c,o,.075f))return false;
         return true;
     }
     static bool Yield(Track track,RaceSim.Car[] cars,RaceSim.Car c,RaceSim.Car rival,float dt){
@@ -93,29 +117,29 @@ public static class TrafficClearance {
                     }
                     // The physical oriented envelope catches tight turns, angled cars,
                     // pit entry/exit and side-by-side overlaps that station gaps miss.
-                    if(!Intersects(track,a,b,.035f))continue;
+                    if(!Intersects(track,a,b,.10f))continue;
                     float fd=f.d,fl=f.lane,fs=f.speed,ld=l.d,ll=l.lane,ls=l.speed;
                     Set(f,fd,FollowLane(track,f,fd),dt);
-                    if(!Intersects(track,a,b,.035f)){f.laneLock=0;any=true;continue;}
+                    if(!Intersects(track,a,b,.10f)){f.laneLock=0;any=true;continue;}
                     Set(f,fd,fl,dt);
                     Set(l,ld,FollowLane(track,l,ld),dt);
-                    if(!Intersects(track,a,b,.035f)){l.laneLock=0;any=true;continue;}
+                    if(!Intersects(track,a,b,.10f)){l.laneLock=0;any=true;continue;}
                     Set(l,ld,ll,dt);l.speed=ls;
                     // Find the furthest safe position between previous and proposed pose.
                     Set(f,f.prevD,f.prevLane,dt);
-                    if(!Intersects(track,a,b,.035f)){
+                    if(!Intersects(track,a,b,.10f)){
                         float lo=0,hi=1;for(int k=0;k<10;k++){
                             float m=(lo+hi)*.5f;float d=f.prevD+(fd-f.prevD)*m;
                             float lane=f.prevLane+(fl-f.prevLane)*m;
                             f.speed=fs;Set(f,d,lane,dt);
-                            if(Intersects(track,a,b,.035f))hi=m;else lo=m;
+                            if(Intersects(track,a,b,.10f))hi=m;else lo=m;
                         }
                         f.speed=fs;Set(f,f.prevD+(fd-f.prevD)*lo,f.prevLane+(fl-f.prevLane)*lo,dt);any=true;continue;
                     }
                     // If the other driver's sideways motion is the conflict, hold its lane
                     // and keep longitudinal progress. Both can continue on separate lines.
                     Set(l,ld,FollowLane(track,l,ld),dt);
-                    if(!Intersects(track,a,b,.035f)){f.laneLock=l.laneLock=0;any=true;continue;}
+                    if(!Intersects(track,a,b,.10f)){f.laneLock=l.laneLock=0;any=true;continue;}
                     // Last resort: hold the trailing car; seek a safe lateral exit.
                     Set(f,f.prevD,f.prevLane,dt);
                     Set(l,ld,ll,dt);l.speed=ls;

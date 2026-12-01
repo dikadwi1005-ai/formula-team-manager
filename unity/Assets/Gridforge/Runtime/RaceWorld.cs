@@ -247,7 +247,7 @@ public sealed class RaceWorld : MonoBehaviour {
             visualSuspension[id,k]=fresh?suspension:Mathf.Lerp(visualSuspension[id,k],suspension,1-Mathf.Exp(-dt*18f));
             rig.SetWheelPose(k,visualSteer[id,k],w.angle,visualSuspension[id,k]);
         }
-        float wing=VehicleMotion.Lerp(c.prevWing,c.wing,alpha);rig.SetAero(wing);
+        float wing=VehicleMotion.Lerp(c.prevWing,c.wing,alpha);rig.SetAeroPackage(track.key,race.aeroSession);rig.SetAero(wing);
         bool activeRace=race.time>0;float clock=activeRace?Mathf.Max(0,race.time-snapshotDuration+alpha*snapshotDuration):race.presentationTime;
         var signal=CarVisualRules.Lights(c.tyre,displaySpeed,c.prevSpeed,snapshotDuration,clock,c.pit<2,activeRace&&race.time>3,activeRace&&race.time>1&&race.time<4&&displaySpeed<3,c.hazardUntil>race.time,race.control.restricted(race,c),activeRace&&c.energyMode==0&&c.speed>27);
         rig.lights.Set(signal.rear,signal.amber);

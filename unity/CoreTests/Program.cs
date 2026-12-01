@@ -31,7 +31,9 @@ static class Program {
     Check(orbit.yaw>=0&&orbit.yaw<360&&orbit.pitch==78&&orbit.distance==6.1f,"free camera full orbit and near-distance safety");
     orbit.Zoom(100);orbit.Rotate(-1080,-300);var offset=orbit.Offset();
     Check(orbit.distance==48&&orbit.pitch==7&&Math.Abs(Math.Sqrt(offset.x*offset.x+offset.y*offset.y+offset.z*offset.z)-48)<.001,"free camera pitch/zoom clamps");
-    Check(CarVisualRules.RearAngle("team-ferrari")==180&&CarVisualRules.RearAngle("team-red-bull-racing")==-180&&CarVisualRules.Rotating("team-mclaren")&&!CarVisualRules.Rotating("team-haas"),"team-specific dual-axis active aero, not proxy inheritance");
+    Check(CarVisualRules.RearAngle("team-ferrari","miami")==180&&CarVisualRules.RearAngle("team-red-bull-racing","miami")==-180&&CarVisualRules.Rotating("team-mclaren","monza")&&!CarVisualRules.Rotating("team-haas","miami"),"team-specific dual-axis active aero, not proxy inheritance");
+    Check(!CarVisualRules.Rotating("team-ferrari","bahrain")&&CarVisualRules.Rotating("team-ferrari","bahrain",0)&&!CarVisualRules.Rotating("team-ferrari","shanghai",3)&&!CarVisualRules.Rotating("team-red-bull-racing","spa")&&CarVisualRules.Rotating("team-red-bull-racing","silverstone"),"venue-specific Ferrari and Red Bull debut and removal");
+    Check(!CarVisualRules.Rotating("team-mclaren","red-bull-ring",0)&&CarVisualRules.Rotating("team-mclaren","hungaroring",0)&&!CarVisualRules.Rotating("team-mclaren","hungaroring",3)&&CarVisualRules.Rotating("team-mclaren","baku"),"McLaren H-wing practice and low-drag venue packages");
     Check(CarVisualRules.AeroProgress(0)==0&&CarVisualRules.AeroProgress(1)==1&&Math.Abs(CarVisualRules.AeroProgress(.5f)-.5f)<.001,"continuous wing command endpoints");
     var off=CarVisualRules.Lights(1,80,80,.05f,0,true,true,false,false,false,false);
     var wet=CarVisualRules.Lights(4,80,80,.05f,.19f,true,true,false,false,false,false);
@@ -203,7 +205,7 @@ static class Program {
     using(var arch=JsonDocument.Parse(File.ReadAllText(assets+"/data/bahrain-architecture.json"))){
       var profile=arch.RootElement;
       Check(profile.GetProperty("pit").GetProperty("garages").GetInt32()==39&&profile.GetProperty("tower").GetProperty("floors").GetInt32()==8,"Bahrain documented pit and Sakhir Tower counts");
-      Check(profile.GetProperty("budget").GetProperty("maxNewTriangles").GetInt32()<=33000&&profile.GetProperty("budget").GetProperty("maxNewBatches").GetInt32()<=89,"Bahrain architecture mobile geometry budget");
+      Check(profile.GetProperty("budget").GetProperty("maxNewTriangles").GetInt32()<=39000&&profile.GetProperty("budget").GetProperty("maxNewBatches").GetInt32()<=96,"Bahrain architecture mobile geometry budget");
       var access=profile.GetProperty("access");
       Check(access.GetProperty("maxTriangles").GetInt32()<=2040&&access.GetProperty("raceClearanceM").GetSingle()>=20&&access.GetProperty("minNetworkSegments").GetInt32()>=3,"Bahrain mapped service access budget and safety clearance");
     }
@@ -220,13 +222,14 @@ static class Program {
     Check(custom.sourceTeam(11).name=="Apex GP"&&custom.slotDriver(custom.playerSlot(0)).name=="A. Morgan","custom mapping");
     Check(Enumerable.Range(0,24).All(i=>custom.slotForSourceDriver(custom.sourceDriverIndex(i))==i),"round-trip stable slots");
     bool rejected=false;try{standard.withCustom(SeasonRoster.createCustom(tuning,"Apex GP","MER","30B49A","A. Morgan",2,"R. Silva",4));}catch(ArgumentException){rejected=true;}Check(rejected,"duplicate team code rejected");
-    Check(ChassisCatalog.Required.Count==5&&ChassisCatalog.Required.Distinct().Count()==5,"five distinct visual chassis resources");
-    string[] chosen={ChassisCatalog.McLaren,ChassisCatalog.Ferrari,ChassisCatalog.RedBull,ChassisCatalog.Mercedes,ChassisCatalog.McLaren,ChassisCatalog.Mercedes,ChassisCatalog.RedBull,ChassisCatalog.Ferrari,ChassisCatalog.Mercedes,ChassisCatalog.Audi,ChassisCatalog.Ferrari};
+    Check(ChassisCatalog.Required.Count==12&&ChassisCatalog.Required.Distinct().Count()==12,"twelve distinct visual chassis resources");
+    string[] chosen={ChassisCatalog.McLaren,ChassisCatalog.Ferrari,ChassisCatalog.RedBull,ChassisCatalog.Mercedes,ChassisCatalog.Aston,ChassisCatalog.Alpine,ChassisCatalog.RacingBulls,ChassisCatalog.Haas,ChassisCatalog.Williams,ChassisCatalog.Audi,ChassisCatalog.Cadillac};
     for(int player=0;player<11;player++){
       var rr=standard.standard(player);
       Check(Enumerable.Range(0,rr.carCount()).All(i=>ChassisCatalog.ForTeam(rr.slotTeam(i/2).id)==chosen[rr.sourceTeamIndex(i/2)]),"team chassis assignment independent of player slot "+player);
     }
-    Check(ChassisCatalog.ForTeam(custom.sourceTeam(11).id)==ChassisCatalog.Audi,"custom team visual chassis");
+    Check(ChassisCatalog.Required.Select(ChassisCatalog.MarkingModel).Distinct().Count()==5,"unchanged base tyres reuse exactly five fitted atlas families");
+    Check(ChassisCatalog.ForTeam(custom.sourceTeam(11).id)==ChassisCatalog.Custom,"custom team visual chassis");
     MotionChecks();LayoutChecks();
     if(args.Length>2&&args[1]=="--drive-only"){
       var authored=new Track("bahrain",Data<VenueData>(args[2]),tuning.bahrainLine);
@@ -244,7 +247,7 @@ static class Program {
         Console.WriteLine($"DIAG {suffix} complete={a.complete} finished={a.finished} valid={valid} violations={violations} maxResidual={maxResidual} bodyOverlapTicks={overlap} deterministic={a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane).All(x=>x)}");
         Check(valid&&a.complete&&a.finished==roster.carCount()&&a.order.SequenceEqual(b.order)&&a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane).All(x=>x),"authored driving continuity/determinism "+suffix);
         Check(boxSeen&&a.cars[slot].stops>0,"authored pit stops at marked box "+suffix);
-        Check(overlap<100,"authored bounded body-envelope contacts "+suffix+" ("+overlap+" pair-ticks; not zero)");
+        Check(overlap<=10,"authored bounded body-envelope contacts "+suffix+" ("+overlap+" pair-ticks; not zero)");
       }
       Console.WriteLine("TOTAL PASS "+count);return;
     }
@@ -347,7 +350,7 @@ static class Program {
           finite&=a.cars.All(x=>float.IsFinite(x.d)&&float.IsFinite(x.lane));
           for(int u=0;u<a.cars.Length;u++)for(int v=u+1;v<a.cars.Length;v++)if(TrafficClearance.BodiesOverlap(authored,a.cars[u],a.cars[v]))contacts++;
         }
-        Check(contacts<100,"authored bounded body-envelope contacts "+roster.carCount()+" wet="+wet+" ("+contacts+" pair-ticks; not zero)");
+        Check(contacts<=10,"authored bounded body-envelope contacts "+roster.carCount()+" wet="+wet+" ("+contacts+" pair-ticks; not zero)");
         Check(finite&&a.complete&&a.finished==roster.carCount()&&a.order.SequenceEqual(b.order)&&a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane).All(x=>x),"authored Bahrain seeded race "+roster.carCount()+" wet="+wet);
         Check(a.cars[roster.playerSlot(0)].stops>0,"authored Bahrain pit stop "+roster.carCount()+" wet="+wet);
       }

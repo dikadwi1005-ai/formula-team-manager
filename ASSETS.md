@@ -74,3 +74,6 @@ above. Compound bands and stylized wet/intermediate groove overlays are original
 generated geometry. Active-aero team configurations and safety-light behavior are
 reference-inspired approximations; neither claims a licensed FIA electronic control
 system nor exact homologated race-specific geometry.
+
+### v0.6.14 original derivative chassis and scene details
+Seven independently generated derivatives of the existing five credited chassis retain the underlying source creators' respective CC BY 4.0 licenses and attribution. Changes: body-profile warp, corrected normals, separate modeled rim spokes and machining profiles; unchanged tyre shape and aero pivots. The independent garage furniture, lights and stationary parking vehicles are regeneratable original additions to the Free Art License Dilmun venue and mapped ODbL parking layout. No proprietary manufacturer CAD, real team logos, sponsor assets or commercial game artwork were introduced. See `docs/REALISM_0614.md`.

@@ -8,13 +8,14 @@ import argparse, json, struct, sys, math
 from pathlib import Path
 import numpy as np
 from prepare_formula_chassis import components
+from chassis_variants import VARIANTS, warped, rim
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'scripts'))
 from check_formula_chassis import read, MODELS, WHEELS
 # Connected islands on the bundled v0.6.11 neutral asset (not arbitrary triangle cropping).
 MIDDLE={'mcl40':{0:[29],2:[54]},'r26':{0:[20]},'rb22':{0:[8],2:[38]},'sf26':{2:[2],3:[51]},'w17':{0:[6]}}
 # The glTF node/mesh coordinate basis remains unchanged, so Unity's handedness conversion stays consistent.
-def generate(path,out):
+def generate(path,out,variant=None):
     key=path.stem.removesuffix('_active')
     doc,a,sha=read(path);materials=doc['materials'];names=[m['name'] for m in materials]
     nodes={n['name']:n for n in doc['nodes']}
@@ -34,8 +35,15 @@ def generate(path,out):
             mat=names[p['material']];v=a(p['attributes']['POSITION']);n=a(p['attributes']['NORMAL']);t=a(p['indices']).reshape(-1,3)
             if name in WHEELS:
                 v=v*scale;n=n/scale;n/=np.linalg.norm(n,axis=1,keepdims=True)
+            if variant and name in WHEELS and mat=='wheel_metal':
+                v,n,t=rim(v,1 if trans[0]>0 else -1,variant)
+            if variant and name=='body':
+                # Keep movable rear wing panels and the separate mirror/headlamp source
+                # exactly at their calibrated hinge/lens positions. The spatial warp
+                # is zero in those regions by construction.
+                v,n=warped(v,n,variant)
             if name=='body' and idx in MIDDLE[key]:
-                l=components(v,t,True);mask=np.isin(l,MIDDLE[key][idx]);assert mask.sum()>40,(key,idx)
+                l=components(a(p['attributes']['POSITION']),t,True);mask=np.isin(l,MIDDLE[key][idx]);assert mask.sum()>40,(key,idx)
                 add('rear_secondary',mat,v,n,t[mask]);add(name,mat,v,n,t[~mask]);moved+=int(mask.sum());continue
             if name=='body' and mat=='light_red':
                 mid=v[t].mean(axis=1); amber=(mid[:,2]>0)&(abs(mid[:,0])>.45);red=mid[:,2]<-2
@@ -83,12 +91,14 @@ def generate(path,out):
         meshes.append({'name':name,'primitives':prims});newnodes.append({'name':name,'mesh':len(meshes)-1,'translation':pivot.tolist()})
     assert lens.get('light_amber',0)>=10 and lens.get('light_red',0)>=30,(key,lens)
     buf.extend(b'\0'*((-len(buf))%4))
-    output={'asset':{'version':'2.0','generator':'Gridforge rig preparation 0.6.13'},'scene':0,'scenes':[{'nodes':list(range(len(newnodes)))}],'nodes':newnodes,'meshes':meshes,'materials':materials,'accessors':access,'bufferViews':views,'buffers':[{'byteLength':len(buf)}]}
+    output={'asset':{'version':'2.0','generator':'Gridforge rig preparation 0.6.14'},'scene':0,'scenes':[{'nodes':list(range(len(newnodes)))}],'nodes':newnodes,'meshes':meshes,'materials':materials,'accessors':access,'bufferViews':views,'buffers':[{'byteLength':len(buf)}]}
     data=json.dumps(output,separators=(',',':')).encode();data+=b' '*((-len(data))%4);out.write_bytes(struct.pack('<4sII',b'glTF',2,12+8+len(data)+8+len(buf))+struct.pack('<I4s',len(data),b'JSON')+data+struct.pack('<I4s',len(buf),b'BIN\0')+buf)
     print(key,'round tyre geometry',radii,'moving middle blade triangles',moved,'lens',lens,flush=True)
-    return dict(model=path.stem,source_sha256=sha,triangles=tris,wheels=radii,middle_triangles=moved,lenses=lens)
+    return dict(model=out.stem,base=path.stem,variant=variant is not None,source_sha256=sha,triangles=tris,wheels=radii,middle_triangles=moved,lenses=lens)
 def main():
     p=argparse.ArgumentParser();p.add_argument('--source',type=Path,default=ROOT/'assets/native');p.add_argument('--out',type=Path,required=True);args=p.parse_args();args.out.mkdir(parents=True,exist_ok=True)
     report=[generate(args.source/(key+'_active.glb'),args.out/(key+'_active.glb')) for key in MODELS]
+    for name,spec in VARIANTS.items():
+        report.append(generate(args.source/(spec[0]+'_active.glb'),args.out/(name+'.glb'),spec))
     (args.out/'rig-report.json').write_text(json.dumps(report,indent=2)+'\n')
 if __name__=='__main__':main()
