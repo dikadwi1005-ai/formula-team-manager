@@ -9,7 +9,7 @@ static class Program {
  static void Check(bool ok,string name){if(!ok)throw new Exception("FAIL "+name);count++;Console.WriteLine("PASS "+name);}
  static JsonSerializerOptions json=new(){IncludeFields=true};
  static T Data<T>(string path)=>JsonSerializer.Deserialize<T>(File.ReadAllText(path),json);
- static Track ReadTrack(string root,string k){using var f=File.OpenRead(Path.Combine(root,k+".venue.track"));using var gz=new GZipStream(f,CompressionMode.Decompress);return new Track(k,JsonSerializer.Deserialize<VenueData>(gz,json));}
+ static Track ReadTrack(string root,string k,RacingLineTuning tuning=null){using var f=File.OpenRead(Path.Combine(root,k+".venue.track"));using var gz=new GZipStream(f,CompressionMode.Decompress);return new Track(k,JsonSerializer.Deserialize<VenueData>(gz,json),tuning);}
  static void Main(string[] args){
     string assets=Path.GetFullPath(args.Length>0?args[0]:"assets");
     var d=Data<RosterData>(assets+"/data/season-2026.json");var tuning=Data<GridTuning>(assets+"/data/grid-tuning.json");var standard=new SeasonRoster(d.teams,3,tuning);
@@ -28,6 +28,46 @@ static class Program {
       Check(a.complete&&a.finished==roster.carCount()&&a.order.Distinct().Count()==roster.carCount(),"race finish "+roster.carCount()+" wet="+wet);
       Check(a.order.SequenceEqual(b.order)&&a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.wear==y.wear&&x.energy==y.energy).All(x=>x),"seed repeatability "+roster.carCount()+" wet="+wet);
       Check(a.cars[roster.playerSlot(0)].stops>0&&boost&&(!wet||wetSeen),"pit/boost/weather "+roster.carCount()+" wet="+wet);
+    }
+    // Preserve the original 45 checks on the unchanged legacy paths; validate the opt-in live Bahrain separately.
+    var bh=ReadTrack(assets+"/tracks","bahrain",tuning.bahrainLine);
+    var line=bh.racingLine;var cfg=tuning.bahrainLine;
+    Check(line!=null&&line.Count==(int)Math.Ceiling(bh.length/cfg.sampleMeters)&&Math.Abs(line.measuredCenterLength-bh.length)<bh.length*.01f,"Bahrain 2m arc-length geometry");
+    Check(line.lineCurvatureEnergy<=line.centerCurvatureEnergy&&line.measuredLineLength>bh.length*.95f&&line.measuredLineLength<bh.length*1.05f,"Bahrain curvature objective");
+    bool bounded=true,continuous=true,braking=true,accelerating=true;float largestOffset=0;
+    for(int i=0;i<line.Count;i++){
+      float x=i*line.Step,y=x+line.Step,ds=line.Step;
+      float a=bh.preferredLane(x),b=bh.preferredLane(y),v0=bh.speed(x),v1=bh.speed(y);
+      bounded&=float.IsFinite(a)&&Math.Abs(a)<=cfg.maxOffset+.001f&&Math.Abs(a)+cfg.carHalfWidth+cfg.edgeMargin<=bh.width*.5f+.001f;
+      largestOffset=Math.Max(largestOffset,Math.Abs(a));
+      continuous&=Math.Abs(b-a)<=ds*.38f&&float.IsFinite(bh.motionYaw(x,a,(b-a)/ds));
+      braking&=float.IsFinite(v0)&&v0>0&&v0<=cfg.straightSpeed+.01f&&v0*v0-v1*v1<=2*cfg.braking*ds+1;
+      accelerating&=v1*v1-v0*v0<=2*cfg.acceleration*ds+1;
+    }
+    Check(bounded&&largestOffset>.5f,"Bahrain nontrivial bounded racing line");
+    Check(continuous&&Math.Abs(bh.preferredLane(-.01f)-bh.preferredLane(.01f))<.02f&&Math.Abs(bh.speed(-.01f)-bh.speed(.01f))<.1f,"Bahrain line and lap seam continuity");
+    Check(braking&&accelerating,"Bahrain acceleration/braking envelope");
+    var seamA=bh.lanePoint(-.01f,bh.preferredLane(-.01f));var seamB=bh.lanePoint(.01f,bh.preferredLane(.01f));
+    Check(Math.Sqrt(Math.Pow(seamA.x-seamB.x,2)+Math.Pow(seamA.z-seamB.z,2))<.05,"Bahrain positional seam");
+    var other=ReadTrack(assets+"/tracks",calendar.First(v=>v.key!="bahrain").key,cfg);
+    Check(other.racingLine==null,"Bahrain-only rollout");
+    foreach(var roster in new[]{standard,custom})foreach(bool wet in new[]{false,true}){
+      var a=new RaceSim(bh,12,1,1,wet,42,roster);var b=new RaceSim(bh,12,1,1,wet,42,roster);bool valid=true,lanesMoved=false,boost=false,wetSeen=false;
+      a.cars[roster.playerSlot(0)].energyMode=2;b.cars[roster.playerSlot(0)].energyMode=2;
+      for(int i=0;i<40000&&!a.complete;i++){
+        if(i==1500){a.callPit(roster.playerSlot(0));b.callPit(roster.playerSlot(0));}
+        a.tick(.1f);b.tick(.1f);
+        wetSeen|=a.wetness>.18f;boost|=a.cars[roster.playerSlot(0)].boost;
+        foreach(var z in a.cars){
+          valid&=float.IsFinite(z.d)&&float.IsFinite(z.speed)&&float.IsFinite(z.lane)&&z.speed>=0&&z.d>=z.prevD&&Math.Abs(z.lane-z.prevLane)<=.501f;
+          lanesMoved|=z.pit==0&&Math.Abs(z.lane-z.prevLane)>.02f;
+        }
+      }
+      string suffix=roster.carCount()+" wet="+wet;
+      Check(a.complete&&a.finished==roster.carCount()&&a.order.Distinct().Count()==roster.carCount(),"Bahrain live line race finish "+suffix);
+      Check(valid&&lanesMoved,"Bahrain finite continuous car motion "+suffix);
+      Check(a.order.SequenceEqual(b.order)&&a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane&&x.wear==y.wear&&x.energy==y.energy).All(x=>x),"Bahrain line determinism "+suffix);
+      Check(a.cars[roster.playerSlot(0)].stops>0&&boost&&(!wet||wetSeen),"Bahrain line pit/boost/weather "+suffix);
     }
     var c=new Career(custom,25);Check(c.design(1)&&c.coach(0),"career operations");
     int[] result=Enumerable.Range(0,24).OrderBy(i=>i==22?-2:i==23?-1:i).ToArray();bool[] classified=Enumerable.Repeat(true,24).ToArray();

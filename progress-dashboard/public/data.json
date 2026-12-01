@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-12-01T00:33:14.149Z",
+  "asOf": "2026-12-01T00:52:19.369Z",
   "source": "snapshot",
   "repo": "dikadwi1005-ai/formula-team-manager",
   "run": {
@@ -192,7 +192,7 @@
       "group": "Race",
       "name": "Pace, mobil, bahan bakar, setup, cuaca",
       "status": "PARTIAL",
-      "remaining": "Simulasi dasar .NET; kalibrasi setiap tikungan dan semua pembalap"
+      "remaining": "Bahrain: jalur 2 m dan profil braking/acceleration diterapkan; menunggu CI dan pengujian perangkat"
     },
     {
       "id": "R2",
@@ -206,7 +206,7 @@
       "group": "Race",
       "name": "Overtaking dan defending",
       "status": "PARTIAL",
-      "remaining": "Racing line, duel, slipstream, risiko dan collision"
+      "remaining": "Bahrain: pemilihan koridor dan lane motion diterapkan; fisika collision dan kalibrasi duel belum selesai"
     },
     {
       "id": "R4",
@@ -771,11 +771,11 @@
         },
         {
           "name": "Racing line",
-          "status": "NOT VERIFIED"
+          "status": "PARTIAL"
         },
         {
           "name": "AI racecraft",
-          "status": "NOT VERIFIED"
+          "status": "PARTIAL"
         },
         {
           "name": "Pit strategy",

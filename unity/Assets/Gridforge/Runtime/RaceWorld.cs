@@ -61,7 +61,18 @@ public sealed class RaceWorld : MonoBehaviour {
     public void UpdateWorld(float alpha){
         if(race==null)return;
         float wet=race.wetness;road.color=Color.Lerp(new Color(.23f,.25f,.27f),new Color(.12f,.14f,.17f),wet);sun.intensity=Mathf.Lerp(1.35f,.65f,wet);
-        for(int i=0;i<cars.Length;i++){var c=race.cars[i];float d=Mathf.Lerp(c.prevD,c.d,alpha),l=Mathf.Lerp(c.prevLane,c.lane,alpha);cars[i].SetPositionAndRotation(V(track.lanePoint(d,l))+Vector3.up*.10f,Quaternion.Euler(0,track.yaw(d),0));for(int k=0;k<4;k++)if(wheels[i,k])wheels[i,k].localRotation=wheelBase[i,k]*Quaternion.Euler(c.spin,k<2?c.steer:0,0);if(front[i])front[i].localRotation=frontBase[i]*Quaternion.Euler(-16*c.wing,0,0);if(rear[i])rear[i].localRotation=rearBase[i]*Quaternion.Euler(-31*c.wing,0,0);}
+        for(int i=0;i<cars.Length;i++){
+            var c=race.cars[i];float d=Mathf.Lerp(c.prevD,c.d,alpha),l=Mathf.Lerp(c.prevLane,c.lane,alpha);
+            bool smooth=track.racingLine!=null;
+            float slope=smooth?Mathf.Lerp(c.prevLaneVelocity,c.laneVelocity,alpha)/Mathf.Max(12,c.speed):0;
+            float yaw=track.motionYaw(d,l,slope),spin=smooth?Mathf.LerpAngle(c.prevSpin,c.spin,alpha):c.spin,steer=smooth?Mathf.Lerp(c.prevSteer,c.steer,alpha):c.steer,wing=smooth?Mathf.Lerp(c.prevWing,c.wing,alpha):c.wing;
+            // Spin can travel more than one rotation per tick, so interpolate actual travelled distance.
+            if(smooth)spin=c.prevSpin+(d-c.prevD)/.34f*57.29578f;
+            cars[i].SetPositionAndRotation(V(track.lanePoint(d,l))+Vector3.up*.10f,Quaternion.Euler(0,yaw,0));
+            for(int k=0;k<4;k++)if(wheels[i,k])wheels[i,k].localRotation=wheelBase[i,k]*Quaternion.Euler(spin,k<2?steer:0,0);
+            if(front[i])front[i].localRotation=frontBase[i]*Quaternion.Euler(-16*wing,0,0);
+            if(rear[i])rear[i].localRotation=rearBase[i]*Quaternion.Euler(-31*wing,0,0);
+        }
         var a=race.cars[focus];float distance=Mathf.Lerp(a.prevD,a.d,alpha);Vector3 target=cars[focus].position,forward=cars[focus].forward,right=cars[focus].right;
         Vector3 p;switch(cameraMode){case 1:p=target-forward*10+Vector3.up*4;target+=forward*10;break;case 2:p=target+Vector3.up*1.5f-forward*.7f;target+=forward*35;break;case 3:p=target+Vector3.up*42-forward*15;break;default:float anchor=Mathf.Floor(distance/72)*72+35;p=V(track.lanePoint(anchor,track.width*.5f+7))+Vector3.up*5;target+=forward*5;break;}
         cam.transform.position=snap||cameraMode==0?p:Vector3.Lerp(cam.transform.position,p,Mathf.Clamp01(Time.unscaledDeltaTime*12));cam.transform.LookAt(target);snap=false;
