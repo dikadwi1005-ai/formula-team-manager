@@ -75,8 +75,16 @@ camera.data.clip_end=5000
 camera.data.lens=42
 scene.render.engine="CYCLES"
 scene.cycles.device="CPU"
-scene.cycles.samples=24
-scene.cycles.use_denoising=True
+# Some distro Blender builds omit Intel Open Image Denoise. Preserve the
+# preview on those runners by using more samples without the optional filter.
+try:
+    import _cycles
+    can_denoise = bool(getattr(_cycles, "with_openimagedenoise", False))
+except ImportError:
+    can_denoise = False
+scene.cycles.use_denoising = can_denoise
+scene.cycles.samples = 24 if can_denoise else 96
+print("PREVIEW: CPU samples =", scene.cycles.samples, "OIDN =", can_denoise)
 scene.render.resolution_x=1280
 scene.render.resolution_y=720
 scene.render.resolution_percentage=100
