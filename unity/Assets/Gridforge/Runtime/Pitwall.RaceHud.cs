@@ -39,12 +39,13 @@ public sealed partial class Pitwall {
         }));
         compactCameraText=ButtonText(HudButton(screen,"TV",1312,12,134,48,()=>{
             if(hudPopup&&hudPopup.name=="Camera options"){CloseHudPopup();return;}
-            float cameraPopupHeight=compactMapRoot?412:368;
+            float cameraPopupHeight=compactMapRoot?456:412;
             var p=HudPopup("Camera options",1228,62,220,cameraPopupHeight);p.name="Camera options";
             for(int i=0;i<compactCameraNames.Length;i++){int mode=i;HudButton(p,compactCameraNames[i],45,(i*44+6)*H/cameraPopupHeight,1510,40*H/cameraPopupHeight,()=>{
                 target.SelectCamera(mode);onboardHudOverride=false;managementSeat=-1;CloseHudPopup();UpdateCameraText(target);
             },mode==target.CameraMode,17);}
-            if(compactMapRoot)HudButton(p,mapVisible?"HIDE MAP":"SHOW MAP",45,354*H/cameraPopupHeight,1510,44*H/cameraPopupHeight,()=>{
+            HudButton(p,"RESET ORBIT",45,354*H/cameraPopupHeight,1510,40*H/cameraPopupHeight,()=>{target.ResetOrbit();CloseHudPopup();UpdateCameraText(target);},false,15);
+            if(compactMapRoot)HudButton(p,mapVisible?"HIDE MAP":"SHOW MAP",45,398*H/cameraPopupHeight,1510,44*H/cameraPopupHeight,()=>{
                 mapVisible=!mapVisible;CloseHudPopup();ApplyCompactHud();
             },mapVisible,15);
         }));

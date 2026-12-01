@@ -26,7 +26,7 @@ static class Program {
     Check(Math.Abs(d0-30)<.001f&&Math.Abs(d1-70)<.001f,"endpoint velocities retained");
     Check(VehicleMotion.RollingDistance(1,5,0,0,0)<=1.161f&&VehicleMotion.RollingDistance(0,5,0,0,0)==0,"no wheel-speed spike from atlas or lateral discontinuity");
 
-    Check(VehicleMotion.UprightTravel(.08f,false)==0&&Math.Abs(VehicleMotion.UprightTravel(.08f,true)-.022f)<.00001f,"front upright fixed on asphalt and bounded on kerbs");
+    Check(VehicleMotion.UprightTravel(.08f,false)==0&&Math.Abs(VehicleMotion.UprightTravel(.08f,true)-.012f)<.00001f,"front upright fixed on asphalt and bounded on kerbs");
     Check(TimingDisplay.Code("C. Leclerc")=="LEC"&&TimingDisplay.Code("M. Verstappen")=="VER","compact driver timing codes");
     Check(TimingDisplay.Gap(1,1.23f,0,false,0)=="+1.230"&&TimingDisplay.Gap(1,122,1,false,0)=="+1 LAP"&&TimingDisplay.Gap(0,0,0,false,0)=="LEADER","independent timing columns and lapped leader gaps");
     Check(TimingDisplay.PageCount(22,BroadcastHudLayout.Rows)==1&&TimingDisplay.PageCount(24,BroadcastHudLayout.Rows)==1,"whole roster without pagination");
@@ -63,7 +63,7 @@ static class Program {
     Check(VehicleMotion.Ackermann(0,3.38f,.736f,1)==0&&Math.Abs(VehicleMotion.SignedAngle(179-(-179))+2)<.001f,"straight wheels and heading seam");
     float angle=VehicleMotion.SpinByTravel(12,2*MathF.PI*.367f,.367f);
     Check(Math.Abs(angle-12)<.001f&&VehicleMotion.SpinByTravel(12,0,.367f)==12,"wheel rotation follows actual tyre circumference and stops at rest");
-    var orbit=new OrbitView();orbit.Rotate(720,200);orbit.Zoom(-100);
+    var orbit=new OrbitView();orbit.Reset(90);Check(Math.Abs(orbit.yaw-245)<.001f,"orbit starts relative to current car heading");orbit.Rotate(720,200);orbit.Zoom(-100);
     Check(orbit.yaw>=0&&orbit.yaw<360&&orbit.pitch==78&&orbit.distance==6.1f,"free camera full orbit and near-distance safety");
     orbit.Zoom(100);orbit.Rotate(-1080,-300);var offset=orbit.Offset();
     Check(orbit.distance==48&&orbit.pitch==7&&Math.Abs(Math.Sqrt(offset.x*offset.x+offset.y*offset.y+offset.z*offset.z)-48)<.001,"free camera pitch/zoom clamps");
@@ -144,6 +144,19 @@ static class Program {
         previousHeading=heading;
     }
     Check(finitePose&&maxDisplacement<=.081f&&peakHeadingChange<12,"continuous render road frame preserves Bahrain geometry: max offset "+maxDisplacement.ToString("F3")+" m, 0.5 m yaw delta "+peakHeadingChange.ToString("F2")+"°");
+    // Rear-axle frame and common steering rack through the full real route.
+    float prevAxle=0,prevRack=0,maxAxleDelta=0,maxRackDelta=0;bool rackFinite=true;
+    for(float d=0;d<t.length;d+=.5f){
+        float l=t.preferredLane(d),v=t.speed(d),slope=visual.LaneSlope(d,d-.1f,d+.1f,v*t.PreferredSlope(d-.1f),v*t.PreferredSlope(d+.1f),v,v,.5f,1);
+        float heading=visual.AxleHeading(d,l,slope,v,1,-1.69f);
+        float curvature=VehicleMotion.BoundRackCurvature(visual.AxleCurvature(d,l,slope,v,1,-1.69f),3.38f,.74f,v);
+        float center=VehicleMotion.Ackermann(curvature,3.38f,.74f,0);
+        float left=VehicleMotion.Ackermann(curvature,3.38f,.74f,-1),right=VehicleMotion.Ackermann(curvature,3.38f,.74f,1);
+        rackFinite&=float.IsFinite(center)&&float.IsFinite(heading)&&Math.Abs(left)<=32&&Math.Abs(right)<=32&&Math.Sign(left)==Math.Sign(right);
+        if(d>0){maxAxleDelta=Math.Max(maxAxleDelta,Math.Abs(VehicleMotion.SignedAngle(heading-prevAxle)));maxRackDelta=Math.Max(maxRackDelta,Math.Abs(center-prevRack));}
+        prevAxle=heading;prevRack=center;
+    }
+    Check(rackFinite&&maxAxleDelta<14&&maxRackDelta<14,"rear-axle frame and common rack throughout Bahrain, including hairpins; yaw/rack 0.5m changes "+maxAxleDelta.ToString("F2")+"/"+maxRackDelta.ToString("F2"));
     var seamA=visual.Point(-.001f,t.preferredLane(-.001f));var seamB=visual.Point(t.length-.001f,t.preferredLane(t.length-.001f));
     Check(VehicleMotion.HorizontalDistance(seamA,seamB)<.003f,"render road frame periodic across lap");
     var parked=t.SurfacePoint(-42,t.GridLane(roster.tuning,0));var parkedVisual=visual.Position(-42,t.GridLane(roster.tuning,0),0,parked);

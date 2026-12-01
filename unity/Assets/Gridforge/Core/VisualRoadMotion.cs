@@ -48,13 +48,26 @@ public sealed class VisualRoadMotion {
         // raw position here reintroduced the survey-knot steps into yaw/steering.
         return Point(d+delta,l);
     }
-    public float Heading(float d,float lane,float slope,float speed,float referenceWeight){
-        float span=RaceSim.clamp(5f+speed*.045f,5,9.5f);
-        return VehicleMotion.Heading(Along(d,lane,slope,-span,referenceWeight),Along(d,lane,slope,span,referenceWeight));
+    // Keep derivative continuous across simulation snapshots, including very
+    // slow corners. Use smoothed reference geometry plus actual lateral velocity.
+    public float LaneSlope(float d,float d0,float d1,float laneRate0,float laneRate1,float speed0,float speed1,float alpha,float weight){
+        float speed=VehicleMotion.Lerp(speed0,speed1,alpha);
+        if(speed<.8f)return 0;
+        float direct=VehicleMotion.Lerp(laneRate0,laneRate1,alpha)/speed;
+        float residual=VehicleMotion.Lerp(laneRate0-speed0*track.PreferredSlope(d0),laneRate1-speed1*track.PreferredSlope(d1),alpha)/speed;
+        return RaceSim.clamp(VehicleMotion.Lerp(direct,PreferredSlope(d)+residual,weight),-.38f,.38f);
     }
-    public float Curvature(float d,float lane,float slope,float speed,float referenceWeight){
-        float span=RaceSim.clamp(5f+speed*.045f,5,9.5f);
-        var a=Along(d,lane,slope,-span,referenceWeight);var b=Along(d,lane,slope,0,referenceWeight);var c=Along(d,lane,slope,span,referenceWeight);
+    public float Heading(float d,float lane,float slope,float speed,float referenceWeight)=>AxleHeading(d,lane,slope,speed,referenceWeight,0);
+    public float AxleHeading(float d,float lane,float slope,float speed,float referenceWeight,float axleZ){
+        float span=RaceSim.clamp(3.5f+speed*.065f,4.5f,9.0f);
+        return VehicleMotion.Heading(Along(d,lane,slope,axleZ-span,referenceWeight),Along(d,lane,slope,axleZ+span,referenceWeight));
+    }
+    public float Curvature(float d,float lane,float slope,float speed,float referenceWeight)=>AxleCurvature(d,lane,slope,speed,referenceWeight,0);
+    public float AxleCurvature(float d,float lane,float slope,float speed,float referenceWeight,float axleZ){
+        // Use one spatial baseline for yaw and meaningful front rack curvature.
+        // Hairpins use a shorter window; high speed uses a longer anti-jitter window.
+        float span=RaceSim.clamp(4.5f+speed*.055f,5,9.5f);
+        var a=Along(d,lane,slope,axleZ-span,referenceWeight);var b=Along(d,lane,slope,axleZ,referenceWeight);var c=Along(d,lane,slope,axleZ+span,referenceWeight);
         return VehicleMotion.SignedAngle(VehicleMotion.Heading(b,c)-VehicleMotion.Heading(a,b))/VehicleMotion.RadToDeg/
             Math.Max(.2f,(VehicleMotion.HorizontalDistance(a,b)+VehicleMotion.HorizontalDistance(b,c))*.5f);
     }

@@ -100,7 +100,7 @@ public static class RaceStartupCheck {
                 Require(rig.wheels.Length==4&&Mathf.Abs(rig.wheelbase-3.38f)<.12f&&rig.bodyLength>4.5f&&rig.bodyLength<6.2f&&Mathf.Abs(rig.bodyWidth-1.9f)<.2f,"invalid metric wheel/body geometry");
                 for(int k=0;k<4;k++){
                     var w=rig.wheels[k];Require(w.mesh.parent==w.spin&&w.spin.parent==w.steer&&w.steer.parent==rig.root,"wheel hierarchy disconnected");
-                    Require(w.compoundBand!=null&&w.compoundBand.transform.parent==w.mesh,"compound band detached from actual wheel");
+                    Require(w.compoundBand!=null&&w.compoundBand==w.sidewall&&w.compoundBand.transform.parent==w.mesh,"compound band and lettering must share the actual rubber surface and rolling pivot");
                     rig.SetCompound(4);Require(rig.Compound==4&&w.wetTread.enabled&&!w.interTread.enabled,"wet tyre marking/tread not active");
                     rig.SetCompound(3);Require(w.interTread.enabled&&!w.wetTread.enabled,"intermediate tread not active");
                     rig.SetCompound(1);Require(!w.interTread.enabled&&!w.wetTread.enabled,"slick has wet tread");
@@ -135,8 +135,9 @@ public static class RaceStartupCheck {
                     rig.SetWheelPose(k,0,0,0);
                 }
                 Require(rig.MirrorCount>0&&rig.lights.Count>=2&&rig.rearSecondary&&rig.rearAssembly,"missing source aero or safety lights");
-                rig.SetAero(0);var rear=rig.rear.localRotation;var front=rig.front.localRotation;rig.SetAero(.5f);
+                rig.SetAero(0);var rear=rig.rear.localRotation;var front=rig.front.localRotation;var secondary=rig.rearSecondary.localRotation;Vector3 secondaryHinge=rig.rearSecondary.localPosition;rig.SetAero(.5f);
                 Require(Quaternion.Angle(front,rig.front.localRotation)>3,"front wing did not animate");
+                Require(Quaternion.Angle(secondary,rig.rearSecondary.localRotation)>3&&Vector3.Distance(secondaryHinge,rig.rearSecondary.localPosition)<.0001f&&rig.rearSecondary.parent==rig.root,"middle aero panel rotated off its independent fixed hinge");
                 if(CarVisualRules.Rotating(roster.slotTeam(i/2).id,track.key))Require(Quaternion.Angle(Quaternion.identity,rig.rearAssembly.localRotation)>65,"rotating rear assembly did not flip");
                 else Require(Quaternion.Angle(rear,rig.rear.localRotation)>5,"standard rear flap did not animate");
                 rig.SetAero(1);rig.SetAero(0);Require(Quaternion.Angle(Quaternion.identity,rig.rearAssembly.localRotation)<.01f,"rear aero did not return to bind pose");
@@ -154,6 +155,7 @@ public static class RaceStartupCheck {
                 for(int mode=0;mode<8;mode++){
                     world.UpdateWorld(1f);
                     Require(mode==0?(camera.fieldOfView>=18&&camera.fieldOfView<=54):Mathf.Abs(camera.fieldOfView-fov[mode])<.01f,"Bahrain camera FOV "+mode+" mismatch");
+                    if(mode==4)Require(Vector3.Distance(camera.transform.position,world.Rig(roster.playerSlot(0)).root.position)<9.5f,"rear wing camera detached from the car");
                     if(mode==6)Require(Vector3.Dot(camera.transform.forward,world.Rig(roster.playerSlot(0)).root.forward)<-.85f,"rear facing camera orientation");
                     if(mode==7)Require(Vector3.Dot(camera.transform.position-world.Rig(roster.playerSlot(0)).root.position,world.Rig(roster.playerSlot(0)).root.forward)>0,"front tracking camera position");
                     if(mode==0){

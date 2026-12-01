@@ -20,22 +20,23 @@ def generate(path,out,variant=None):
     key=path.stem.removesuffix('_active')
     doc,a,sha=read(path);materials=doc['materials'];names=[m['name'] for m in materials]
     nodes={n['name']:n for n in doc['nodes']}
-    group={};radii={};lens={};moved=0
+    group={};radii={};lens={};wheel_centers={};moved=0
     def add(groupName,mat,v,n,t):
         if len(t):group.setdefault((groupName,mat),[]).append((v,n,t))
     for name,node in nodes.items():
         trans=np.asarray(node.get('translation',[0,0,0]),dtype=np.float32)
         prim=doc['meshes'][node['mesh']]['primitives']
-        scale=np.ones(3,dtype=np.float32)
+        scale=np.ones(3,dtype=np.float32);center=np.zeros(3,dtype=np.float32)
         if name in WHEELS:
             rubber=next(p for p in prim if names[p['material']]=='rubber')
             vv=a(rubber['attributes']['POSITION']);half=(vv.max(0)-vv.min(0))*.5;rad=float((half[1]+half[2])*.5)
             scale[1:]=rad/half[1:]
+            center[1:]=(vv.max(0)+vv.min(0))[1:]*.5;wheel_centers[name]=center
             radii[name]={'before_mm':round(float(abs(half[1]-half[2]))*1000,3),'radius_m':round(rad,6)}
         for idx,p in enumerate(prim):
             mat=names[p['material']];v=a(p['attributes']['POSITION']);n=a(p['attributes']['NORMAL']);t=a(p['indices']).reshape(-1,3)
             if name in WHEELS:
-                v=v*scale;n=n/scale;n/=np.linalg.norm(n,axis=1,keepdims=True)
+                v=(v-center)*scale;n=n/scale;n/=np.linalg.norm(n,axis=1,keepdims=True)
             if name in WHEELS and mat=='wheel_metal':
                 profile=PROFILES[out.stem][0 if name in ('wheel_FL','wheel_FR') else 1]
                 for m,(rv,rn,rt) in closed_rim(v,1 if trans[0]>0 else -1,profile,out.stem,0 if name in ("wheel_FL","wheel_FR") else 1).items():add(name,m,rv,rn,rt)
@@ -63,6 +64,7 @@ def generate(path,out,variant=None):
                 add(name,mat,v,n,t[~mask]);continue
             add(name,mat,v,n,t)
     pivots={name:np.asarray(n.get('translation',[0,0,0]),dtype=np.float32) for name,n in nodes.items()}
+    for name,center in wheel_centers.items():pivots[name]+=center
     sec=np.concatenate([v[t.ravel()] for (g,mat),items in group.items() if g=='rear_secondary' for v,n,t in items])
     lo=sec.min(0);hi=sec.max(0);pivots['rear_secondary']=np.array([(lo[0]+hi[0])*.5,(lo[1]+hi[1])*.5,hi[2]],np.float32)
     assert hi[0]-lo[0]>.95 and hi[2]-lo[2]>.09 and moved>100,(key,lo,hi,moved)
@@ -106,7 +108,7 @@ def generate(path,out,variant=None):
         meshes.append({'name':name,'primitives':prims});newnodes.append({'name':name,'mesh':len(meshes)-1,'translation':pivot.tolist()})
     assert lens.get('light_amber',0)>=10 and lens.get('light_red',0)>=30,(key,lens)
     buf.extend(b'\0'*((-len(buf))%4))
-    output={'asset':{'version':'2.0','generator':'Gridforge rig preparation 0.6.18'},'scene':0,'scenes':[{'nodes':list(range(len(newnodes)))}],'nodes':newnodes,'meshes':meshes,'materials':materials,'accessors':access,'bufferViews':views,'buffers':[{'byteLength':len(buf)}]}
+    output={'asset':{'version':'2.0','generator':'Gridforge rig preparation 0.6.21'},'scene':0,'scenes':[{'nodes':list(range(len(newnodes)))}],'nodes':newnodes,'meshes':meshes,'materials':materials,'accessors':access,'bufferViews':views,'buffers':[{'byteLength':len(buf)}]}
     data=json.dumps(output,separators=(',',':')).encode();data+=b' '*((-len(data))%4);out.write_bytes(struct.pack('<4sII',b'glTF',2,12+8+len(data)+8+len(buf))+struct.pack('<I4s',len(data),b'JSON')+data+struct.pack('<I4s',len(buf),b'BIN\0')+buf)
     print(key,'round tyre geometry',radii,'moving middle blade triangles',moved,'lens',lens,flush=True)
     return dict(model=out.stem,base=path.stem,variant=variant is not None,source_sha256=sha,triangles=tris,wheels=radii,middle_triangles=moved,lenses=lens)

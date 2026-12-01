@@ -121,7 +121,7 @@ public static class VehicleMotion {
         float forward=centerTravel-yawRadians*lateral,side=yawRadians*longitudinal;
         return (float)Math.Sqrt(forward*forward+side*side);
     }
-    public static float UprightTravel(float residual,bool kerb)=>kerb?RaceSim.clamp(residual,-.022f,.022f):0;
+    public static float UprightTravel(float residual,bool kerb)=>kerb?RaceSim.clamp(residual,-.012f,.012f):0;
     public static float SpinByTravel(float previous,float travel,float radius)=>
         WrapAngle(previous+Math.Max(0,travel)/Math.Max(.1f,radius)*RadToDeg);
 }

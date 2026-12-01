@@ -30,40 +30,24 @@ public static class WheelMarkings {
         var r=obj.AddComponent<MeshRenderer>();r.sharedMaterial=material;r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;
         var block=new MaterialPropertyBlock();block.SetColor("_Color",new Color(.009f,.011f,.014f));r.SetPropertyBlock(block);r.enabled=false;return r;
     }
+    // The actual outer-facing rubber triangles, translated outward by just
+    // 1.2mm. The shader calculates polar coordinates from the local geometry;
+    // no interpolated ring crosses inside a curved tyre or slips at a UV seam.
     public static MeshRenderer AttachSidewall(string model,Transform sourceWheel){
-        var p=Get(model,sourceWheel.name);string key=model+"/"+sourceWheel.name+"/print";
-        if(p.sidewall==null||p.sidewall.Length!=144*2*3)throw new InvalidOperationException("Missing fitted tyre print "+key);
+        var p=Get(model,sourceWheel.name);string key=model+"/"+sourceWheel.name+"/surface";
+        if(p.sidewall==null||p.sidewall.Length<2000||p.sidewall.Length%9!=0)throw new InvalidOperationException("Missing actual rubber sidewall "+key);
         if(!meshes.TryGetValue(key,out var mesh)){
-            int seg=144;var v=new Vector3[(seg+1)*2];var n=new Vector3[v.Length];var uv=new Vector2[v.Length];var tris=new int[seg*6];
-            for(int i=0;i<=seg;i++)for(int j=0;j<2;j++){
-                int q=(i%seg)*2+j,k=i*2+j;v[k]=new Vector3(p.sidewall[q*3],p.sidewall[q*3+1],p.sidewall[q*3+2]);
-                n[k]=Vector3.right*Mathf.Sign(v[k].x);uv[k]=new Vector2(v[k].x<0?1-i/(float)seg:i/(float)seg,j);
+            int n=p.sidewall.Length/3;var vertices=new Vector3[n];var normals=new Vector3[n];var uv=new Vector2[n];var triangles=new int[n];
+            for(int i=0;i<n;i++){
+                vertices[i]=new Vector3(p.sidewall[i*3],p.sidewall[i*3+1],p.sidewall[i*3+2]);
+                uv[i]=new Vector2(vertices[i].y/p.radius,vertices[i].z/p.radius);
+                normals[i]=Vector3.right*Mathf.Sign(vertices[i].x);triangles[i]=i;
             }
-            for(int i=0;i<seg;i++){int a=i*2,b=a+2,c=a+3,d=a+1,k=i*6;tris[k]=a;tris[k+1]=b;tris[k+2]=c;tris[k+3]=a;tris[k+4]=c;tris[k+5]=d;}
-            mesh=new Mesh{name=key};mesh.vertices=v;mesh.normals=n;mesh.uv=uv;mesh.triangles=tris;mesh.RecalculateBounds();meshes[key]=mesh;
+            mesh=new Mesh{name=key};mesh.vertices=vertices;mesh.normals=normals;mesh.uv=uv;mesh.triangles=triangles;mesh.RecalculateBounds();meshes[key]=mesh;
         }
         if(!sidewallMaterial){sidewallMaterial=Resources.Load<Material>("Gridforge/TyreSidewall");if(!sidewallMaterial)throw new InvalidOperationException("Tyre print material missing");}
-        var obj=new GameObject("Fitted compound text and shoulder checks");obj.transform.SetParent(sourceWheel,false);
+        var obj=new GameObject("Rubber-surface compound ring and lettering");obj.transform.SetParent(sourceWheel,false);
         obj.AddComponent<MeshFilter>().sharedMesh=mesh;var renderer=obj.AddComponent<MeshRenderer>();renderer.sharedMaterial=sidewallMaterial;renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;return renderer;
-    }
-    public static MeshRenderer Attach(string model,Transform sourceWheel){
-        if(data==null){var asset=Resources.Load<TextAsset>("Gridforge/wheel-markings");if(!asset)throw new InvalidOperationException("Missing wheel compound atlas");data=JsonUtility.FromJson<Catalogue>(asset.text);}
-        string key=model+"/"+sourceWheel.name;
-        if(!meshes.TryGetValue(key,out var mesh)){
-            Profile p=Get(model,sourceWheel.name);
-            if(p==null||p.vertices.Length!=96*2*3)throw new InvalidOperationException("Missing fitted wheel "+key);
-            int n=p.vertices.Length/3;var v=new Vector3[n];var normals=new Vector3[n];var tri=new int[n*3];
-            for(int i=0;i<n;i++){v[i]=new Vector3(p.vertices[i*3],p.vertices[i*3+1],p.vertices[i*3+2]);normals[i]=Vector3.right*Mathf.Sign(v[i].x);}
-            for(int i=0;i<n/2;i++){
-                int a=i*2,b=(a+2)%n,c=b+1,d=a+1,j=i*6;
-                if(Vector3.Dot(Vector3.Cross(v[b]-v[a],v[c]-v[a]),normals[a])<0){tri[j]=a;tri[j+1]=c;tri[j+2]=b;tri[j+3]=a;tri[j+4]=d;tri[j+5]=c;}
-                else{tri[j]=a;tri[j+1]=b;tri[j+2]=c;tri[j+3]=a;tri[j+4]=c;tri[j+5]=d;}
-            }
-            mesh=new Mesh{name=key+" fitted compound band"};mesh.vertices=v;mesh.normals=normals;mesh.triangles=tri;mesh.RecalculateBounds();meshes[key]=mesh;
-        }
-        if(!material){var source=Resources.Load<Material>("Gridforge/TyreBand");if(!source)throw new InvalidOperationException("Missing tyre band shader material");material=source;}
-        var obj=new GameObject("Compound sidewall band");obj.transform.SetParent(sourceWheel,false);obj.AddComponent<MeshFilter>().sharedMesh=mesh;
-        var r=obj.AddComponent<MeshRenderer>();r.sharedMaterial=material;r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;return r;
     }
 }
 }

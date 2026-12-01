@@ -34,7 +34,18 @@ def load(path,treads=False):
                     vertices.extend([round(-float(x),6),round(y,6),round(z,6)])
             return vertices
         vertices=fit_sidewall((.785,.830))
-        sidewall=fit_sidewall((.85,.965),144,.0031) if treads else []
+        # Copy the actual visible-facing rubber triangles instead of guessing a
+        # curved sidewall using a loosely fitted annulus. Polar coordinates
+        # are evaluated analytically by the shader; no UV seams or bridging.
+        sidewall=[]
+        if treads:
+            normals=read(prim['attributes']['NORMAL'])[read(prim['indices']).ravel()].reshape(-1,3,3)
+            radial=np.linalg.norm(tri[:,:,1:],axis=2)/radius
+            mask=(side*normals[:,:,0].mean(1)>.03)&(radial.max(1)>.76)&(radial.min(1)<.98)
+            real=tri[mask].copy()
+            real[:,:,0]=-(real[:,:,0]+side*.0012)
+            sidewall=np.round(real.ravel(),6).tolist()
+            assert len(sidewall)>2000, (path,name,len(sidewall))
         # Conform dark visual groove channels to the actual tread surface.
         # These are original material-like overlays, not relief/deformed rubber.
         minx,maxx=float(v[:,0].min()),float(v[:,0].max());mid=(minx+maxx)*.5;half=(maxx-minx)*.5
@@ -78,4 +89,5 @@ if not args.treads:
         for w in m['wheels']:
             for k in ['radius','inter','wet','sidewall']:w.pop(k)
 args.out.write_text(json.dumps(dict(models=models),separators=(',',':'))+'\n')
-print('PASS 20 actual rubber sidewall profiles, 3840 fitted vertices')
+print('PASS 20 actual rubber sidewall profiles; direct surface triangles' if args.treads else 'PASS 20 actual rubber sidewall profiles, 3840 fitted vertices')
+

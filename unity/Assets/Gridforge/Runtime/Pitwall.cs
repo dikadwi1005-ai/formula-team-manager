@@ -345,6 +345,37 @@ public sealed partial class Pitwall : MonoBehaviour {
             raceModeText[i,3].text="NEXT  "+RaceSim.TYRES[c.nextTyre];raceModeText[i,4].text=c.pit==1?"CANCEL BOX":c.pit>=2?"IN PIT":"BOX";
         }
     }
+    int orbitDragId=-1;bool orbitPinching,orbitMouse;
+    void StableCameraGesture(RaceWorld target){
+        if(!target)return;
+        if(target.CameraMode!=5){orbitDragId=-1;orbitPinching=orbitMouse=false;CameraGesture(target);return;}
+        bool OverUi(int id)=>EventSystem.current!=null&&EventSystem.current.IsPointerOverGameObject(id);
+        float sensitivity=170f/Mathf.Max(360,Screen.height);
+        if(Input.touchCount>=2){
+            var a=Input.GetTouch(0);var b=Input.GetTouch(1);
+            if(OverUi(a.fingerId)||OverUi(b.fingerId)){orbitPinching=false;orbitDragId=-1;return;}
+            if(orbitPinching){
+                float current=Vector2.Distance(a.position,b.position);
+                float previous=Vector2.Distance(a.position-a.deltaPosition,b.position-b.deltaPosition);
+                if(current>12&&previous>12)target.AdjustOrbit(0,0,Mathf.Clamp(Mathf.Log(previous/current),-.14f,.14f));
+            }
+            orbitPinching=true;orbitDragId=-1;return;
+        }
+        if(Input.touchCount==1){
+            var t=Input.GetTouch(0);
+            if(orbitPinching){orbitPinching=false;orbitDragId=-1;return;}
+            if(t.phase==TouchPhase.Began)orbitDragId=OverUi(t.fingerId)?-1:t.fingerId;
+            if(t.fingerId==orbitDragId&&t.phase==TouchPhase.Moved)
+                target.AdjustOrbit(Mathf.Clamp(-t.deltaPosition.x*sensitivity,-20,20),Mathf.Clamp(t.deltaPosition.y*sensitivity,-15,15),0);
+            if(t.phase==TouchPhase.Ended||t.phase==TouchPhase.Canceled)orbitDragId=-1;
+            return;
+        }
+        orbitDragId=-1;orbitPinching=false;
+        if(Input.GetMouseButtonDown(0))orbitMouse=EventSystem.current==null||!EventSystem.current.IsPointerOverGameObject();
+        if(Input.GetMouseButtonUp(0))orbitMouse=false;
+        if(orbitMouse&&Input.GetMouseButton(0))target.AdjustOrbit(-Input.GetAxis("Mouse X")*4,Input.GetAxis("Mouse Y")*4,0);
+        if(Input.mouseScrollDelta.y!=0&&(EventSystem.current==null||!EventSystem.current.IsPointerOverGameObject()))target.AdjustOrbit(0,0,-Input.mouseScrollDelta.y*.10f);
+    }
     void Update(){if(safe==null)return;if(previousWidth!=Screen.width||previousHeight!=Screen.height||lastSafeArea!=Screen.safeArea)Fit();float dt=Time.unscaledDeltaTime;if(race==null&&managedClock==null)TickUpdateChannel(dt);frameMs[frameCursor]=dt*1000;frameCursor=(frameCursor+1)%frameMs.Length;frameCount=Math.Min(frameCount+1,frameMs.Length);
         if(Input.GetKeyDown(KeyCode.Escape)&&!simulating){
             if(pauseOverlay&&livePause){ResumeCurrent();return;}
@@ -355,11 +386,11 @@ public sealed partial class Pitwall : MonoBehaviour {
         if(weekendFlow!=null&&weekendFlow.Active!=null&&managedClock!=null){
             var active=weekendFlow.Active;managedAccum+=Math.Min(dt,.25f)*managedSpeed;
             int sessionSteps=0;while(managedAccum>=WeekendFlow.Session.Step&&!active.Finished&&sessionSteps<128){active.AdvanceTick();managedAccum-=WeekendFlow.Session.Step;sessionSteps++;}
-            CameraGesture(sessionWorld);UpdateManagedWorld();managedRefresh+=dt;if(managedRefresh>=.25f){managedRefresh=0;RefreshManaged();}
+            StableCameraGesture(sessionWorld);UpdateManagedWorld();managedRefresh+=dt;if(managedRefresh>=.25f){managedRefresh=0;RefreshManaged();}
         }
         if(startingRace||race==null||!world||!world.Ready||recorded)return;
         if(introTime>=0){introTime+=dt;world.Opening(Mathf.Clamp01(introTime/9f));if(introTime>=9)FinishOpening();return;}
-        CameraGesture(world);
+        StableCameraGesture(world);
         if(formation!=null){
             if(lightTime>=0){world.UpdateWorld(1);UpdateLights(dt);return;}
             accum+=Math.Min(dt,.25f)*speed;int formationTicks=0;

@@ -37,8 +37,8 @@
     "stepM": 100
   },
   "budget": {
-    "maxNewTriangles": 39000,
-    "maxNewBatches": 96
+    "maxNewTriangles": 41000,
+    "maxNewBatches": 99
   },
   "service": {
     "footprints": [
@@ -137,3 +137,4 @@
     461
   ]
 }
+

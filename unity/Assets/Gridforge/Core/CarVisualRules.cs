@@ -49,9 +49,10 @@ public static class CarVisualRules {
 /// <summary>Device-independent orbit gesture and bounded camera settings.</summary>
 public sealed class OrbitView {
     public float yaw=155,pitch=17,distance=11;
-    public void Reset(){yaw=155;pitch=17;distance=11;}
+    public void Reset(float carHeading=0){yaw=VehicleMotion.WrapAngle(155+carHeading);pitch=22;distance=11;}
     public void Rotate(float horizontal,float vertical){yaw=VehicleMotion.WrapAngle(yaw+horizontal);pitch=RaceSim.clamp(pitch+vertical,7,78);}
     public void Zoom(float logarithmic){distance=RaceSim.clamp(distance*(float)Math.Exp(logarithmic),6.1f,48);}
     public Point3 Offset(){float y=yaw/VehicleMotion.RadToDeg,p=pitch/VehicleMotion.RadToDeg;float h=distance*(float)Math.Cos(p);return new Point3((float)Math.Sin(y)*h,distance*(float)Math.Sin(p),(float)Math.Cos(y)*h);}
 }
 }
+

@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from bahrain_orientation import Relief, gltf_xyz, gltf_to_source
-from bahrain_access_roads import build_access_roads
+from bahrain_access_roads import build_access_roads, SurfaceIndex
 from bahrain_parking import build_parking
 
 CONFIG=json.loads((Path(__file__).resolve().parents[2]/"assets/data/bahrain-architecture.json").read_text())
@@ -34,6 +34,7 @@ PALETTE={
     "ParkingPaint":([.68,.66,.61],0,.88,None),
     "ServiceWall":([.58,.53,.45],0,.87,None),
     "ServiceRoof":([.39,.40,.38],0,.84,None),
+    "MarshalOrange":([.89,.24,.028],0,.77,None),
     "ServiceDoor":([.10,.14,.16],.1,.55,None),
 }
 
@@ -371,6 +372,14 @@ class Architecture:
             s.box(zone,"BlueGlass" if i%4 else "WarmGlass",a+.45,b-.45,f1+.55,f2-.52,z0+.6,z0+.77)
             s.box(zone,"BlackFrame",a+.3,a+.45,f1+.55,f2-.52,z0+.52,z0+.79)
             s.box(zone,"WhiteSteel",a+.5,b-.5,f1+.2,f1+.36,z0-1.2,z0+.2)
+        # Hospitality guests at the actual upper pit balcony (one group per 3
+        # garage bays). Keep behind the parapet, not on the track or pit lane.
+        for i in range(0,cfg["garages"],3):
+            center=x0+(i+.5)*bay
+            for j in range(4):
+                px=center+(j-1.5)*.53;pz=z0-.53
+                s.box("PitComplex","WhiteSteel" if (i+j)%3 else "BlackFrame",px-.18,px+.18,f1+.36,f1+1.11,pz-.16,pz+.16)
+                s.box("PitComplex","Limestone",px-.115,px+.115,f1+1.11,f1+1.35,pz-.11,pz+.11)
         for a in np.arange(x0,x1-.2,cfg["canopyBayM"]):
             b=min(a+cfg["canopyBayM"],x1)
             s.membrane(zone,a,b,z0-1.8,z1+.1,f2+.35,2.9)
@@ -487,6 +496,69 @@ class Architecture:
         asphalt=len(glb.doc['materials']);glb.doc['materials'].append(road_mat)
         access=build_access_roads(self,s,self.map_data,occupied,asphalt,CONFIG['access'])
         parking=build_parking(self,s,self.map_data,occupied,asphalt,CONFIG['parkingRoadIndices'])
+        # Race-weekend detail only on verified unpaved terrain, outside every mapped
+        # building, access road, pavement and runoff. The desert outside the venue
+        # remains desert. Posts are original plausible temporary event fixtures.
+        sand,paved=SurfaceIndex(),SurfaceIndex()
+        for obj in self.source_objects:
+            tex=(obj['tex'] or '').lower()
+            index=sand if tex=='desertsand.png' else paved if any(t in tex for t in ('asphalt','runoff','curb','concrete','concdal')) else None
+            if index is None:continue
+            verts=obj['v']-self.origin
+            for _,_,refs in obj['faces']:
+                for j in range(1,len(refs)-1):
+                    index.add(verts[[refs[k][0] for k in (0,j,j+1)]])
+        segments=[]
+        for width,x,y,xx,yy in self.map_data['roads']:
+            a,b=self.transform(np.array([[x,-y],[xx,-yy]]));segments.append((a,b,width))
+        def event_site(p,half):
+            lo=p-half;hi=p+half
+            if paved.overlaps(lo-1,hi+1) or any(np.all(hi>=a-2) and np.all(lo<=b+2) for a,b in occupied):return None
+            q=np.array([lo,[hi[0],lo[1]],hi,[lo[0],hi[1]],p])
+            if s.min_clearance(q[:4])<20:return None
+            for a,b,width in segments:
+                u=b-a;v=np.dot(p-a,u)/max(.0001,np.dot(u,u))
+                if np.linalg.norm(p-a-np.clip(v,0,1)*u)<width*.5+half*1.42+9:return None
+            if len(self.existing_palms) and np.min(np.linalg.norm(self.existing_palms-p,axis=1))<half+3:return None
+            h=[sand.height(v) for v in q]
+            if any(v is None for v in h) or max(h)-min(h)>.65:return None
+            return max(h)
+        posts=0
+        # One safe site per physical section, away from the pit exit and track.
+        count=len(s.road)
+        for k in range(20):
+            i=int((k+.45)*count/20)%count;center=s.road[i]
+            tangent=s.road[(i+3)%count]-s.road[(i-3)%count];tangent/=max(.001,np.linalg.norm(tangent));normal=np.array([-tangent[1],tangent[0]])
+            for distance in (25,33,42,53,65):
+                for side in (-1,1):
+                    p=center+normal*distance*side;gy=event_site(p,2.7)
+                    if gy is None:continue
+                    x,z=p;y=gy;zone="EventPost"
+                    # Raised marshal shelter, broad sunshade, equipment cabinet,
+                    # and two clearly readable original orange-clad marshal silhouettes.
+                    s.box(zone,"ServiceWall",x-1.65,x+1.65,y-.28,y+.22,z-1.4,z+1.4)
+                    for dx in (-1.4,1.4):
+                        for dz in (-1.1,1.1):s.box(zone,"WhiteSteel",x+dx-.065,x+dx+.065,y+.15,y+2.35,z+dz-.065,z+dz+.065)
+                    s.box(zone,"WhiteSteel",x-1.88,x+1.88,y+2.32,y+2.54,z-1.66,z+1.66)
+                    s.box(zone,"ServiceWall",x+.75,x+1.34,y+.22,y+1.25,z+.55,z+1.13)
+                    for dx in (-.7,.38):
+                        s.box(zone,"MarshalOrange",x+dx-.20,x+dx+.20,y+.72,y+1.50,z-.20,z+.20)
+                        s.box(zone,"ServiceWall",x+dx-.12,x+dx+.12,y+1.50,y+1.73,z-.12,z+.12)
+                        for leg in (-.10,.10):s.box(zone,"ServiceWall",x+dx+leg-.07,x+dx+leg+.07,y+.20,y+.74,z-.09,z+.09)
+                    occupied.append((p-3,p+3));posts+=1;break
+                else:continue
+                break
+        # Real mapped date palms around the active circuit perimeter and public
+        # access frontage (not randomly placed greenery across sand dunes).
+        extra_palms=0
+        for i,p in enumerate(trees):
+            if extra_palms>=38:break
+            if math.hypot(*(p-[cx,cz]))<82:continue
+            if np.min(np.linalg.norm(s.road-p,axis=1))>125:continue
+            gy=event_site(p,1.45)
+            if gy is None:continue
+            s.palm("TowerLandscape",*([p[0],gy,p[1],i]));occupied.append((p-2.5,p+2.5));extra_palms+=1
+        print("Race-weekend service posts",posts,"mapped perimeter palms",extra_palms)
         # Continuous desert surround starts at the exact authored terrain perimeter.
         # Only outside the authored ground is extended; no fabricated road or venue buildings.
         vv=np.concatenate([o["v"]-self.origin for o in self.terrain])
@@ -505,4 +577,5 @@ class Architecture:
                     detailed_garage_bays=cfg["garages"],tower_floors=t["floors"],tower_center_unity_m=[round(cz,2),round(cx,2)],tower_footprint_radius_m=round(radius,2),
                     tower_footprint_index=t["footprintIndex"],tower_ground_y_m=round(ground+float(self.relief.height([cx,cz])),2),mapped_tower_palms=palms,paddock_footprints=added,mapped_auxiliary_footprints=services,source_poles=len(self.poles),source_lamp_faces=self.lamp_faces,
                     source_roof_faces=self.roof_faces,source_pit_objects_replaced=len(self.removed),geographic_fit_rms_m=round(self.fit,2),
-                    source_pit_triangles_removed=self.removed_faces,**access,**parking)
+                    source_pit_triangles_removed=self.removed_faces,event_marshal_posts=posts,mapped_perimeter_palms=extra_palms,**access,**parking)
+

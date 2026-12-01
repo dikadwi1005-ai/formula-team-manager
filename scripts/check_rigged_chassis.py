@@ -23,7 +23,15 @@ for key in MODELS:
     pp={w['name']:w for w in profiles[key+'_active']['wheels']}
     for w in WHEELS:
         p=primitive(w,'rubber')[0];v=a(p['attributes']['POSITION']);sizes=np.ptp(v,axis=0);assert abs(sizes[1]-sizes[2])<.00015,(key,w,sizes)
-        assert abs(((v.max(0)+v.min(0))*.5)[1])<.0003
-        q=pp[w];assert len(q['vertices'])==576 and len(q['sidewall'])==864 and len(q['inter'])>4000 and len(q['wet'])>8000
+        assert np.max(abs(((v.max(0)+v.min(0))*.5)[1:]))<.00002
+        q=pp[w];assert len(q['vertices'])==576 and len(q['sidewall'])>2000 and len(q['sidewall'])%9==0 and len(q['inter'])>4000 and len(q['wet'])>8000
+        # Every print triangle must be a real tyre face, not a free-floating
+        # approximation. Undo the deliberate 1.2mm offset and X reflection.
+        side=np.sign(ns[w]['translation'][0]);overlay=np.asarray(q['sidewall']).reshape(-1,3)
+        overlay[:,0]=-overlay[:,0]-side*.0012
+        # Quantized nearest vertex distances: exact copied surface to <= 2 um.
+        from scipy.spatial import cKDTree
+        assert cKDTree(v).query(overlay)[0].max()<.000002,(key,w)
     print('PASS',key,'five functioning safety lenses, concentric tyre axes, 2 movable rear panels, opaque two-sided imported meshes, fitted wet/inter grooves')
 print('PASS all 5 generated chassis and 20 wheel profiles')
+
