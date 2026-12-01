@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-12-01T00:52:19.369Z",
+  "asOf": "2026-12-01T00:54:29.509Z",
   "source": "snapshot",
   "repo": "dikadwi1005-ai/formula-team-manager",
   "run": {
@@ -182,9 +182,9 @@
   ],
   "inventory": [],
   "tests": {
-    "passed": 45,
-    "total": 45,
-    "source": "Regression C# pada build migrasi"
+    "passed": 68,
+    "total": 68,
+    "source": "Regression C# Bahrain · run 46548790830 (c26eb50)"
   },
   "features": [
     {
@@ -192,7 +192,7 @@
       "group": "Race",
       "name": "Pace, mobil, bahan bakar, setup, cuaca",
       "status": "PARTIAL",
-      "remaining": "Bahrain: jalur 2 m dan profil braking/acceleration diterapkan; menunggu CI dan pengujian perangkat"
+      "remaining": "Bahrain: jalur 2 m dan braking/acceleration lulus regression; geometri lokal dan device QA belum"
     },
     {
       "id": "R2",
@@ -206,7 +206,7 @@
       "group": "Race",
       "name": "Overtaking dan defending",
       "status": "PARTIAL",
-      "remaining": "Bahrain: pemilihan koridor dan lane motion diterapkan; fisika collision dan kalibrasi duel belum selesai"
+      "remaining": "Bahrain: koridor AI dan gerakan mobil lulus test kontinu/deterministik; collision, duel dan 100 seed belum"
     },
     {
       "id": "R4",

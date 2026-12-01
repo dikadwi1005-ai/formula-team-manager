@@ -14,9 +14,11 @@ Existing Bahrain data: 5,412 m nominal, 902 centerline vertices (horizontal segm
 
 ## Verification
 `dotnet run --project unity/CoreTests/Gridforge.CoreTests.csproj -- assets`
-Existing 45 checks unchanged plus 23 focused checks: arc sampling, curvature energy, edge bounds, seam, speed envelope, Bahrain-only rollout; 22/24 cars dry/wet 12-lap finish, continuity, determinism, pit/boost/weather. Tests are implemented; actual pass status requires CI evidence.
+Existing 45 checks unchanged plus 23 focused checks: arc sampling, curvature energy, edge bounds, seam, speed envelope, Bahrain-only rollout; 22/24 cars dry/wet 12-lap finish, continuity, determinism, pit/boost/weather. **Verified: 68/68 PASS**, GitHub Actions [core job 142306425189](https://github.com/dikadwi1005-ai/formula-team-manager/actions/runs/46548790830/job/142306425189), commit `c26eb5074414d49c448ac004c75183042b281793`; Android artifact still building.
 On POCO F3: select Bahrain, 22 and 24 cars, replay start, T1 traffic, long straights, tight corners and pit transitions at 1x/2x/4x, all cameras; enable profiler and record 20 min/preset. Check overlap, visual line, brake/accel, wheel and active aero.
 Remaining: independently verified widths, actual geometry/pit routes, separate wet line, physical collision/incident model, advanced pit & weather, 100 seeds per grid full distance, authored landmarks, device metrics and owner sign-off. Do not advance venue.
 
 ## Performance budget (estimates, not measurements)
 At ~2,706 samples persistent geometry/line storage ~106 KiB (temporary build arrays ~170 KiB during loading). No newly allocated objects in the active race-loop paths; existing event strings still allocate. Added traffic queries O(N²), 24 cars; target additional simulation <=0.5 ms per 0.1-s tick, extra orientation <=0.3 ms/frame, zero extra draw calls. Verify in existing profiler and sustained device test; no 60 FPS certification yet.
+
+Independent numerical replay of the algorithm on the repository track (JavaScript double precision, not the C# runtime): measured source horizontal arc length 5410.17 m; candidate line 5347.09 m; sampled curvature-energy ratio 0.96650; maximum offset slope 0.2061; speed cap range 20.58–94 m/s; braking/acceleration bounds met. This verifies the calculation only, not real-world lap times, geometry or 60 FPS.
