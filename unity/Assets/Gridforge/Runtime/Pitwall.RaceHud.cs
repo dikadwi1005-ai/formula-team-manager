@@ -12,9 +12,10 @@ public sealed partial class Pitwall {
     bool overlayVisible=true,onboardHudOverride;int managementSeat=-1;float radioUntil,fastestUntil;string lastHudRadio="";int lastRadioVersion=-1,lastFastest=-1;float lastFastestTime=float.PositiveInfinity;RaceControl.Event lastControlEvent;GameObject radioRoot,fastestRoot;Text radioHeader,fastestName,fastestTime;Text[] driverChip=new Text[2];
     readonly List<GameObject> optionalHudControls=new List<GameObject>();
     Image[] chipTyreFill=new Image[2],chipErsFill=new Image[2];Text[] chipTelemetry=new Text[2];bool mapVisible;
-    RaceWorld hudWorld;CommentaryDirector commentary;GameObject commentaryRoot;Text commentaryText;float commentaryUntil;
+    SessionTrackGraphic raceMap;RaceWorld hudWorld;CommentaryDirector commentary;GameObject commentaryRoot;Text commentaryText;float commentaryUntil;
     static readonly string[] compactCameraNames={"TV","CHASE","ONBOARD","HELI","REAR WING","ORBIT","REAR VIEW","FRONT","LEFT NOSE","RIGHT NOSE","HELMET CAM"};
     void ResetCompactHud(RaceWorld target){
+        CancelCameraEdit();raceMap=null;
         hudWorld=target;overlayVisible=true;onboardHudOverride=false;optionalHudControls.Clear();mapVisible=false;chipTyreFill=new Image[2];chipErsFill=new Image[2];chipTelemetry=new Text[2];managementSeat=-1;hudPopup=null;compactMapRoot=null;
         raceTowerRoot=sessionTowerRoot=null;sessionText=weatherText=profileText=null;managementPanels=new GameObject[2];managementTabs=new Button[2];
         compactSpeedText=compactCameraText=compactHudText=null;commentaryRoot=null;commentaryText=null;commentary=null;commentaryUntil=0;radioRoot=fastestRoot=null;radioText=radioHeader=fastestName=fastestTime=null;driverChip=new Text[2];lastRadioVersion=-1;lastControlEvent=null;lastFastest=-1;lastFastestTime=float.PositiveInfinity;radioUntil=fastestUntil=0;lastHudRadio="";
@@ -24,10 +25,19 @@ public sealed partial class Pitwall {
         var im=b.GetComponent<Image>();im.color=selected?new Color(.47f,.12f,.16f,.94f):new Color(.055f,.064f,.082f,.73f);
         var t=ButtonText(b);t.fontSize=textSize;t.color=White;if(menuBold)t.font=menuBold;return b;
     }
-    void CloseHudPopup(){if(hudPopup){hudPopup.SetActive(false);Destroy(hudPopup);}hudPopup=null;}
+    void CloseHudPopup(){CancelCameraEdit();if(hudPopup){hudPopup.SetActive(false);Destroy(hudPopup);}hudPopup=null;}
     RectTransform HudPopup(string name,float x,float y,float w,float h){
         CloseHudPopup();var panel=Block(screen,x,y,w,h,new Color(.025f,.031f,.042f,.97f));hudPopup=panel.gameObject;panel.SetAsLastSibling();return panel;
     }
+    void BuildLiveRaceMap(){
+        if(race==null)return;
+        var panel=Block(screen,1324,66,258,170,new Color(.035f,.052f,.075f,.74f));compactMapRoot=panel.gameObject;
+        Label(panel,"LIVE CIRCUIT",42,16,1516,130,15,White,TextAnchor.MiddleCenter);
+        var rect=Rect(panel,"Race map geometry",25,160,1550,710);
+        raceMap=rect.gameObject.AddComponent<SessionTrackGraphic>();raceMap.raycastTarget=false;raceMap.BindRace(race);
+        mapVisible=false;compactMapRoot.SetActive(false);
+    }
+    void RefreshLiveRaceMap(){if(raceMap&&raceMap.gameObject.activeInHierarchy)raceMap.SetVerticesDirty();}
     void CompactControls(RaceWorld target,Func<int> rate,Action<int> setRate,int[] rates,bool allowQuit){
         // Only four small controls, in the corner. All choices open on demand.
         compactSpeedText=ButtonText(HudButton(screen,"1×",1212,12,93,48,()=>{
@@ -39,13 +49,14 @@ public sealed partial class Pitwall {
         }));
         compactCameraText=ButtonText(HudButton(screen,"TV",1312,12,134,48,()=>{
             if(hudPopup&&hudPopup.name=="Camera options"){CloseHudPopup();return;}
-            float cameraPopupHeight=(compactCameraNames.Length+1+(compactMapRoot?1:0))*44+16;
+            float cameraPopupHeight=(compactCameraNames.Length+2+(compactMapRoot?1:0))*44+16;
             var p=HudPopup("Camera options",1228,62,220,cameraPopupHeight);p.name="Camera options";
             for(int i=0;i<compactCameraNames.Length;i++){int mode=i;HudButton(p,compactCameraNames[i],45,(i*44+6)*H/cameraPopupHeight,1510,40*H/cameraPopupHeight,()=>{
                 target.SelectCamera(mode);onboardHudOverride=false;managementSeat=-1;CloseHudPopup();UpdateCameraText(target);
             },mode==target.CameraMode,17);}
             HudButton(p,"RESET ORBIT",45,(compactCameraNames.Length*44+6)*H/cameraPopupHeight,1510,40*H/cameraPopupHeight,()=>{target.ResetOrbit();CloseHudPopup();UpdateCameraText(target);},false,15);
-            if(compactMapRoot)HudButton(p,mapVisible?"HIDE MAP":"SHOW MAP",45,((compactCameraNames.Length+1)*44+6)*H/cameraPopupHeight,1510,44*H/cameraPopupHeight,()=>{
+            HudButton(p,"EDIT ONBOARD",45,((compactCameraNames.Length+1)*44+6)*H/cameraPopupHeight,1510,40*H/cameraPopupHeight,()=>OpenCameraEditor(target),false,15);
+            if(compactMapRoot)HudButton(p,mapVisible?"HIDE MAP":"SHOW MAP",45,((compactCameraNames.Length+2)*44+6)*H/cameraPopupHeight,1510,44*H/cameraPopupHeight,()=>{
                 mapVisible=!mapVisible;CloseHudPopup();ApplyCompactHud();
             },mapVisible,15);
         }));

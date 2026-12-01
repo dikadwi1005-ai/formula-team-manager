@@ -259,7 +259,7 @@ public sealed partial class Pitwall : MonoBehaviour {
     void FinishOpening(){introTime=-1;FormationPage();world.UpdateWorld(1);}
     void FormationPage(){
         NewPage("FORMATION LAP",track.name,true);ResetCompactHud(world);
-        formationText=Label(screen,"",242,10,940,38,19,White);BuildRaceTower();
+        formationText=Label(screen,"",242,10,940,38,19,White);BuildRaceTower();BuildLiveRaceMap();
         HudButton(screen,"SKIP FORMATION  ›",1232,822,350,56,SkipFormation,false,18);
         CompactControls(world,()=>speed,r=>speed=r,new[]{0,1,4,16},false);RefreshFormation();
     }
@@ -269,7 +269,7 @@ public sealed partial class Pitwall : MonoBehaviour {
     }
     void RefreshFormation(){
         if(formationText&&formation!=null)formationText.text=formation.Stage+"  •  "+(formation.Progress/track.length*100).ToString("0")+"%  /  "+FormatClock((int)formation.Elapsed)+(formation.Progress>track.length-190?"  /  GRID "+formation.CarsSettled+"/"+race.cars.Length:"");
-        RefreshCompactControls(speed);RefreshRaceTower();
+        RefreshCompactControls(speed);RefreshRaceTower();RefreshLiveRaceMap();
     }
     void StartingLightsPage(){
         NewPage("STARTING GRID",track.name,true);ResetCompactHud(world);
@@ -301,7 +301,7 @@ public sealed partial class Pitwall : MonoBehaviour {
         NewPage("RACE CONTROL",track.name,true);ResetCompactHud(world);
         sessionText=Label(screen,"",16,8,580,42,16,White);
         weatherText=Label(screen,"",860,10,328,40,15,White,TextAnchor.MiddleRight);
-        BuildRaceTower();
+        BuildRaceTower();BuildLiveRaceMap();
         driverRead=new Text[2];raceModeText=new Text[2,5];
         for(int i=0;i<2;i++){
             int seat=i;float x=i==0?16:1212;var c=race.cars[roster.playerSlot(i)];
@@ -344,7 +344,7 @@ public sealed partial class Pitwall : MonoBehaviour {
         if(race==null||sessionText==null)return;
         sessionText.text=race.control.label();
         weatherText.text=race.trackTemp.ToString("0")+"°C  /  WET "+(race.wetness*100).ToString("0")+"%";
-        TickRaceMessages();RefreshRaceTower();RefreshCompactControls(speed);
+        TickRaceMessages();RefreshRaceTower();RefreshCompactControls(speed);RefreshLiveRaceMap();
         for(int i=0;i<2;i++){
             var c=race.cars[roster.playerSlot(i)];
             driverRead[i].text="P"+race.rank(c.id)+"   "+RaceSim.TYRE_LETTERS[c.tyre]+" "+c.wear.ToString("0")+"%   •   ERS "+c.energy.ToString("0")+"%   •   "+race.fuelDelta(c).ToString("+0.0;-0.0")+" L";

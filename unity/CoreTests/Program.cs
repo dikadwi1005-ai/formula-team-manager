@@ -15,6 +15,12 @@ static class Program {
     try{yield return null;yield return "grid";if(fail)throw new InvalidOperationException("model missing");yield return "camera";}finally{onDispose();}
  }
  static void MotionChecks(){
+    var calibration=CameraCalibration.Default;
+    Check(calibration.side==0&&calibration.stabilization==1&&Math.Abs(calibration.pitchDamp-.68f)<.001f&&calibration.Lens(62)==62,"default camera preserves existing team optics");
+    var adjusted=calibration.Change(0,9).Change(3,-90).Change(6,90).Change(9,float.NaN);
+    Check(adjusted.side==.25f&&adjusted.pitch==-18&&adjusted.Lens(75)==85&&adjusted.yawDamp==0,"camera editor bounds and non-finite recovery");
+    Check(CameraCalibration.Key("team-ferrari",2)!=CameraCalibration.Key("team-ferrari",8)&&CameraCalibration.Key("team-ferrari",2)!=CameraCalibration.Key("team-mclaren",2),"team and camera settings independent");
+
     var pitStart=PitServiceMotion.At(0);var pitWork=PitServiceMotion.At(.46f);var pitEnd=PitServiceMotion.At(1);
     Check(pitStart.approach==0&&pitStart.work==0&&pitWork.approach>.99f&&pitWork.work>.99f&&pitWork.swap>0&&pitWork.swap<1&&pitEnd.clear==1&&pitEnd.lift==0,"pit service presentation phases and release");
     Check(Math.Abs(PitServiceMotion.Progress(1.5f,3)-.5f)<.001f&&PitServiceMotion.Progress(-1,3)==1&&PitServiceMotion.Progress(9,3)==0,"pit animation follows actual stop clock");

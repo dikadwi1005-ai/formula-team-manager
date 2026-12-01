@@ -171,6 +171,15 @@ public static class RaceStartupCheck {
                     }
                     world.CycleCamera();
                 }
+                // Editor preview must move the real local mount, not just a UI number.
+                world.SelectCamera(2);world.UpdateWorld(1);
+                var teamKey=roster.slotTeam(roster.playerSlot(0)/2).id;var originalCalibration=world.GetCameraCalibration(teamKey,2);
+                var baseMount=world.Rig(roster.playerSlot(0)).root.InverseTransformPoint(camera.transform.position);
+                world.PreviewCamera(teamKey,2,originalCalibration.Change(0,originalCalibration.side+.10f).Change(6,6));
+                world.UpdateWorld(1);var changedMount=world.Rig(roster.playerSlot(0)).root.InverseTransformPoint(camera.transform.position);
+                Require(Mathf.Abs((changedMount.x-baseMount.x)-.10f)<.003f&&Mathf.Abs(camera.fieldOfView-profile.Lens(look.camera.onboardFov)-6)<.01f,"camera calibration did not affect real mount and lens");
+                world.PreviewCamera(teamKey,2,originalCalibration);world.UpdateWorld(1);
+                Require(Vector3.Distance(baseMount,world.Rig(roster.playerSlot(0)).root.InverseTransformPoint(camera.transform.position))<.003f,"cancel camera calibration did not restore mount");
                 world.ResetOrbit();world.UpdateWorld(1);var origin=camera.transform.position;
                 world.AdjustOrbit(100,10,-.7f);world.UpdateWorld(1);Require(world.CameraName=="FREE ORBIT"&&Vector3.Distance(origin,camera.transform.position)>.2f,"orbit control did not change camera");
                 Require(Vector3.Distance(camera.transform.position,world.Rig(roster.playerSlot(0)).root.position)>5.5f,"exterior camera entered chassis");

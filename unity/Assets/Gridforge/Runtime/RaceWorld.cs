@@ -14,6 +14,12 @@ public sealed class RaceWorld : MonoBehaviour {
     BahrainLook bahrainLook;Material skyMaterial;Skybox skybox;MaterialPropertyBlock wetBlock;float lastWet=-1;
     public bool BahrainVisualActive=>bahrainLook!=null&&skyMaterial;
     public int AuthoredPavementSlots=>authoredPavement.Count;
+    readonly CameraCalibrationStore cameraCalibration=new CameraCalibrationStore();
+    public string FocusedTeam=>race==null||focus<0||focus>=race.cars.Length?null:race.roster.slotTeam(focus/2).id;
+    public string FocusedTeamName=>race==null||focus<0||focus>=race.cars.Length?"":race.roster.slotTeam(focus/2).name;
+    public CameraCalibration GetCameraCalibration(string team,int mode)=>cameraCalibration.Get(team,mode);
+    public void PreviewCamera(string team,int mode,CameraCalibration c){cameraCalibration.Preview(team,mode,c);if(team==FocusedTeam&&mode==CameraMode)snap=true;}
+    public void SaveCameraCalibration(string team,int mode)=>cameraCalibration.Save(team,mode);
     readonly OrbitView orbit=new OrbitView();const int CameraObstacleLayer=29;
     PitServiceVisual pitService;EngineAudio engineAudio;bool launchAudio;int[] previousAudioPit;float[] previousHazard;int focus,cameraMode;bool snap=true,daylight;float snapshotDuration=.05f;
     public int SpawnedCars { get; private set; }
@@ -345,6 +351,7 @@ public sealed class RaceWorld : MonoBehaviour {
         Vector3 p;float dt=Mathf.Max(.001f,Time.unscaledDeltaTime);shotAge+=dt;
         bool cut=snap;
         bool onboard=BroadcastHudLayout.IsOnboard(cameraMode);
+        CameraCalibration calibration=onboard?cameraCalibration.Get(FocusedTeam,cameraMode):CameraCalibration.Default;
         var profile=TeamCameraProfile.For(race.roster.slotTeam(focus/2).id);
         if(cameraMode==0&&pitService!=null&&pitService.Active){
             p=target+right*(-track.pitSide)*7.6f+forward*2.1f+Vector3.up*3.1f;
@@ -358,12 +365,16 @@ public sealed class RaceWorld : MonoBehaviour {
             float side=nose?(cameraMode==8?-profile.noseWidth:profile.noseWidth):profile.side;
             p=cameraMode==10?rigs[focus].DriverHelmet.TransformPoint(new Vector3(0,.025f,.215f)):car.TransformPoint(reverse?new Vector3(profile.side,profile.rearHeight,-profile.rearBack):
                 nose?new Vector3(side,profile.noseHeight,profile.noseForward):new Vector3(side,baseHeight+profile.height,-baseBack-profile.back));
+            p+=car.TransformVector(new Vector3(calibration.side,calibration.height,calibration.forward));
+            // Optional measured suspension deflection, not a fabricated vibrating camera.
+            float ride=(visualSuspension[focus,0]+visualSuspension[focus,1]-visualSuspension[focus,2]-visualSuspension[focus,3])*.25f;
+            p+=car.up*Mathf.Clamp(ride*calibration.shake,-.035f,.035f);
             var flat=Vector3.ProjectOnPlane(forward,Vector3.up);
             if(flat.sqrMagnitude<.01f)flat=forward;
-            var optical=Vector3.Slerp(forward,flat.normalized,profile.horizon*.68f);
+            var optical=Vector3.Slerp(forward,flat.normalized,profile.horizon*calibration.stabilization*calibration.pitchDamp);
             if(reverse)optical=-optical;
             target=p+optical*32+Vector3.up*(cameraMode==10?-.80f:reverse?.20f:nose?-1.15f:-2.50f);
-            cam.fieldOfView=profile.Lens(cameraMode==10?74:reverse?75:nose?68:baseFov);
+            cam.fieldOfView=calibration.Lens(profile.Lens(cameraMode==10?74:reverse?75:nose?68:baseFov));
         }else if(bahrainLook!=null){
             var c=bahrainLook.camera;
             switch(cameraMode){
@@ -395,8 +406,17 @@ public sealed class RaceWorld : MonoBehaviour {
         cam.transform.position=p;
         var direction=target-p;
         if(direction.sqrMagnitude>.01f){
-            var aim=Quaternion.LookRotation(direction,onboard?Vector3.Slerp(cars[focus].up,Vector3.up,profile.horizon):Vector3.up);
-            cam.transform.rotation=cut||cameraMode!=0?aim:Quaternion.Slerp(cam.transform.rotation,aim,1-Mathf.Exp(-dt*28f));
+            var aim=Quaternion.LookRotation(direction,onboard?Vector3.Slerp(cars[focus].up,Vector3.up,profile.horizon*calibration.stabilization):Vector3.up);
+            if(onboard){
+                aim*=Quaternion.Euler(calibration.pitch,calibration.yaw,calibration.roll);
+                // Default remains immediate; optional short optical filtering never
+                // interpolates the mount position and never drags the camera away.
+                if(cut||calibration.yawDamp<.001f)cam.transform.rotation=aim;
+                else{
+                    float residual=Mathf.DeltaAngle(aim.eulerAngles.y,cam.transform.eulerAngles.y)*Mathf.Exp(-dt*Mathf.Lerp(35,14,calibration.yawDamp));
+                    cam.transform.rotation=Quaternion.AngleAxis(residual,Vector3.up)*aim;
+                }
+            }else cam.transform.rotation=cut||cameraMode!=0?aim:Quaternion.Slerp(cam.transform.rotation,aim,1-Mathf.Exp(-dt*28f));
         }
         UpdateEngineAudio(timeScale);
         UpdateMirror(dt);snap=false;
