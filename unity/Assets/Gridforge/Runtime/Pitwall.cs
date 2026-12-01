@@ -345,7 +345,7 @@ public sealed partial class Pitwall : MonoBehaviour {
             raceModeText[i,3].text="NEXT  "+RaceSim.TYRES[c.nextTyre];raceModeText[i,4].text=c.pit==1?"CANCEL BOX":c.pit>=2?"IN PIT":"BOX";
         }
     }
-    int orbitDragId=-1;bool orbitPinching,orbitMouse;
+    int orbitDragId=-1;bool orbitPinching; // orbitMouse is shared with Pitwall.CameraInput.cs.
     void StableCameraGesture(RaceWorld target){
         if(!target)return;
         if(target.CameraMode!=5){orbitDragId=-1;orbitPinching=orbitMouse=false;CameraGesture(target);return;}
