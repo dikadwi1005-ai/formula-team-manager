@@ -23,7 +23,9 @@ public sealed class TimingTeamMark : Graphic {
         case 4:Shape(vh,tint,V(.04f,.27f),V(.20f,.74f),V(.64f,.88f),V(.95f,.61f),V(.60f,.36f));Shape(vh,light,V(.32f,.35f),V(.63f,.48f),V(.81f,.8f),V(.49f,.65f));break;
         default:Shape(vh,tint,V(.07f,.16f),V(.07f,.77f),V(.68f,.88f),V(.95f,.51f),V(.65f,.14f));Shape(vh,dark,V(.29f,.36f),V(.29f,.66f),V(.66f,.63f),V(.76f,.50f),V(.62f,.36f));break;
         }
-        if(kind>=6)Shape(vh,light,V(.06f,.04f),V(.94f,.04f),V(.94f,.13f),V(.06f,.13f));
+        // A source-index motif remains stable even when the selected team is remapped.
+        if(kind>=6){Shape(vh,light,V(.06f,.04f),V(.94f,.04f),V(.94f,.13f),V(.06f,.13f));}
+        int motif=kind+1;for(int bit=0;bit<4;bit++)if((motif&(1<<bit))!=0){float x=.09f+bit*.23f;Shape(vh,light,V(x,.89f),V(x+.13f,.89f),V(x+.13f,.98f),V(x,.98f));}
     }
 }
 }

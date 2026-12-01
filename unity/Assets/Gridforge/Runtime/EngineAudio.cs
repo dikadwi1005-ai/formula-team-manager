@@ -56,14 +56,14 @@ public sealed class EngineAudio : MonoBehaviour {
         nextSkid=Time.unscaledTime+2.5f;effects.PlayOneShot(tyre,.14f*Mathf.Clamp01(1-proximity/50f));
     }
     // Only stationary exterior cameras apply full Doppler. Follow/onboard uses relative motion.
-    public void SetCar(int index,string team,float speed,float previous,float dt,float distance,float pan,float radial,bool focused,bool onboard,bool stationary,bool running,bool allowed,float timeScale){
+    public void SetCar(int index,string team,float speed,float previous,float dt,float distance,float pan,float radial,bool focused,bool onboard,bool stationary,bool running,bool allowed,float timeScale,bool formationRev=false){
         if(index<0||index>=MaxVoices||voices[index]==null)return;
         var v=voices[index];v.family=EngineTone.Family(team);
         int gear=EngineTone.GearWithHysteresis(speed,v.requestedGear);v.requestedGear=gear;
-        float rev=launch&&speed<2?EngineTone.LaunchRpm(index,Time.unscaledTime):EngineTone.Rpm(speed,gear);
+        float rev=launch&&speed<2?EngineTone.LaunchRpm(index,Time.unscaledTime):formationRev?EngineTone.LaunchRpm(index,Time.unscaledTime)*.74f:EngineTone.Rpm(speed,gear);
         float doppler=stationary?Mathf.Clamp(343f/(343f+radial),.84f,1.18f):1;
         v.targetRpm=Mathf.Clamp(rev*doppler,3600,13800);v.targetGear=gear;
-        v.targetLoad=launch?.86f:Mathf.Clamp01(.52f+(speed-previous)/Mathf.Max(.04f,dt)*.055f);
+        v.targetLoad=launch?.86f:formationRev?.70f:Mathf.Clamp01(.52f+(speed-previous)/Mathf.Max(.04f,dt)*.055f);
         v.targetExterior=onboard&&focused?0:1;
         v.targetPan=onboard&&focused?0:Mathf.Clamp(pan,-.82f,.82f);
         float attenuation=onboard&&focused?1:1/(1+Mathf.Pow(distance/30f,1.65f));

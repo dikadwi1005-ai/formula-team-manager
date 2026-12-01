@@ -321,7 +321,7 @@ public sealed class RaceWorld : MonoBehaviour {
     public void CycleCamera()=>SelectCamera((cameraMode+1)%CameraNames.Length);
     public void ResetOrbit(){cameraMode=5;orbit.Reset(cars!=null&&focus>=0&&focus<cars.Length?cars[focus].eulerAngles.y:0);snap=true;}
     public void AdjustOrbit(float yaw,float pitch,float zoom){if(cameraMode!=5){cameraMode=5;orbit.Reset(cars!=null&&focus>=0&&focus<cars.Length?cars[focus].eulerAngles.y:0);snap=true;}orbit.Rotate(yaw,pitch);orbit.Zoom(zoom);}
-    static readonly string[] CameraNames={"TRACKSIDE","CHASE","ONBOARD","AERIAL","REAR WING","FREE ORBIT","REAR-FACING ONBOARD","FRONT TRACKING"};public string CameraName=>CameraNames[cameraMode];public int CameraMode=>cameraMode;
+    static readonly string[] CameraNames={"TRACKSIDE","CHASE","ONBOARD","AERIAL","REAR WING","FREE ORBIT","REAR-FACING ONBOARD","FRONT TRACKING","LEFT NOSE","RIGHT NOSE"};public string CameraName=>CameraNames[cameraMode];public int CameraMode=>cameraMode;
     public void SelectCamera(int mode){mode=Mathf.Clamp(mode,0,CameraNames.Length-1);if(mode!=cameraMode){cameraMode=mode;snap=true;shotIndex=int.MinValue;if(mode==5)orbit.Reset(cars!=null&&focus>=0&&focus<cars.Length?cars[focus].eulerAngles.y:0);}}
     bool presentationQueued;float queuedAlpha,queuedScale;
     public void FreezePresentation(){presentationQueued=false;if(engineAudio)engineAudio.Silence();}
@@ -338,20 +338,37 @@ public sealed class RaceWorld : MonoBehaviour {
             var p0=track.lanePoint(track.pitExit-85,track.width*.5f+10);var p1=track.point(track.pitExit+30);
             cam.transform.position=V(p0)+Vector3.up*11;cam.transform.LookAt(V(p1)+Vector3.up*1.2f);cam.fieldOfView=53;snap=true;if(engineAudio)engineAudio.Silence();return;
         }
-        cam.nearClipPlane=cameraMode==2||cameraMode==6?.20f:.85f;cam.farClipPlane=1800;
+        cam.nearClipPlane=BroadcastHudLayout.IsOnboard(cameraMode)?.12f:.85f;cam.farClipPlane=1800;
         Vector3 target=cars[focus].position,forward=cars[focus].forward,right=cars[focus].right;
         Vector3 p;float dt=Mathf.Max(.001f,Time.unscaledDeltaTime);shotAge+=dt;
         bool cut=snap;
-        if(bahrainLook!=null){
+        bool onboard=BroadcastHudLayout.IsOnboard(cameraMode);
+        var profile=TeamCameraProfile.For(race.roster.slotTeam(focus/2).id);
+        if(onboard){
+            // Exact local mounting points; stabilise only optical attitude, not position.
+            var car=cars[focus];float baseHeight=bahrainLook!=null?Mathf.Max(bahrainLook.camera.onboardHeight,1.42f):1.5f;
+            float baseBack=bahrainLook!=null?bahrainLook.camera.onboardBack:.7f;
+            float baseFov=bahrainLook!=null?bahrainLook.camera.onboardFov:62;
+            bool reverse=cameraMode==6,nose=cameraMode==8||cameraMode==9;
+            float side=nose?(cameraMode==8?-profile.noseWidth:profile.noseWidth):profile.side;
+            p=car.TransformPoint(reverse?new Vector3(profile.side,profile.rearHeight,-profile.rearBack):
+                nose?new Vector3(side,profile.noseHeight,profile.noseForward):new Vector3(side,baseHeight+profile.height,-baseBack-profile.back));
+            var flat=Vector3.ProjectOnPlane(forward,Vector3.up);
+            if(flat.sqrMagnitude<.01f)flat=forward;
+            var optical=Vector3.Slerp(forward,flat.normalized,profile.horizon*.68f);
+            if(reverse)optical=-optical;
+            target=p+optical*32+Vector3.up*(reverse?.20f:nose?-1.15f:-2.50f);
+            cam.fieldOfView=profile.Lens(reverse?75:nose?68:baseFov);
+        }else if(bahrainLook!=null){
             var c=bahrainLook.camera;
             switch(cameraMode){
-                case 6:p=cars[focus].TransformPoint(new Vector3(0,1.20f,-2.18f));target=p-forward*32+cars[focus].up*.20f;cam.fieldOfView=75;break;
+                
                 case 7:p=target+forward*8.4f+Vector3.up*1.85f;target+=Vector3.up*.72f;cam.fieldOfView=52;break;
                 case 5:p=target+V(orbit.Offset());target+=Vector3.up*.69f;cam.fieldOfView=49;break;
                 case 1:p=target-forward*c.chaseDistance+Vector3.up*c.chaseHeight;target+=forward*c.chaseLookAhead+Vector3.up*.65f;cam.fieldOfView=c.chaseFov;break;
                 // Low car-relative view, framed on the rear wing and both rear tyres.
                 case 4:p=target-forward*7.8f+Vector3.up*1.72f;target+=forward*.2f+Vector3.up*.75f;cam.fieldOfView=49;break;
-                case 2:p=cars[focus].TransformPoint(new Vector3(0,Mathf.Max(c.onboardHeight,1.42f),-c.onboardBack));target=p+forward*c.onboardLookAhead-cars[focus].up*(c.onboardLookAhead*.085f);cam.fieldOfView=c.onboardFov;break;
+                
                 case 3:p=target+Vector3.up*c.aerialHeight+new Vector3(0,0,-c.aerialBack);cam.fieldOfView=c.aerialFov;break;
                 default:
                     float d=track.wrap(lastVisualDistance[focus]);int segment=(int)Mathf.Floor(d/220f);
@@ -366,14 +383,14 @@ public sealed class RaceWorld : MonoBehaviour {
                     float telephoto=Mathf.Clamp(2*Mathf.Atan(12f/Mathf.Max(12,Vector3.Distance(p,target)))*Mathf.Rad2Deg,18,54);
                     cam.fieldOfView=cut?telephoto:Mathf.Lerp(cam.fieldOfView,telephoto,1-Mathf.Exp(-dt*7));break;
             }
-        }else switch(cameraMode){case 6:p=cars[focus].TransformPoint(new Vector3(0,1.20f,-2.18f));target=p-forward*32+cars[focus].up*.2f;cam.fieldOfView=75;break;case 7:p=target+forward*8.4f+Vector3.up*1.85f;target+=Vector3.up*.72f;cam.fieldOfView=52;break;case 5:p=target+V(orbit.Offset());target+=Vector3.up*.69f;cam.fieldOfView=49;break;case 1:p=target-forward*10+Vector3.up*3.4f;target+=forward*2+Vector3.up*.65f;cam.fieldOfView=49;break;case 4:p=target-forward*7.8f+Vector3.up*1.72f;target+=forward*.2f+Vector3.up*.75f;cam.fieldOfView=49;break;case 2:p=cars[focus].TransformPoint(new Vector3(0,1.5f,-.7f));target=p+forward*35-cars[focus].up*2.98f;cam.fieldOfView=62;break;case 3:p=target+Vector3.up*42-forward*15;cam.fieldOfView=52;break;default:p=target-forward*18+right*(track.width*.5f+10)+Vector3.up*5;target+=forward*2;cam.fieldOfView=48;break;}
-        if(cameraMode!=0&&cameraMode!=2&&cameraMode!=3&&cameraMode!=6)p=SafeCameraPosition(p,target);
+        }else switch(cameraMode){case 7:p=target+forward*8.4f+Vector3.up*1.85f;target+=Vector3.up*.72f;cam.fieldOfView=52;break;case 5:p=target+V(orbit.Offset());target+=Vector3.up*.69f;cam.fieldOfView=49;break;case 1:p=target-forward*10+Vector3.up*3.4f;target+=forward*2+Vector3.up*.65f;cam.fieldOfView=49;break;case 4:p=target-forward*7.8f+Vector3.up*1.72f;target+=forward*.2f+Vector3.up*.75f;cam.fieldOfView=49;break;case 3:p=target+Vector3.up*42-forward*15;cam.fieldOfView=52;break;default:p=target-forward*18+right*(track.width*.5f+10)+Vector3.up*5;target+=forward*2;cam.fieldOfView=48;break;}
+        if(cameraMode!=0&&!onboard&&cameraMode!=3)p=SafeCameraPosition(p,target);
         // Attached views must follow the exact car-local boom every frame.
         // World-position interpolation accumulates metres of lag at high speed.
         cam.transform.position=p;
         var direction=target-p;
         if(direction.sqrMagnitude>.01f){
-            var aim=Quaternion.LookRotation(direction,cameraMode==2||cameraMode==6?cars[focus].up:Vector3.up);
+            var aim=Quaternion.LookRotation(direction,onboard?Vector3.Slerp(cars[focus].up,Vector3.up,profile.horizon):Vector3.up);
             cam.transform.rotation=cut||cameraMode!=0?aim:Quaternion.Slerp(cam.transform.rotation,aim,1-Mathf.Exp(-dt*28f));
         }
         UpdateEngineAudio(timeScale);
@@ -405,7 +422,8 @@ public sealed class RaceWorld : MonoBehaviour {
             Vector3 listenerVelocity=cameraMode==0?Vector3.zero:cars[focus].forward*race.cars[focus].speed;
             float radial=delta.sqrMagnitude>1?Vector3.Dot(cars[i].forward*r.speed-listenerVelocity,delta.normalized):0;
             float pan=delta.sqrMagnitude>1?Vector3.Dot(cam.transform.right,delta.normalized):0;
-            engineAudio.SetCar(i,race.roster.slotTeam(i/2).id,r.speed,r.prevSpeed,snapshotDuration,audioDistances[ix],pan,radial,i==focus,BroadcastHudLayout.IsOnboard(cameraMode),cameraMode==0,cars[i].gameObject.activeSelf,enabled,timeScale);
+            bool formationRev=race.time==0&&FormationLap.DepartureRev(race.presentationTime,race.rank(i)-1,r.speed);
+            engineAudio.SetCar(i,race.roster.slotTeam(i/2).id,r.speed,r.prevSpeed,snapshotDuration,audioDistances[ix],pan,radial,i==focus,BroadcastHudLayout.IsOnboard(cameraMode),cameraMode==0,cars[i].gameObject.activeSelf,enabled,timeScale,formationRev);
         }
     }
     void UpdateMirror(float dt){

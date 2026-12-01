@@ -7,6 +7,11 @@ public sealed class FormationLap {
     public float Progress {get;private set;}
     public float Elapsed {get;private set;}
     public bool Complete {get;private set;}
+    public const float ReleaseDelay=.15f;
+    public string Stage => Complete?"GRID READY":Progress<110?"FIELD RELEASE":Progress<race.track.length-190?"TYRE WARM-UP":"REFORMING GRID";
+    public int CarsSettled {get {int n=0;for(int p=0;p<race.order.Length;p++){var c=race.cars[race.order[p]];if(Complete||c.d>=gridDistance[p]+race.track.length-.025f)n++;}return n;}}
+    public static bool DepartureRev(float elapsed,int gridRank,float speed)=>elapsed>0&&speed<2.8f&&elapsed>=gridRank*ReleaseDelay-.38f&&elapsed<=gridRank*ReleaseDelay+.55f;
+    public void Skip(){if(!Complete)Finish();}
     public FormationLap(RaceSim race){
         this.race=race;int n=race.order.Length;
         gridDistance=new float[n];gridLane=new float[n];velocity=new float[n];
@@ -41,7 +46,7 @@ public sealed class FormationLap {
                 // A stopped leader must not pin followers short of their exact slots.
                 if(remaining<190)desire=Math.Min(47,Math.Min((float)Math.Sqrt(2*3.6f*remaining),Math.Max(0,ahead.speed+(gap-t.GridSpacing(race.roster.tuning))*.9f)));
             }
-            if(Elapsed<p*.15f)desire=0;
+            if(Elapsed<p*ReleaseDelay)desire=0;
             velocity[p]=Math.Max(0,velocity[p]+RaceSim.clamp(desire-velocity[p],-4.5f*dt,2.8f*dt));
             float advance=Math.Min(remaining,velocity[p]*dt);
             if(p>0)advance=Math.Min(advance,Math.Max(0,race.cars[race.order[p-1]].d-c.d-t.GridSpacing(race.roster.tuning)));
@@ -61,6 +66,10 @@ public sealed class FormationLap {
         }
         Progress=Math.Min(t.length,Math.Max(0,race.cars[race.order[0]].d-gridDistance[0]));
         if(!all)return;
+        Finish();
+    }
+    void Finish(){
+        var t=race.track;
         Complete=true;Progress=t.length;
         for(int p=0;p<race.order.Length;p++){
             var c=race.cars[race.order[p]];c.d=c.prevD=gridDistance[p];c.lane=c.prevLane=gridLane[p];

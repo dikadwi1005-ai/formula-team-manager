@@ -29,6 +29,11 @@ static class Program {
     Check(VehicleMotion.UprightTravel(.08f,false)==0&&Math.Abs(VehicleMotion.UprightTravel(.08f,true)-.012f)<.00001f,"front upright fixed on asphalt and bounded on kerbs");
     Check(TimingDisplay.Code("C. Leclerc")=="LEC"&&TimingDisplay.Code("M. Verstappen")=="VER","compact driver timing codes");
     Check(TimingDisplay.Gap(1,1.23f,0,false,0)=="+1.230"&&TimingDisplay.Gap(1,122,1,false,0)=="+1 LAP"&&TimingDisplay.Gap(0,0,0,false,0)=="LEADER","independent timing columns and lapped leader gaps");
+    Check(BroadcastFeatures.Next(TowerMetric.Sector)==TowerMetric.Leader&&BroadcastFeatures.LapTime(91.25f)=="1:31.250"&&BroadcastFeatures.LapTime(float.PositiveInfinity)=="—","broadcast timing modes cycle with invariant lap formatting");
+    Check(BroadcastHudLayout.IsOnboard(8)&&BroadcastHudLayout.IsOnboard(9),"left and right nose cameras retain timing overlay");
+    var mcl=TeamCameraProfile.For("team-mclaren");var fer=TeamCameraProfile.For("team-ferrari");
+    Check(mcl.height!=fer.height&&mcl.side!=fer.side&&mcl.Lens(62)!=fer.Lens(62)&&mcl.horizon>0&&mcl.horizon<1,"independent team camera anchors and optics");
+    Check(FormationLap.DepartureRev(.3f,3,0)&&!FormationLap.DepartureRev(.3f,10,0)&&!FormationLap.DepartureRev(.3f,3,8),"staggered departure rev windows");
     Check(TimingDisplay.PageCount(22,BroadcastHudLayout.Rows)==1&&TimingDisplay.PageCount(24,BroadcastHudLayout.Rows)==1,"whole roster without pagination");
     Check(BroadcastHudLayout.RedLights(.99f,6.2f)==0&&BroadcastHudLayout.RedLights(1f,6.2f)==1&&BroadcastHudLayout.RedLights(3.6f,6.2f)==3&&BroadcastHudLayout.RedLights(5.9f,6.2f)==5&&BroadcastHudLayout.RedLights(6.2f,6.2f)==0&&BroadcastHudLayout.LightsOut(6.2f,6.2f),"five start lamps extinguish simultaneously at actual release");
     Check(EngineTone.LaunchRpm(0,1)>8000&&EngineTone.LaunchRpm(0,1)<11000&&EngineTone.LaunchRpm(0,1)!=EngineTone.LaunchRpm(1,1),"grid launch RPM varies independently by car");
@@ -280,6 +285,15 @@ static class Program {
       managedRace.SetDriverCommand(playerId,0,4);Check(managedRace.radioVersion==v+1,"unchanged command does not spam radio");
       commandCar.pace=originalPace;managedRace.callPit(playerId);Check(commandCar.pit==1&&managedRace.radio.Contains("BOX THIS LAP"),"real pit request emits box message");managedRace.callPit(playerId);
 
+      int secondCarId=managedRace.order[1];var sample=managedRace.cars[secondCarId];
+      sample.interval=1.25f;sample.gapLeader=3.25f;sample.last=91.25f;sample.best=90;sample.sector=1;sample.sectors[0]=28.5f;
+      Check(BroadcastFeatures.RaceTiming(managedRace,1,TowerMetric.Leader,false)=="+3.250"&&BroadcastFeatures.RaceTiming(managedRace,1,TowerMetric.Interval,false)=="+1.250"&&BroadcastFeatures.RaceTiming(managedRace,1,TowerMetric.LastLap,false)=="1:31.250"&&BroadcastFeatures.RaceTiming(managedRace,1,TowerMetric.Sector,false)=="S1 28.50"&&BroadcastFeatures.RaceTiming(managedRace,1,TowerMetric.TyreAge,false)=="0 L","live broadcast metrics read true race state");
+      sample.last=sample.best=0;sample.sector=0;sample.sectors[0]=0;
+      var director=new CommentaryDirector();Check(director.Observe(managedRace)!=null&&director.Observe(managedRace)==null,"commentary opening once");
+      managedRace.control.log(managedRace,-1,"VSC","Neutralised");Check(director.Observe(managedRace)=="Neutralised"&&director.Observe(managedRace)==null,"commentary uses actual event once");
+      var skipRace=new RaceSim(bh,57,1,1,false,77,field);var skipPositions=skipRace.cars.Select(c=>c.d).ToArray();var skipFuel=skipRace.cars.Select(c=>c.fuel).ToArray();
+      var skipped=new FormationLap(skipRace);skipped.Advance(.1f);skipped.Skip();skipped.Skip();
+      Check(skipped.Complete&&skipped.CarsSettled==field.carCount()&&skipRace.cars.Select(c=>c.d).SequenceEqual(skipPositions)&&skipRace.cars.Select(c=>c.fuel).SequenceEqual(skipFuel)&&skipRace.time==0&&skipRace.passes==0,"skip formation restores grid without scoring or fuel loss");
       var formation=new FormationLap(managedRace);var originalGrid=managedRace.cars.Select(c=>c.d).ToArray();var originalLanes=managedRace.cars.Select(c=>c.lane).ToArray();
       var originalWear=managedRace.cars.Select(c=>c.wear).ToArray();bool separated=true,moved=false,staggered=false;
       int formationTicks=0;while(!formation.Complete&&formationTicks++<5000){

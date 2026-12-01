@@ -151,12 +151,14 @@ public static class RaceStartupCheck {
             if(track.key=="bahrain"){
                 Require(world.BahrainVisualActive&&world.AuthoredPavementSlots>0&&camera.clearFlags==CameraClearFlags.Skybox&&camera.GetComponent<Skybox>().material,"Bahrain source-material/weather/sky not active");
                 var look=JsonUtility.FromJson<BahrainLook>(Resources.Load<TextAsset>("Gridforge/bahrain-look").text);
-                float[] fov={look.camera.tracksideFov,look.camera.chaseFov,look.camera.onboardFov,look.camera.aerialFov,49,49,75,52};
-                for(int mode=0;mode<8;mode++){
+                var profile=TeamCameraProfile.For(roster.slotTeam(roster.playerSlot(0)/2).id);
+                float[] fov={look.camera.tracksideFov,look.camera.chaseFov,profile.Lens(look.camera.onboardFov),look.camera.aerialFov,49,49,profile.Lens(75),52,profile.Lens(68),profile.Lens(68)};
+                for(int mode=0;mode<fov.Length;mode++){
                     world.UpdateWorld(1f);
                     Require(mode==0?(camera.fieldOfView>=18&&camera.fieldOfView<=54):Mathf.Abs(camera.fieldOfView-fov[mode])<.01f,"Bahrain camera FOV "+mode+" mismatch");
                     if(mode==4)Require(Vector3.Distance(camera.transform.position,world.Rig(roster.playerSlot(0)).root.position)<9.5f,"rear wing camera detached from the car");
                     if(mode==6)Require(Vector3.Dot(camera.transform.forward,world.Rig(roster.playerSlot(0)).root.forward)<-.85f,"rear facing camera orientation");
+                    if(mode==8||mode==9){var offset=world.Rig(roster.playerSlot(0)).root.InverseTransformPoint(camera.transform.position);Require(Mathf.Abs(offset.x-(mode==8?-profile.noseWidth:profile.noseWidth))<.02f&&Mathf.Abs(offset.z-profile.noseForward)<.02f,"nose camera anchor");}
                     if(mode==7)Require(Vector3.Dot(camera.transform.position-world.Rig(roster.playerSlot(0)).root.position,world.Rig(roster.playerSlot(0)).root.forward)>0,"front tracking camera position");
                     if(mode==0){
                         var before=camera.transform.position;
@@ -168,7 +170,7 @@ public static class RaceStartupCheck {
                 world.AdjustOrbit(100,10,-.7f);world.UpdateWorld(1);Require(world.CameraName=="FREE ORBIT"&&Vector3.Distance(origin,camera.transform.position)>.2f,"orbit control did not change camera");
                 Require(Vector3.Distance(camera.transform.position,world.Rig(roster.playerSlot(0)).root.position)>5.5f,"exterior camera entered chassis");
                 Require(Mathf.Abs(RenderSettings.fogEndDistance-BahrainLook.Blend(look.dry.fogEnd,look.wet.fogEnd,race.wetness))<.1f,"Bahrain weather visibility mismatch");
-                Debug.Log("PASS Bahrain coherent presentation: "+world.AuthoredPavementSlots+" source pavement slots, 8 camera modes, weather horizon");
+                Debug.Log("PASS Bahrain coherent presentation: "+world.AuthoredPavementSlots+" source pavement slots, 10 camera modes, weather horizon");
             }else Require(!world.BahrainVisualActive&&camera.clearFlags==CameraClearFlags.SolidColor,"Bahrain visual profile leaked to other venue");
             // Verify real RaceWorld instances can render timed-session cars and then be reused for the race.
             var timedWeekend=new Weekend(track,12,wet,roster);

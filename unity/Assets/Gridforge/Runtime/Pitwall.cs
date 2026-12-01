@@ -259,10 +259,18 @@ public sealed partial class Pitwall : MonoBehaviour {
     void FinishOpening(){introTime=-1;FormationPage();world.UpdateWorld(1);}
     void FormationPage(){
         NewPage("FORMATION LAP",track.name,true);ResetCompactHud(world);
-        formationText=Label(screen,"",16,10,840,38,16,White);BuildRaceTower();
+        formationText=Label(screen,"",242,10,940,38,19,White);BuildRaceTower();
+        HudButton(screen,"SKIP FORMATION  ›",1232,822,350,56,SkipFormation,false,18);
         CompactControls(world,()=>speed,r=>speed=r,new[]{0,1,4,16},false);RefreshFormation();
     }
-    void RefreshFormation(){if(formationText!=null&&formation!=null)formationText.text="WARM-UP LAP   •   "+(formation.Progress/track.length*100).ToString("0")+"%   /   "+FormatClock((int)formation.Elapsed);RefreshCompactControls(speed);RefreshRaceTower();}
+    void SkipFormation(){
+        if(formation==null||formation.Complete||lightTime>=0)return;
+        formation.Skip();accum=0;world.CancelQueuedPresentation();world.UpdateWorld(1);StartingLightsPage();
+    }
+    void RefreshFormation(){
+        if(formationText&&formation!=null)formationText.text=formation.Stage+"  •  "+(formation.Progress/track.length*100).ToString("0")+"%  /  "+FormatClock((int)formation.Elapsed)+(formation.Progress>track.length-190?"  /  GRID "+formation.CarsSettled+"/"+race.cars.Length:"");
+        RefreshCompactControls(speed);RefreshRaceTower();
+    }
     void StartingLightsPage(){
         NewPage("STARTING GRID",track.name,true);ResetCompactHud(world);
         lightTime=0;lightRelease=5.30f+(float)new System.Random().NextDouble()*1.50f;speed=1;
@@ -287,7 +295,7 @@ public sealed partial class Pitwall : MonoBehaviour {
         lightTime+=dt;int on=BroadcastHudLayout.RedLights(lightTime,lightRelease);bool go=BroadcastHudLayout.LightsOut(lightTime,lightRelease);
         for(int i=0;i<5;i++)startLight[i].color=!go&&i<on?new Color(1,.025f,.028f,1):new Color(.21f,.075f,.088f,1);
         lightsText.text="";
-        if(go){world.SetLaunchAudio(false);lightTime=-1;formation=null;accum=0;hudTime=0;speed=1;race.radio="Lights out — race underway";RacePage();}
+        if(go){world.SetLaunchAudio(false);lightTime=-1;formation=null;race.presentationTime=0;accum=0;hudTime=0;speed=1;race.radio="Lights out — race underway";RacePage();}
     }
     void RacePage(){
         NewPage("RACE CONTROL",track.name,true);ResetCompactHud(world);
@@ -308,7 +316,7 @@ public sealed partial class Pitwall : MonoBehaviour {
             }
             DriverTab(seat,TimingDisplay.Code(roster.slotDriver(c.id).name));
         }
-        BuildRadio();BuildFastest();
+        BuildRadio();BuildFastest();BuildCommentary();
         profileText=Label(screen,"",226,54,840,28,15,White);profileText.gameObject.SetActive(profilerVisible);
         CompactControls(world,()=>speed,r=>speed=r,new[]{0,1,2,4,16},true);RefreshRace();ApplyCompactHud();
     }
