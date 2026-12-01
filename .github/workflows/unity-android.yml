@@ -8,6 +8,7 @@ on:
       - 'assets/tracks/**'
       - 'assets/native/**'
       - '.github/workflows/unity-android.yml'
+      - '.gitignore'
   workflow_dispatch:
 permissions:
   contents: read
