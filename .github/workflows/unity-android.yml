@@ -63,6 +63,11 @@ jobs:
           mv authored/cockpit-rigged/*.glb authored/rigged/
           mv authored/cockpit-rigged/cockpit-wheel-report.json authored/
           rmdir authored/cockpit-rigged
+      - name: Refine all 48 tyre profiles and fit continuous driver number paint
+        run: |
+          python unity/Tools/refine_wheels_and_numbers.py authored/rigged --font assets/fonts/Barlow-BoldItalic.ttf
+          python scripts/check_refined_visuals.py authored/rigged
+          python unity/Tools/bake_wheel_markings.py --source authored/rigged --out authored/rigged/wheel-markings.json --treads
       - name: Build original helmet, crew and pit equipment meshes
         run: python unity/Tools/build_pit_art.py --out authored/pit-art
       - uses: actions/upload-artifact@v4
@@ -180,6 +185,6 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.25' || 'gridforge-unity-android-test-0.6.25' }}
-          path: '**/Gridforge-Pitwall-Unity-0.6.25.apk'
+          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.26' || 'gridforge-unity-android-test-0.6.26' }}
+          path: '**/Gridforge-Pitwall-Unity-0.6.26.apk'
           if-no-files-found: error

@@ -44,6 +44,13 @@ static class Program {
     Check(VehicleMotion.RollingDistance(1,5,0,0,0)<=1.161f&&VehicleMotion.RollingDistance(0,5,0,0,0)==0,"no wheel-speed spike from atlas or lateral discontinuity");
 
     Check(VehicleMotion.UprightTravel(.08f,false)==0&&Math.Abs(VehicleMotion.UprightTravel(.08f,true)-.012f)<.00001f,"front upright fixed on asphalt and bounded on kerbs");
+    var loops=new TransponderClock(3,350);
+    Check(float.IsNaN(loops.Gap(0,1)),"no fabricated timing gap before both cars cross a loop");
+    loops.Record(0,-5,5,10,1);loops.Record(1,-5,5,12,1);
+    Check(Math.Abs(loops.Gap(0,1)-2f)<.001f,"timing gaps from same start-line crossing");
+    loops.Record(0,5,45,11,1);loops.Record(1,5,45,15,3);
+    Check(Math.Abs(loops.Gap(0,1)-3.5f)<.001f,"time gap tracks checkpoint crossings despite different speeds");
+    Check(Math.Abs(TransponderClock.CrossingTime(30,50,35,10,2)-8.5f)<.001f,"sub-tick sector and finish crossing interpolation");
     Check(TimingDisplay.Code("C. Leclerc")=="LEC"&&TimingDisplay.Code("M. Verstappen")=="VER","compact driver timing codes");
     Check(TimingDisplay.Gap(1,1.23f,0,false,0)=="+1.230"&&TimingDisplay.Gap(1,122,1,false,0)=="+1 LAP"&&TimingDisplay.Gap(0,0,0,false,0)=="LEADER","independent timing columns and lapped leader gaps");
     Check(BroadcastFeatures.Next(TowerMetric.Sector)==TowerMetric.GridDelta&&BroadcastFeatures.Next(TowerMetric.GridDelta)==TowerMetric.Leader&&BroadcastFeatures.LapTime(91.25f)=="1:31.250"&&BroadcastFeatures.LapTime(float.PositiveInfinity)=="—","broadcast timing modes cycle with invariant lap formatting");

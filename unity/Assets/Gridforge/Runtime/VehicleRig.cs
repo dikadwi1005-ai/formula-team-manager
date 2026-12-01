@@ -9,9 +9,9 @@ public sealed class VehicleRig {
     public readonly Transform root;
     public readonly GameObject SourcePrefab;
     public sealed class Wheel {
-        public Transform steer,spin,mesh;public MeshRenderer compoundBand,interTread,wetTread,sidewall;public Vector3 bindPosition;public float radius,angle;
+        public Transform steer,spin,mesh;public MeshRenderer compoundBand,interTread,wetTread,sidewall;public Vector3 bindPosition;public float radius,angle,nominalRadius,outerSign;public int rubberSlot;public Matrix4x4 rubberToWheel;
     }
-    public readonly Wheel[] wheels=new Wheel[4];int compound=-1;readonly MaterialPropertyBlock tyreBlock=new MaterialPropertyBlock(),printBlock=new MaterialPropertyBlock();float printBlur=-1;
+    public readonly Wheel[] wheels=new Wheel[4];int compound=-1;readonly MaterialPropertyBlock printBlock=new MaterialPropertyBlock();float printBlur=-1;
     public Transform front,rear,rearSecondary,rearAssembly;Quaternion frontBase,rearBase,secondaryBase;float frontOpen,rearOpen,secondaryOpen;
     string teamId="",aeroVenue="";int aeroSession=-1; Vector3 assemblyBind;Vector3 rearBindLocal;public VehicleLights lights;public float RearAngle=>CarVisualRules.RearAngle(teamId,aeroVenue,aeroSession);
     public void SetAeroPackage(string venue,int session){aeroVenue=venue;aeroSession=session;}
@@ -55,8 +55,14 @@ public sealed class VehicleRig {
                 var steer=new GameObject(n.name+" steering").transform;steer.SetParent(root,false);steer.localPosition=hub;
                 var spin=new GameObject(n.name+" rolling").transform;spin.SetParent(steer,false);
                 n.SetParent(spin,true);n.localPosition=Vector3.zero;
-                var sidewall=WheelMarkings.AttachSidewall(tyreModel,n);
-                wheels[k]=new Wheel{steer=steer,spin=spin,mesh=n,bindPosition=hub,radius=radius,compoundBand=sidewall,sidewall=sidewall,interTread=WheelMarkings.AttachTread(tyreModel,n,false),wetTread=WheelMarkings.AttachTread(tyreModel,n,true)};
+                // Keep the roll plane circular even if the source importer rescales axes.
+                var scale=n.localScale;float radial=(Mathf.Abs(scale.y)+Mathf.Abs(scale.z))*.5f;
+                n.localScale=new Vector3(scale.x,radial*Mathf.Sign(scale.y),radial*Mathf.Sign(scale.z));
+                radius=WheelMarkings.Radius(tyreModel,n.name)*radial;
+                var print=WheelMarkings.BindRubber(n);
+                var sidewall=print.renderer;
+                float sign=Mathf.Sign(n.InverseTransformDirection(root.right*Mathf.Sign(hub.x)).x);
+                wheels[k]=new Wheel{steer=steer,spin=spin,mesh=n,bindPosition=hub,radius=radius,nominalRadius=WheelMarkings.Radius(tyreModel,n.name),outerSign=sign,rubberSlot=print.slot,rubberToWheel=n.worldToLocalMatrix*sidewall.localToWorldMatrix,compoundBand=sidewall,sidewall=sidewall,interTread=WheelMarkings.AttachTread(tyreModel,n,false),wetTread=WheelMarkings.AttachTread(tyreModel,n,true)};
             }else if(n.name=="cockpit_wheel"){CockpitWheel=n;wheelBind=n.localRotation;}
             else if(n.name=="front_flap"){front=n;frontBase=n.localRotation;}
             else if(n.name=="rear_flap"){rear=n;}else if(n.name=="rear_secondary"){rearSecondary=n;}
@@ -131,6 +137,7 @@ public sealed class VehicleRig {
         var livery=Resources.Load<Material>("Gridforge/LiveryPaint");
         if(!livery)throw new InvalidOperationException("Original livery coat material missing");
         var layout=LiveryDesign.ForTeam(teamId);
+        var placement=RaceNumberPlacement.ForModel(helmetModel);
         LiverySurfaceCount=0;
         foreach(var renderer in root.GetComponentsInChildren<Renderer>(true)){
             var ms=renderer.sharedMaterials;
@@ -153,8 +160,11 @@ public sealed class VehicleRig {
                     block.SetVector("_PaintLayout",new Vector4(layout.Edge,layout.Sweep,layout.Curve,layout.Stripe));
                     block.SetVector("_PaintExtra",new Vector4(layout.Spine,layout.Tail,0,0));
                     block.SetColor("_SecondaryColor",secondary);block.SetColor("_AccentColor",accent);
-                    block.SetColor("_NumberColor",primary.grayscale>.62f?Hex("111820"):Hex("F2F3F4"));
+                    // Pick against the actual centre paint, not merely the team base.
+                    float centerValue=layout.Spine>0?Mathf.Max(primary.grayscale,accent.grayscale):primary.grayscale;
+                    block.SetColor("_NumberColor",centerValue>.43f?Hex("111820"):Hex("F2F3F4"));
                     block.SetFloat("_RaceNumber",Mathf.Clamp(number,0,99));
+                    block.SetVector("_NumberTop",placement.Bounds);block.SetVector("_NumberHeight",placement.Height);
                 }
                 renderer.SetPropertyBlock(block,j);
             }
@@ -192,14 +202,18 @@ public sealed class VehicleRig {
     }
     public void SetCompound(int tyre){
         tyre=Mathf.Clamp(tyre,0,4);if(compound==tyre)return;compound=tyre;
-        var color=Hex(RaceSim.TYRE_COLORS[tyre]);tyreBlock.Clear();tyreBlock.SetColor("_Color",color);
-        foreach(var w in wheels){if(w.compoundBand)w.compoundBand.SetPropertyBlock(tyreBlock);w.interTread.enabled=tyre==3;w.wetTread.enabled=tyre==4;}
+        foreach(var w in wheels){w.interTread.enabled=tyre==3;w.wetTread.enabled=tyre==4;}
         printBlur=-1;SetPrintExposure(0);
     }
     public void SetPrintExposure(float speed){
         float blur=Track.Smooth01((speed-9)/29f);if(Mathf.Abs(blur-printBlur)<.015f)return;printBlur=blur;
         printBlock.Clear();printBlock.SetColor("_Color",Hex(RaceSim.TYRE_COLORS[Mathf.Clamp(compound,0,4)]));printBlock.SetFloat("_Blur",blur);
-        foreach(var w in wheels)if(w.sidewall)w.sidewall.SetPropertyBlock(printBlock);
+        foreach(var w in wheels)if(w.sidewall){
+            printBlock.SetMatrix("_WheelLocal",w.rubberToWheel);
+            printBlock.SetFloat("_Radius",w.nominalRadius);
+            printBlock.SetFloat("_OuterSign",w.outerSign);
+            w.sidewall.SetPropertyBlock(printBlock,w.rubberSlot);
+        }
     }
     public int Compound=>compound;
     public void SetWheelPose(int k,float steerDegrees,float rollingDegrees,float suspension){

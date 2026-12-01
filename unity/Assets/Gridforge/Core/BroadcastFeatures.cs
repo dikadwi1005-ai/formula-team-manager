@@ -11,6 +11,14 @@ namespace Gridforge.Core {
             if(!JavaMath.Finite(t)||t<=0)return "—";
             return ((int)(t/60)).ToString(CultureInfo.InvariantCulture)+":"+(t%60).ToString("00.000",CultureInfo.InvariantCulture);
         }
+        // 0 unavailable, 1 slower than PB, 2 PB, 3 fastest of field.
+        public static int SectorStatus(RaceSim race,RaceSim.Car car){
+            int k=(car.sector+2)%3;float t=car.sectors[k];if(t<=0)return 0;
+            float overall=float.PositiveInfinity;
+            foreach(var other in race.cars)if(other.sectorBest[k]>0)overall=Math.Min(overall,other.sectorBest[k]);
+            if(t<=overall+.001f)return 3;
+            return car.sectorImproved[k]?2:1;
+        }
         public static string RaceTiming(RaceSim race,int rank,TowerMetric metric,bool formation){
             var c=race.cars[race.order[rank]];var leader=race.cars[race.order[0]];
             if(formation)return RaceSim.TYRES[c.tyre].ToUpperInvariant();
@@ -22,7 +30,7 @@ namespace Gridforge.Core {
             if(metric==TowerMetric.Sector){int index=(c.sector+2)%3;float value=c.sectors[index];return value>0?"S"+(index+1)+" "+value.ToString("0.00",CultureInfo.InvariantCulture):"—";}
             var reference=metric==TowerMetric.Interval&&rank>0?race.cars[race.order[rank-1]]:leader;
             bool finished=c.finish>0&&reference.finish>0;
-            return TimingDisplay.Gap(rank,metric==TowerMetric.Interval?c.interval:c.gapLeader,TimingDisplay.LapsBehind(reference.d,c.d,race.track.length),finished,c.finish-reference.finish);
+            return TimingDisplay.Gap(rank,metric==TowerMetric.Interval?c.interval:c.gapLeader,finished?0:TimingDisplay.LapsBehind(reference.d,c.d,race.track.length),finished,c.finish-reference.finish);
         }
     }
     /// <summary>Original approximate camera rig tuning, indexed by stable team ID, not grid order or external game presets.</summary>

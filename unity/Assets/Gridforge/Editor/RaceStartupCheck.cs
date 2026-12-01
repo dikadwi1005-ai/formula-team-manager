@@ -100,7 +100,7 @@ public static class RaceStartupCheck {
                 Require(rig.wheels.Length==4&&Mathf.Abs(rig.wheelbase-3.38f)<.12f&&rig.bodyLength>4.5f&&rig.bodyLength<6.2f&&Mathf.Abs(rig.bodyWidth-1.9f)<.2f,"invalid metric wheel/body geometry");
                 for(int k=0;k<4;k++){
                     var w=rig.wheels[k];Require(w.mesh.parent==w.spin&&w.spin.parent==w.steer&&w.steer.parent==rig.root,"wheel hierarchy disconnected");
-                    Require(w.compoundBand!=null&&w.compoundBand==w.sidewall&&w.compoundBand.transform.parent==w.mesh,"compound band and lettering must share the actual rubber surface and rolling pivot");
+                    Require(w.compoundBand!=null&&w.compoundBand==w.sidewall&&(w.compoundBand.transform==w.mesh||w.compoundBand.transform.IsChildOf(w.mesh))&&w.compoundBand.sharedMaterials[w.rubberSlot].shader.name=="Gridforge/Tyre Sidewall","compound band and lettering must share the actual rubber surface and rolling pivot");
                     rig.SetCompound(4);Require(rig.Compound==4&&w.wetTread.enabled&&!w.interTread.enabled,"wet tyre marking/tread not active");
                     rig.SetCompound(3);Require(w.interTread.enabled&&!w.wetTread.enabled,"intermediate tread not active");
                     rig.SetCompound(1);Require(!w.interTread.enabled&&!w.wetTread.enabled,"slick has wet tread");

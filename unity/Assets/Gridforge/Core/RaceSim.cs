@@ -19,13 +19,15 @@ public sealed class RaceSim {
         public bool straight,boost,battle;
         public float hazardUntil;public bool cooldownDone;
         public int gridPosition;public int tyre,nextTyre,pace=2,fuelMode=1,energyMode=1,pit,stops,lap,sector;
-        public readonly float[] sectors=new float[3];
+        public readonly float[] sectors=new float[3],sectorBest=new float[3];
+        public readonly bool[] sectorImproved=new bool[3];
         public readonly int[] stintTyres=new int[16],stintLap=new int[16];
         public int stints=1;
         public Car(int i){id=i;}
     }
     public readonly Track track;
     public readonly RaceControl control;
+    public readonly TransponderClock transponders;
     public readonly SeasonRoster roster;
     public readonly Car[] cars;
     public readonly int[] order;
@@ -42,7 +44,7 @@ public sealed class RaceSim {
     public int radioVersion;
     public RaceSim(Track t,int lapCount,int compound1,int compound2,bool weather,long seed,SeasonRoster roster){
         this.roster=roster ?? throw new ArgumentNullException(nameof(roster));int n=roster.carCount();cars=new Car[n];order=new int[n];pos=new float[n];lane=new float[n];vel=new float[n];referenceLane=new float[n];motionCurve=new float[n];pitQueue=new float[n];priorPit=new int[n];
-        track=t;laps=lapCount;changingWeather=weather;random=new JavaRandom(seed);control=new RaceControl(lapCount,seed);weatherETA=laps*.38f;
+        track=t;transponders=new TransponderClock(n,t.length);laps=lapCount;changingWeather=weather;random=new JavaRandom(seed);control=new RaceControl(lapCount,seed);weatherETA=laps*.38f;
         fuelPerLap=t.length/1000f*.53f;
         for(int i=0;i<cars.Length;i++){
             Car c=cars[i]=new Car(i);order[i]=i;c.gridPosition=i+1;
@@ -304,15 +306,20 @@ public sealed class RaceSim {
             c.temp=move(c.temp,82+c.pace*4+trackTemp*.15f-c.coolingBonus+(c.cleanAir?-4:0)-(c.tyre>=3?5:0)-(c.pit>=2?22:0),dt*.42f);
             c.condition=Math.Max(65,c.condition-fraction*(.17f+Math.Max(0,c.pace-2)*.16f+Math.Max(0,c.temp-104)*.025f));
             c.energy=clamp(c.energy+dt*(boost?-2.45f:c.energyMode==0?.79f:curve<55?.42f:.12f),0,100);
-            int newLap=(int)Math.Floor(c.d/track.length), newSector=(int)(track.wrap(c.d)/track.length*3);
-            if(c.prevD<0&&c.d>=0){c.lapStart=time;c.sectorStart=time;c.sector=0;}
-            if(newSector!=c.sector&&c.d>=0&&c.prevD>=0){c.sectors[c.sector]=time-c.sectorStart;c.sectorStart=time;c.sector=newSector;}
-            if(newLap>c.lap){c.lap=newLap;if(newLap<laps-1&&newLap>2&&c.fault==0&&c.pit==0&&random.nextFloat()<.0018f*(1+Math.Max(0,100-c.condition)/12+Math.Max(0,c.pace-2)*.6f)/(1+c.coolingBonus*.14f)){c.fault=1;control.log(this,i,"FAULT",driverName(i)+" power delivery fault; reduce pace or repair in pit");if(isPlayer(i))message(driverName(i)+" / POWER UNIT FAULT");}c.last=time-c.lapStart;if(newLap<100){c.lapTimes[newLap]=c.last;c.lapWear[newLap]=c.wear;c.lapFuel[newLap]=c.fuel;}c.confidence=clamp(c.confidence+(c.last>0&&c.best>0&&c.last<c.best?.025f:.004f),.25f,1);if(c.best==0||c.last<c.best)c.best=c.last;c.lapStart=time;
-                if(c.lap>=laps){c.finish=time;finished++;control.log(this,i,"FINISH",driverName(i)+" takes the chequered flag");if(isPlayer(i))message(driverName(i)+" / chequered flag");}}
+            transponders.Record(c.id,c.prevD,c.d,time,dt);
+            int newLap=(int)Math.Floor(c.d/track.length), newSector=Math.Min(2,(int)(track.wrap(c.d)/track.length*3));
+            float crossing=TransponderClock.CrossingTime(c.prevD,c.d,newLap*track.length,time,dt);
+            if(c.prevD<0&&c.d>=0){c.lapStart=crossing;c.sectorStart=crossing;c.sector=0;}
+            if(newSector!=c.sector&&c.d>=0&&c.prevD>=0){float sectorCrossing=TransponderClock.CrossingTime(c.prevD,c.d,newLap*track.length+newSector*(track.length/3f),time,dt);float value=Math.Max(0,sectorCrossing-c.sectorStart);c.sectors[c.sector]=value;
+                c.sectorImproved[c.sector]=value>0&&(c.sectorBest[c.sector]<=0||value<c.sectorBest[c.sector]-.001f);
+                if(c.sectorImproved[c.sector])c.sectorBest[c.sector]=value;
+                c.sectorStart=sectorCrossing;c.sector=newSector;}
+            if(newLap>c.lap){c.lap=newLap;if(newLap<laps-1&&newLap>2&&c.fault==0&&c.pit==0&&random.nextFloat()<.0018f*(1+Math.Max(0,100-c.condition)/12+Math.Max(0,c.pace-2)*.6f)/(1+c.coolingBonus*.14f)){c.fault=1;control.log(this,i,"FAULT",driverName(i)+" power delivery fault; reduce pace or repair in pit");if(isPlayer(i))message(driverName(i)+" / POWER UNIT FAULT");}c.last=Math.Max(0,crossing-c.lapStart);if(newLap<100){c.lapTimes[newLap]=c.last;c.lapWear[newLap]=c.wear;c.lapFuel[newLap]=c.fuel;}c.confidence=clamp(c.confidence+(c.last>0&&c.best>0&&c.last<c.best?.025f:.004f),.25f,1);if(c.best==0||c.last<c.best)c.best=c.last;c.lapStart=crossing;
+                if(c.lap>=laps){c.finish=crossing;finished++;control.log(this,i,"FINISH",driverName(i)+" takes the chequered flag");if(isPlayer(i))message(driverName(i)+" / chequered flag");}}
         }
         // Stable insertion sort of existing boxed slots: no sort-buffer allocation.
         for(int j=1;j<order.Length;j++){int id=order[j];int k=j-1;while(k>=0&&compare(cars[id],cars[order[k]])<0){order[k+1]=order[k];k--;}order[k+1]=id;}
-        Car leader=cars[order[0]];for(int r=0;r<order.Length;r++){Car c=cars[order[r]];c.gapLeader=Math.Max(0,(leader.d-c.d)/Math.Max(35,leader.speed));c.interval=r==0?0:Math.Max(0,(cars[order[r-1]].d-c.d)/Math.Max(35,cars[order[r-1]].speed));}
+        Car leader=cars[order[0]];for(int r=0;r<order.Length;r++){Car c=cars[order[r]];c.gapLeader=transponders.Gap(leader.id,c.id);c.interval=r==0?0:transponders.Gap(order[r-1],c.id);}
         if(prevLeader!=order[0])passes++;control.observeLeader(this);
         complete=finished==cars.Length;
     }

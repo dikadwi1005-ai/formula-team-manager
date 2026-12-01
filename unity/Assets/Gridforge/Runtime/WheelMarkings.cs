@@ -30,24 +30,16 @@ public static class WheelMarkings {
         var r=obj.AddComponent<MeshRenderer>();r.sharedMaterial=material;r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;
         var block=new MaterialPropertyBlock();block.SetColor("_Color",new Color(.009f,.011f,.014f));r.SetPropertyBlock(block);r.enabled=false;return r;
     }
-    // The actual outer-facing rubber triangles, translated outward by just
-    // 1.2mm. The shader calculates polar coordinates from the local geometry;
-    // no interpolated ring crosses inside a curved tyre or slips at a UV seam.
-    public static MeshRenderer AttachSidewall(string model,Transform sourceWheel){
-        var p=Get(model,sourceWheel.name);string key=model+"/"+sourceWheel.name+"/surface";
-        if(p.sidewall==null||p.sidewall.Length<2000||p.sidewall.Length%9!=0)throw new InvalidOperationException("Missing actual rubber sidewall "+key);
-        if(!meshes.TryGetValue(key,out var mesh)){
-            int n=p.sidewall.Length/3;var vertices=new Vector3[n];var normals=new Vector3[n];var uv=new Vector2[n];var triangles=new int[n];
-            for(int i=0;i<n;i++){
-                vertices[i]=new Vector3(p.sidewall[i*3],p.sidewall[i*3+1],p.sidewall[i*3+2]);
-                uv[i]=new Vector2(vertices[i].y/p.radius,vertices[i].z/p.radius);
-                normals[i]=Vector3.right*Mathf.Sign(vertices[i].x);triangles[i]=i;
-            }
-            mesh=new Mesh{name=key};mesh.vertices=vertices;mesh.normals=normals;mesh.uv=uv;mesh.triangles=triangles;mesh.RecalculateBounds();meshes[key]=mesh;
-        }
+    // Print on the original opaque rubber submesh, not another geometry layer.
+    public static (MeshRenderer renderer,int slot) BindRubber(Transform sourceWheel){
         if(!sidewallMaterial){sidewallMaterial=Resources.Load<Material>("Gridforge/TyreSidewall");if(!sidewallMaterial)throw new InvalidOperationException("Tyre print material missing");}
-        var obj=new GameObject("Rubber-surface compound ring and lettering");obj.transform.SetParent(sourceWheel,false);
-        obj.AddComponent<MeshFilter>().sharedMesh=mesh;var renderer=obj.AddComponent<MeshRenderer>();renderer.sharedMaterial=sidewallMaterial;renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;return renderer;
+        foreach(var r in sourceWheel.GetComponentsInChildren<MeshRenderer>(true)){
+            var materials=r.sharedMaterials;
+            for(int i=0;i<materials.Length;i++)if(materials[i]&&materials[i].name.IndexOf("rubber",StringComparison.OrdinalIgnoreCase)>=0){
+                materials[i]=sidewallMaterial;r.sharedMaterials=materials;return (r,i);
+            }
+        }
+        throw new InvalidOperationException("No actual rubber material on "+sourceWheel.name);
     }
 }
 }

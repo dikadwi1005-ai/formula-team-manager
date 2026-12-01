@@ -72,6 +72,10 @@ public sealed partial class Pitwall {
             if(formation==null){
                 if(c.pit==3||c.pit==2||c.pit==4){row.fast.text=c.pit==3?"BOX":c.pit==2?"IN":"OUT";row.fast.color=new Color(1f,.72f,.26f);}
                 else{row.fast.color=FastPurple;}
+                if(towerMetric==TowerMetric.Sector&&c.pit<2){
+                    int status=BroadcastFeatures.SectorStatus(race,c);
+                    row.gap.color=status==3?FastPurple:status==2?new Color(.30f,.89f,.56f):status==1?new Color(1f,.78f,.26f):White;
+                }
                 if(towerMetric==TowerMetric.GridDelta){int delta=c.gridPosition-i-1;row.gap.color=delta>0?new Color(.30f,.89f,.56f):delta<0?new Color(1,.37f,.36f):White;}
             }
         }
