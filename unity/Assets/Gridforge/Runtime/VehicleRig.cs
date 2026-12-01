@@ -12,14 +12,14 @@ public sealed class VehicleRig {
         public Transform steer,spin,mesh;public MeshRenderer compoundBand,interTread,wetTread,sidewall;public Vector3 bindPosition;public float radius,angle,nominalRadius,outerSign;public int rubberSlot;public Matrix4x4 rubberToWheel;
     }
     public readonly Wheel[] wheels=new Wheel[4];int compound=-1;readonly MaterialPropertyBlock printBlock=new MaterialPropertyBlock();float printBlur=-1;
-    public Transform front,rear,rearSecondary,rearAssembly;Quaternion frontBase,rearBase,secondaryBase;float frontOpen,rearOpen,secondaryOpen;
-    string teamId="",aeroVenue="";int aeroSession=-1; Vector3 assemblyBind;Vector3 rearBindLocal;public VehicleLights lights;public float RearAngle=>CarVisualRules.RearAngle(teamId,aeroVenue,aeroSession);
+    public Transform front,rear,rearSecondary,rearAssembly,secondaryFlipAssembly;readonly ArticulationProfile profile;Vector3 cockpitAxis;
+    string teamId="",aeroVenue="";int aeroSession=-1;public VehicleLights lights;public bool InvertedAero=>CarVisualRules.Rotating(teamId,aeroVenue,aeroSession)&&Mathf.Abs(profile.flipAngle)>90;public float RearAngle=>InvertedAero?profile.flipAngle:profile.rearAngle;
     public void SetAeroPackage(string venue,int session){aeroVenue=venue;aeroSession=session;}
     readonly List<(Renderer renderer,int slot)> mirrors=new List<(Renderer,int)>();readonly MaterialPropertyBlock mirrorBlock=new MaterialPropertyBlock();
     public int MirrorCount=>mirrors.Count;
     public readonly float wheelbase,halfTrack,groundBind,bodyLength,bodyWidth,rearAxleZ;
     public VehicleRig(GameObject prefab,Transform parent,string name,string modelKey){
-        helmetModel=modelKey;SourcePrefab=prefab;root=new GameObject(name).transform;root.SetParent(parent,false);
+        helmetModel=modelKey;profile=ArticulationProfile.ForModel(modelKey);SourcePrefab=prefab;root=new GameObject(name).transform;root.SetParent(parent,false);
         var imported=UnityEngine.Object.Instantiate(prefab,root);imported.name="Preserved source model";
         var nodes=imported.GetComponentsInChildren<Transform>(true);
         Transform fl=null,fr=null,rl=null,rr=null;
@@ -63,8 +63,8 @@ public sealed class VehicleRig {
                 var sidewall=print.renderer;
                 float sign=Mathf.Sign(n.InverseTransformDirection(root.right*Mathf.Sign(hub.x)).x);
                 wheels[k]=new Wheel{steer=steer,spin=spin,mesh=n,bindPosition=hub,radius=radius,nominalRadius=WheelMarkings.Radius(tyreModel,n.name),outerSign=sign,rubberSlot=print.slot,rubberToWheel=n.worldToLocalMatrix*sidewall.localToWorldMatrix,compoundBand=sidewall,sidewall=sidewall,interTread=WheelMarkings.AttachTread(tyreModel,n,false),wetTread=WheelMarkings.AttachTread(tyreModel,n,true)};
-            }else if(n.name=="cockpit_wheel"){CockpitWheel=n;wheelBind=n.localRotation;}
-            else if(n.name=="front_flap"){front=n;frontBase=n.localRotation;}
+            }else if(n.name=="cockpit_wheel"){CockpitWheel=n;}
+            else if(n.name=="front_flap"){front=n;}
             else if(n.name=="rear_flap"){rear=n;}else if(n.name=="rear_secondary"){rearSecondary=n;}
         }
         for(int k=0;k<4;k++)if(wheels[k]==null)throw new InvalidOperationException("Missing independent wheel "+k+" on "+prefab.name);
@@ -73,24 +73,16 @@ public sealed class VehicleRig {
         groundBind=0;for(int k=0;k<4;k++)groundBind+=(wheels[k].bindPosition.y-wheels[k].radius)*.25f;
         if(wheelbase<3.25f||wheelbase>3.47f||halfTrack<.4f||halfTrack>1.2f||bodyLength<4.5f||bodyLength>6.2f||bodyWidth<1.7f||bodyWidth>2.1f)throw new InvalidOperationException("Car axle geometry invalid: "+prefab.name);
         if(!front||!rear||!rearSecondary)throw new InvalidOperationException("Three movable aero panels missing: "+modelKey);
-        // The neutral upper and middle flaps have different measured angles.
-        // Upper inversion rotates around its own mid-chord shaft, never the
-        // midpoint between two unrelated aero surfaces.
-        rearAssembly=new GameObject("Upper rear flap hinge").transform;rearAssembly.SetParent(root,false);
-        assemblyBind=root.InverseTransformPoint(CombinedBounds(rear.gameObject).center);
-        rearAssembly.localPosition=assemblyBind;rear.SetParent(rearAssembly,true);rearSecondary.SetParent(root,true);
-        rearBindLocal=rear.localPosition;rearBase=rear.localRotation;secondaryBase=rearSecondary.localRotation;
-        string baseModel=ChassisCatalog.MarkingModel(modelKey);
-        // Source cross-section PCA measurements (degrees to longitudinal axis).
-        // Variants retain the base aero sections and hinge positions.
-        switch(baseModel){
-            case "mcl40_active":frontOpen=-19;rearOpen=-55.7f;secondaryOpen=-19;break;
-            case "sf26_active":frontOpen=-18.2f;rearOpen=-38.1f;secondaryOpen=-24.2f;break;
-            case "w17_active":frontOpen=-15.1f;rearOpen=-61.6f;secondaryOpen=-22;break;
-            case "rb22_active":frontOpen=-16.7f;rearOpen=-43.9f;secondaryOpen=-22.1f;break;
-            case "r26_active":frontOpen=-18.8f;rearOpen=-51.3f;secondaryOpen=-10.7f;break;
-            default:frontOpen=-18;rearOpen=-48;secondaryOpen=-20;break;
-        }
+        // Bind each actual panel at its measured, fixed axis. The alternate
+        // inversion axes are independent parents, all neutral meshes unchanged.
+        front=Hinge(front,profile.frontPivot,root,"Front flap shaft");
+        rearAssembly=Hinge(rear,profile.flipPivot,root,"Upper inversion shaft");
+        rear=Hinge(rear,profile.rearPivot,rearAssembly,"Upper conventional shaft");
+        secondaryFlipAssembly=Hinge(rearSecondary,profile.flipSecondaryPivot,root,"Middle inversion shaft");
+        rearSecondary=Hinge(rearSecondary,profile.secondaryPivot,secondaryFlipAssembly,"Middle conventional shaft");
+        if(!CockpitWheel)throw new InvalidOperationException("Cockpit steering mesh missing "+modelKey);
+        cockpitAxis=root.InverseTransformDirection(CockpitWheel.TransformDirection(ArticulationProfile.V(profile.cockpitAxis))).normalized;
+        CockpitWheel=Hinge(CockpitWheel,profile.cockpitPivot,root,"Cockpit steering shaft");
         // No LOD-based chassis part removal or dynamic renderer occlusion decisions.
         foreach(var lod in imported.GetComponentsInChildren<LODGroup>(true))lod.ForceLOD(0);
         var glass=Resources.Load<Material>("Gridforge/MirrorGlass");
@@ -103,6 +95,11 @@ public sealed class VehicleRig {
         lights=new VehicleLights(root);
         SetCompound(1);
     }
+    static Transform Hinge(Transform geometry,float[] pivot,Transform parent,string name){
+        Vector3 position=geometry.TransformPoint(ArticulationProfile.V(pivot));
+        var shaft=new GameObject(name).transform;shaft.SetParent(parent,false);shaft.position=position;
+        geometry.SetParent(shaft,true);return shaft;
+    }
     static Bounds CombinedBounds(GameObject obj){
         var rs=obj.GetComponentsInChildren<Renderer>(true);
         if(rs.Length==0)throw new InvalidOperationException("Source car has no render geometry");
@@ -111,7 +108,7 @@ public sealed class VehicleRig {
     static Color Hex(string code){ColorUtility.TryParseHtmlString("#"+code,out var c);return c;}
     public int LiverySurfaceCount {get;private set;}
     public Transform DriverHelmet {get;private set;}
-    string helmetModel;public Transform CockpitWheel {get;private set;} Quaternion wheelBind;
+    string helmetModel;public Transform CockpitWheel {get;private set;}
     bool IsStaticBody(Transform t){
         while(t&&t!=root){if(t.name=="body")return true;t=t.parent;}
         return false;
@@ -177,7 +174,7 @@ public sealed class VehicleRig {
         var helmetColor=number%2==0?Color.Lerp(primary,Color.white,.27f):primary;
         PitVisualArt.Paint(DriverHelmet,helmetColor,PitVisualArt.Accent(primary,number));
     }
-    public void SetDriverLook(float steering,float load){if(CockpitWheel)CockpitWheel.localRotation=wheelBind*Quaternion.AngleAxis(Mathf.Clamp(-steering*2.4f,-80,80),Vector3.forward);if(DriverHelmet)DriverHelmet.localRotation=Quaternion.Euler(Mathf.Clamp(load,-1,1)*4,Mathf.Clamp(steering*.38f,-12,12),Mathf.Clamp(-steering*.12f,-4,4));}
+    public void SetDriverLook(float steering,float load){if(CockpitWheel)CockpitWheel.localRotation=Quaternion.AngleAxis(Mathf.Clamp(-steering*2.4f,-80,80),cockpitAxis);if(DriverHelmet)DriverHelmet.localRotation=Quaternion.Euler(Mathf.Clamp(load,-1,1)*4,Mathf.Clamp(steering*.38f,-12,12),Mathf.Clamp(-steering*.12f,-4,4));}
     static Color RimColor(string id){
         // Team-specific metallic finish on independently differentiated rim geometry.
         switch(id){
@@ -222,18 +219,13 @@ public sealed class VehicleRig {
         w.spin.localRotation=Quaternion.AngleAxis(VehicleMotion.WrapAngle(rollingDegrees),Vector3.right);
     }
     public void SetAero(float wing){
-        float progress=CarVisualRules.AeroProgress(wing);
-        if(front)front.localRotation=frontBase*Quaternion.AngleAxis(frontOpen*progress,Vector3.right);
-        rearSecondary.localRotation=Quaternion.AngleAxis(secondaryOpen*progress,Vector3.right)*secondaryBase;
-        if(Mathf.Abs(RearAngle)>90){
-            rearAssembly.localRotation=Quaternion.AngleAxis(RearAngle*progress,Vector3.right);
-            rearAssembly.localPosition=assemblyBind;rear.localPosition=rearBindLocal;rear.localRotation=rearBase;
-        }else{
-            rearAssembly.localRotation=Quaternion.identity;rearAssembly.localPosition=assemblyBind;
-            // Conventional panel rotates about its own forward edge, which is
-            // the authored node origin. No lift or displacement of its hinge.
-            rear.localPosition=rearBindLocal;rear.localRotation=Quaternion.AngleAxis(rearOpen*progress,Vector3.right)*rearBase;
-        }
+        bool flip=InvertedAero;int phase=flip?profile.flipPhase:profile.rearPhase;
+        float upper=CarVisualRules.WingPhase(wing,phase,true),middle=CarVisualRules.WingPhase(wing,phase,false);
+        front.localRotation=Quaternion.AngleAxis(profile.frontAngle*CarVisualRules.AeroProgress(wing),Vector3.right);
+        rearAssembly.localRotation=flip?Quaternion.AngleAxis(profile.flipAngle*upper,Vector3.right):Quaternion.identity;
+        rear.localRotation=flip?Quaternion.identity:Quaternion.AngleAxis(profile.rearAngle*upper,Vector3.right);
+        secondaryFlipAssembly.localRotation=flip?Quaternion.AngleAxis(profile.flipSecondaryAngle*middle,Vector3.right):Quaternion.identity;
+        rearSecondary.localRotation=flip?Quaternion.identity:Quaternion.AngleAxis(profile.secondaryAngle*middle,Vector3.right);
     }
 }
 }

@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 namespace Gridforge.UnityApp {
 public sealed class RaceWorld : MonoBehaviour {
     RaceSim race;Track track;Camera cam;Light sun,carFill;Transform root;
-    Transform[] cars;VehicleRig[] rigs;Point3[] lastVisualPosition;float[] lastWheelYaw;float[] lastVisualDistance;bool[] hasVisualPosition;readonly Vector3[] contacts=new Vector3[4];float[] visualYaw,visualPitch,visualRoll,visualHeave,visualSlope;VisualRoadMotion visualRoad;MotionSpring[] yawMotion,steeringMotion,pitchMotion,rollMotion,heaveMotion,slopeMotion;MotionSpring[,] suspensionMotion;int lastPoseFrame=-1;Camera rearMirrorCamera;RenderTexture rearMirrorTexture;int mirrorFocus=-1;float nextMirror;float[,] visualSuspension;int shotIndex=int.MinValue;Vector3 shotPosition;float shotAge,visibilityCheck;
+    Transform[] cars;VehicleRig[] rigs;Point3[] lastVisualPosition;float[] visualRack;float[] lastVisualDistance;bool[] hasVisualPosition;readonly Vector3[] contacts=new Vector3[4];readonly float[] contactStations=new float[4],contactLanes=new float[4];float[] visualYaw,visualPitch,visualRoll,visualHeave,visualSlope;VisualRoadMotion visualRoad;MotionSpring[] pitchMotion,rollMotion,heaveMotion,slopeMotion;MotionSpring[,] suspensionMotion;int lastPoseFrame=-1;Camera rearMirrorCamera;RenderTexture rearMirrorTexture;int mirrorFocus=-1;float nextMirror;float[,] visualSuspension;int shotIndex=int.MinValue;Vector3 shotPosition;float shotAge,visibilityCheck;
     Material road,grass,white,red,runoff,barrier;readonly List<Mesh> meshes=new List<Mesh>();readonly List<Material> materials=new List<Material>();
     struct PavementSlot { public Renderer renderer;public int slot,colorId;public int? roughnessId;public Color sourceColor;public bool inverseRoughness; }
     readonly List<PavementSlot> authoredPavement=new List<PavementSlot>();readonly List<Light> floodlights=new List<Light>();const int CarLayer=28;
@@ -217,7 +217,7 @@ public sealed class RaceWorld : MonoBehaviour {
         MakeMesh("Geographic elevation terrain",v,tri,uv,grass);
     }
     void InitCars(){
-        int n=race.cars.Length;cars=new Transform[n];rigs=new VehicleRig[n];lastVisualPosition=new Point3[n];lastVisualDistance=new float[n];hasVisualPosition=new bool[n];visualYaw=new float[n];visualPitch=new float[n];visualRoll=new float[n];visualHeave=new float[n];visualSlope=new float[n];visualRoad=new VisualRoadMotion(track);yawMotion=new MotionSpring[n];steeringMotion=new MotionSpring[n];pitchMotion=new MotionSpring[n];rollMotion=new MotionSpring[n];heaveMotion=new MotionSpring[n];slopeMotion=new MotionSpring[n];suspensionMotion=new MotionSpring[n,4];visualSuspension=new float[n,4];lastWheelYaw=new float[n];
+        int n=race.cars.Length;cars=new Transform[n];rigs=new VehicleRig[n];lastVisualPosition=new Point3[n];lastVisualDistance=new float[n];hasVisualPosition=new bool[n];visualYaw=new float[n];visualPitch=new float[n];visualRoll=new float[n];visualHeave=new float[n];visualSlope=new float[n];visualRoad=new VisualRoadMotion(track);visualRack=new float[n];pitchMotion=new MotionSpring[n];rollMotion=new MotionSpring[n];heaveMotion=new MotionSpring[n];slopeMotion=new MotionSpring[n];suspensionMotion=new MotionSpring[n,4];visualSuspension=new float[n,4];
     }
     void SpawnCar(int i,GameObject prefab){
         var rig=new VehicleRig(prefab,root,race.driverName(i),ChassisCatalog.ForTeam(race.roster.slotTeam(i/2).id));rigs[i]=rig;cars[i]=rig.root;foreach(var t in rig.root.GetComponentsInChildren<Transform>(true))t.gameObject.layer=CarLayer;
@@ -250,21 +250,25 @@ public sealed class RaceWorld : MonoBehaviour {
         visualSlope[id]=slopeMotion[id].Step(slopeTarget,dt,24f,1.2f,8f);
         float slope=visualSlope[id],referenceWeight=weight;
         float yaw=visualRoad.AxleHeading(d,lane,slope,displaySpeed,referenceWeight,rig.rearAxleZ);
+        float plannedCurvature=visualRoad.AxleCurvature(d,lane,slope,displaySpeed,referenceWeight,rig.rearAxleZ);
         var centre=PosePoint(d,lane);var origin=V(visualRoad.Position(d,lane,displaySpeed,centre));
-        // Root yaw follows a continuous road frame, not a finite difference of
-        // the last two 20 Hz position snapshots. A bounded angular acceleration
-        // prevents visible reversals of steering through sample joins.
-        if(fresh)yawMotion[id].Reset(yaw);
-        visualYaw[id]=yawMotion[id].Step(yaw,dt,38f,230f,1800f,true);
-        float yawDelta=fresh?0:VehicleMotion.SignedAngle(visualYaw[id]-lastWheelYaw[id])*Mathf.Deg2Rad;
+        var planar=new Point3(origin.x,origin.y,origin.z);
+        if(stationTravel>Mathf.Max(80,displaySpeed*dt*2.5f)){fresh=true;stationTravel=0;}
+        float priorYaw=visualYaw[id],priorRack=visualRack[id];
+        Point3 priorOrigin=lastVisualPosition[id];
+        var motion=ArticulatedMotion.Advance(priorYaw,priorRack,yaw,plannedCurvature,priorOrigin,planar,
+            stationTravel,displaySpeed,rig.rearAxleZ,rig.wheelbase,rig.halfTrack,fresh);
+        visualYaw[id]=motion.yaw;visualRack[id]=motion.curvature;
         float headingDelta=VehicleMotion.SignedAngle(visualYaw[id]-visualRoad.Heading(d,0,0,0,0))*Mathf.Deg2Rad;
         float cos=Mathf.Cos(headingDelta),sin=Mathf.Sin(headingDelta);
         for(int k=0;k<4;k++){
             var w=rig.wheels[k];float x=w.bindPosition.x,z=w.bindPosition.z;
             float station=d+z*cos-x*sin,offset=lane+x*cos+z*sin;
+            var hub=ArticulatedMotion.Hub(planar,visualYaw[id],x,z);
+            visualRoad.GroundCoordinates(hub.x,hub.z,ref station,ref offset);
+            contactStations[k]=station;contactLanes[k]=offset;
             var p=PosePoint(station,offset);
-            // Physical contact patch integrates local survey steps longitudinally.
-            p.y=(PosePoint(station-.85f,offset).y+2*p.y+PosePoint(station+.85f,offset).y)*.25f;
+            p.y=(PosePoint(station-.65f,offset).y+2*p.y+PosePoint(station+.65f,offset).y)*.25f;
             contacts[k]=V(p);
         }
         var front=(contacts[0]+contacts[1])*.5f;var rear=(contacts[2]+contacts[3])*.5f;
@@ -288,38 +292,32 @@ public sealed class RaceWorld : MonoBehaviour {
 
         // Never flip the assembled chassis to an unreliable cross-product normal.
         rig.root.SetPositionAndRotation(origin,attitude);
-        float planarTravel=stationTravel>.00001f?Vector2.Distance(new Vector2(origin.x,origin.z),new Vector2(lastVisualPosition[id].x,lastVisualPosition[id].z)):0;
-        if(fresh)planarTravel=0;
-        lastVisualPosition[id]=new Point3(origin.x,origin.y,origin.z);lastVisualDistance[id]=d;lastWheelYaw[id]=visualYaw[id];hasVisualPosition[id]=true;
+        lastVisualPosition[id]=new Point3(origin.x,origin.y,origin.z);lastVisualDistance[id]=d;hasVisualPosition[id]=true;
         rig.SetCompound(c.tyre);rig.SetPrintExposure(displaySpeed);
-        
-        float curvature=displaySpeed>.15f?visualRoad.AxleCurvature(d,lane,slope,displaySpeed,referenceWeight,rig.rearAxleZ)*Track.Smooth01(displaySpeed/1.3f):0;
-        curvature=VehicleMotion.BoundRackCurvature(curvature,rig.wheelbase,rig.halfTrack,displaySpeed);
-        float centerSteer=VehicleMotion.Ackermann(curvature,rig.wheelbase,rig.halfTrack,0);
-        if(fresh)steeringMotion[id].Reset(centerSteer);
-        // Small curvature chatter is not a steering command; keep one continuous rack across both tyres.
-        centerSteer*=Track.Smooth01(Mathf.Abs(centerSteer)/.8f);
-        float filteredCenter=steeringMotion[id].Step(centerSteer,dt,30f,105f,940f);
-        float filteredCurvature=VehicleMotion.BoundRackCurvature(Mathf.Tan(filteredCenter*Mathf.Deg2Rad)/Mathf.Max(.1f,rig.wheelbase),rig.wheelbase,rig.halfTrack,displaySpeed);
+        float centerSteer=motion.Steer(rig.wheelbase,rig.halfTrack,0);
         for(int k=0;k<4;k++){
-            var w=rig.wheels[k];
-            // A single filtered virtual rack drives both wheels exactly:
-            // no independent phase delay or steering reversal on opposite tyres.
-            float steer=k<2?VehicleMotion.Ackermann(filteredCurvature,rig.wheelbase,rig.halfTrack,Mathf.Sign(w.bindPosition.x)):0;
-            var hub=rig.root.TransformPoint(w.bindPosition);
-            float suspension=contacts[k].y+w.radius-hub.y+.028f;
-            // Roll is based on rigid chassis travel and yaw, never noise from the road-height atlas.
-            float traveled=VehicleMotion.RollingDistance(stationTravel,planarTravel,yawDelta,w.bindPosition.x,w.bindPosition.z);
-            w.angle=VehicleMotion.SpinByTravel(w.angle,displaySpeed<.10f?0:traveled,w.radius);
-            // On normal asphalt the hub is rigid relative to the suspension arm.
-            // Only a real kerb contact requests an independent upright deflection.
-            bool kerb=c.pit<2&&Mathf.Abs(lane+w.bindPosition.x)>track.width*.5f-.25f&&track.KerbAllowance(d+w.bindPosition.z,lane+w.bindPosition.x)>.5f;
-            float travel=VehicleMotion.UprightTravel(suspension,kerb);
+            var w=rig.wheels[k];float side=Mathf.Sign(w.bindPosition.x);
+            float steer=k<2?motion.Steer(rig.wheelbase,rig.halfTrack,side):0;
+            float previousSteer=k<2?VehicleMotion.Ackermann(priorRack,rig.wheelbase,rig.halfTrack,side):0;
+            float traveled=fresh?0:ArticulatedMotion.WheelTravel(priorOrigin,planar,priorYaw,motion.yaw,previousSteer,steer,w.bindPosition.x,w.bindPosition.z,stationTravel);
+            w.angle=VehicleMotion.SpinByTravel(w.angle,traveled,w.radius);
+            var hub=rig.root.TransformPoint(w.bindPosition);float suspension=contacts[k].y+w.radius-hub.y+.026f;
+            // Only real, individually resolved kerb contacts can move an upright.
+            float kerbWeight=c.pit<2?Track.Smooth01((Mathf.Abs(contactLanes[k])-track.width*.5f+.25f)/.40f)*track.KerbAllowance(contactStations[k],contactLanes[k]):0;
+            float travel=VehicleMotion.UprightTravel(suspension,true)*kerbWeight;
             if(fresh)suspensionMotion[id,k].Reset(travel);
             visualSuspension[id,k]=suspensionMotion[id,k].Step(travel,dt,11f,.065f,.6f);
             rig.SetWheelPose(k,steer,w.angle,visualSuspension[id,k]);
         }
-        float wing=VehicleMotion.Lerp(c.prevWing,c.wing,alpha);rig.SetAeroPackage(track.key,race.aeroSession);rig.SetAero(wing);rig.SetDriverLook(VehicleMotion.Lerp(c.prevSteer,c.steer,alpha),Mathf.Clamp((c.prevSpeed-c.speed)*.2f,-1,1));
+        float wing=VehicleMotion.Lerp(c.prevWing,c.wing,alpha);
+        float safeWing=CarVisualRules.AeroDemand(track,d,displaySpeed,race.wetness,c.pit>=2,race.control.restricted(race,c));
+        // Timed sessions have wider scoring intervals; evaluate the continuous
+        // spatial envelope at the rendered station, not binary snap endpoints.
+        if(race.aeroSession>=0)wing=safeWing;
+        else wing=Mathf.Min(wing,safeWing);
+        rig.SetAeroPackage(track.key,race.aeroSession);rig.SetAero(wing);
+        // Cockpit hands/driver and both front uprights now take the SAME rack angle.
+        rig.SetDriverLook(centerSteer,Mathf.Clamp((c.prevSpeed-c.speed)*.2f,-1,1));
         bool activeRace=race.time>0;float clock=activeRace?Mathf.Max(0,race.time-snapshotDuration+alpha*snapshotDuration):race.presentationTime;
         var signal=CarVisualRules.Lights(c.tyre,displaySpeed,c.prevSpeed,snapshotDuration,clock,c.pit<2,activeRace&&race.time>3,activeRace&&race.time>1&&race.time<4&&displaySpeed<3,c.hazardUntil>race.time,race.control.restricted(race,c),activeRace&&c.energyMode==0&&c.speed>27);
         rig.lights.Set(signal.rear,signal.amber);

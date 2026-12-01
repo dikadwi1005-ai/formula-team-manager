@@ -11,6 +11,37 @@ namespace Gridforge.Editor {
 public static class RaceStartupCheck {
     static T Read<T>(string path)=>JsonUtility.FromJson<T>(File.ReadAllText(path));
     static void Require(bool condition,string message){if(!condition)throw new InvalidOperationException("Race startup: "+message);}
+    // Inspect transformed mesh vertices, not just empty GameObject rotations.
+    static void ValidateAeroSweep(VehicleRig rig){
+        rig.SetAero(0);
+        Transform[] shafts={rig.front,rig.InvertedAero?rig.rearAssembly:rig.rear,rig.InvertedAero?rig.secondaryFlipAssembly:rig.rearSecondary};
+        Vector3[] pivots=new Vector3[3],samples=new Vector3[3];float[] radii=new float[3];MeshFilter[] filters=new MeshFilter[3];
+        for(int i=0;i<3;i++){
+            pivots[i]=shafts[i].position;
+            filters[i]=shafts[i].GetComponentInChildren<MeshFilter>();
+            Require(filters[i]&&filters[i].sharedMesh&&filters[i].sharedMesh.isReadable,"aero mesh not readable");
+            var vertices=filters[i].sharedMesh.vertices;
+            Require(vertices.Length>0,"empty aero section");
+            samples[i]=vertices[vertices.Length/2];
+            var p=rig.root.InverseTransformPoint(filters[i].transform.TransformPoint(samples[i]))-rig.root.InverseTransformPoint(pivots[i]);
+            radii[i]=Mathf.Sqrt(p.y*p.y+p.z*p.z);
+        }
+        for(int step=0;step<=20;step++){
+            float value=(step<=10?step:20-step)/10f;
+            rig.SetAero(value);
+            for(int i=0;i<3;i++){
+                Require(Vector3.Distance(shafts[i].position,pivots[i])<.0005f,"active aero shaft translated");
+                var p=rig.root.InverseTransformPoint(filters[i].transform.TransformPoint(samples[i]))-rig.root.InverseTransformPoint(pivots[i]);
+                Require(Mathf.Abs(Mathf.Sqrt(p.y*p.y+p.z*p.z)-radii[i])<.001f,"aero panel deviates from physical hinge");
+            }
+            if(step==10){
+                Require(Quaternion.Angle(Quaternion.identity,rig.front.localRotation)>2,"front wing did not animate");
+                Require(Quaternion.Angle(Quaternion.identity,shafts[1].localRotation)>(rig.InvertedAero?140:7),"rear wing did not reach fitted straight-mode pose");
+                Require(Quaternion.Angle(Quaternion.identity,shafts[2].localRotation)>2,"middle panel did not animate");
+            }
+        }
+        foreach(var shaft in shafts)Require(Quaternion.Angle(Quaternion.identity,shaft.localRotation)<.01f,"aero did not return to neutral bind");
+    }
     public static void Validate(string resourceRoot){
         // Exercise the Resources names used on Android, not only the AssetDatabase paths.
         var circuit=Resources.Load<GameObject>("Gridforge/bahrain_dilmun");
@@ -140,16 +171,12 @@ public static class RaceStartupCheck {
                 rig.SetDriverLook(25,1);Require(Quaternion.Angle(Quaternion.identity,rig.DriverHelmet.localRotation)>3,"driver head look did not animate");
                 Require(Quaternion.Angle(beforeSteer,rig.CockpitWheel.localRotation)>20&&Vector3.Distance(beforePivot,rig.CockpitWheel.localPosition)<.0001f,"cockpit steering articulation failed");rig.SetDriverLook(0,0);
                 Require(rig.MirrorCount>0&&rig.lights.Count>=2&&rig.rearSecondary&&rig.rearAssembly,"missing source aero or safety lights");
-                rig.SetAero(0);var rear=rig.rear.localRotation;var front=rig.front.localRotation;var secondary=rig.rearSecondary.localRotation;Vector3 secondaryHinge=rig.rearSecondary.localPosition;rig.SetAero(.5f);
-                Require(Quaternion.Angle(front,rig.front.localRotation)>3,"front wing did not animate");
-                Require(Quaternion.Angle(secondary,rig.rearSecondary.localRotation)>3&&Vector3.Distance(secondaryHinge,rig.rearSecondary.localPosition)<.0001f&&rig.rearSecondary.parent==rig.root,"middle aero panel rotated off its independent fixed hinge");
-                if(CarVisualRules.Rotating(roster.slotTeam(i/2).id,track.key))Require(Quaternion.Angle(Quaternion.identity,rig.rearAssembly.localRotation)>65,"rotating rear assembly did not flip");
-                else Require(Quaternion.Angle(rear,rig.rear.localRotation)>5,"standard rear flap did not animate");
-                rig.SetAero(1);rig.SetAero(0);Require(Quaternion.Angle(Quaternion.identity,rig.rearAssembly.localRotation)<.01f,"rear aero did not return to bind pose");
+                ValidateAeroSweep(rig);
                 string id=roster.slotTeam(i/2).id,venue=id=="team-mclaren"?"monza":"miami";
-                rig.SetAeroPackage(venue,-1);rig.SetAero(.5f);
-                if(CarVisualRules.Rotating(id,venue))Require(Quaternion.Angle(Quaternion.identity,rig.rearAssembly.localRotation)>65,"alternate race aero package missing");
+                rig.SetAeroPackage(venue,-1);ValidateAeroSweep(rig);
+                if(CarVisualRules.Rotating(id,venue))Require(rig.InvertedAero,"alternate race aero package missing");
                 rig.SetAero(0);rig.SetAeroPackage(track.key,-1);
+
             }
             Debug.Log("PASS actual imported wheel rigs and independent steering/rolling pivots for "+roster.carCount()+" cars");
             Require(!camera.enabled,"camera enabled before commit");

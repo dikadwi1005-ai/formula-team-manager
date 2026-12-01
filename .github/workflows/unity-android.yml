@@ -24,7 +24,7 @@ jobs:
   authored:
     name: Prepare full Bahrain 3D source asset
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
@@ -68,6 +68,8 @@ jobs:
           python unity/Tools/refine_wheels_and_numbers.py authored/rigged --font assets/fonts/Barlow-BoldItalic.ttf
           python scripts/check_refined_visuals.py authored/rigged
           python unity/Tools/bake_wheel_markings.py --source authored/rigged --out authored/rigged/wheel-markings.json --treads
+      - name: Fit real steering shaft and independent active-aero axes
+        run: python unity/Tools/fit_articulation.py authored/rigged
       - name: Build original helmet, crew and pit equipment meshes
         run: python unity/Tools/build_pit_art.py --out authored/pit-art
       - uses: actions/upload-artifact@v4
@@ -185,6 +187,6 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.26' || 'gridforge-unity-android-test-0.6.26' }}
-          path: '**/Gridforge-Pitwall-Unity-0.6.26.apk'
+          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.27' || 'gridforge-unity-android-test-0.6.27' }}
+          path: '**/Gridforge-Pitwall-Unity-0.6.27.apk'
           if-no-files-found: error

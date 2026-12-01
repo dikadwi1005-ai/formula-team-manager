@@ -19,7 +19,7 @@ public sealed class SessionPresentation {
             c.prevSpin=VehicleMotion.WrapAngle(c.prevD/.367f*VehicleMotion.RadToDeg);c.spin=VehicleMotion.SpinByTravel(c.prevSpin,c.d-c.prevD,.367f);
             c.prevSteer=VehicleMotion.Steering(display.track,c.prevD,c.prevLane,c.prevLaneVelocity/Math.Max(12,c.prevSpeed),3.4f,.74f,0);
             c.steer=VehicleMotion.Steering(display.track,c.d,c.lane,c.laneVelocity/Math.Max(12,c.speed),3.4f,.74f,0);
-            c.prevWing=CarVisualRules.EligibleAero(display.track,c.prevD,c.prevSpeed,display.wetness,source.OnPitLane,false)?1:0;c.wing=CarVisualRules.EligibleAero(display.track,c.d,c.speed,display.wetness,source.OnPitLane,false)?1:0;
+            c.prevWing=CarVisualRules.AeroDemand(display.track,c.prevD,c.prevSpeed,display.wetness,source.OnPitLane,false);c.wing=CarVisualRules.AeroDemand(display.track,c.d,c.speed,display.wetness,source.OnPitLane,false);
             // Use the true timed-session lap information, not race grid lap counts.
             c.lap=source.laps;c.last=source.last;c.best=source.best;
         }

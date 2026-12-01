@@ -54,6 +54,27 @@ public sealed class Track {
     public float preferredLane(float d)=>racingLine!=null?racingLine.PreferredLane(d):RaceSim.clamp(routeCurvature(d)*145,-2.5f,2.5f);
     public float motionYaw(float d,float lane,float slope)=>racingLine!=null?racingLine.MotionYaw(d,lane,slope):yaw(d);
     public bool straight(float d)=>speed(d)>78&&speed(d+65)>78&&Math.Abs(routeCurvature(d))<.0038f;
+    // Original geometry-derived straight zones. These are not imported FIA
+    // timing-loop coordinates or copied Season Update zone data.
+    float[] aeroEntry,aeroExit;float aeroStep;
+    void BuildAeroZones(){
+        int count=Math.Max(16,(int)Math.Ceiling(length/2f));aeroStep=length/count;
+        bool[] safe=new bool[count];for(int i=0;i<count;i++)safe[i]=straight(i*aeroStep);
+        aeroEntry=new float[count];aeroExit=new float[count];int run=0;
+        for(int i=0;i<count*2;i++){int j=i%count;run=safe[j]?Math.Min(count,run+1):0;if(i>=count)aeroEntry[j]=Math.Max(0,run-1)*aeroStep;}
+        run=0;for(int i=count*2-1;i>=0;i--){int j=i%count;run=safe[j]?Math.Min(count,run+1):0;if(i<count)aeroExit[j]=Math.Max(0,run-1)*aeroStep;}
+    }
+    public float AeroEnvelope(float d,float speed){
+        if(key=="monaco"||!straight(d))return 0;
+        if(aeroEntry==null)BuildAeroZones();
+        float f=wrap(d)/aeroStep;int i=Math.Min(aeroEntry.Length-1,(int)f),j=(i+1)%aeroEntry.Length;float u=f-i;
+        float entry=VehicleMotion.Lerp(aeroEntry[i],aeroEntry[j],u),exit=VehicleMotion.Lerp(aeroExit[i],aeroExit[j],u);
+        // Both flaps must return to Corner Mode before reaching the braking
+        // zone. The base safe interval already checks 65m ahead.
+        float begin=Smooth01(entry/Math.Max(12,speed*.27f)),end=Smooth01((exit-3)/Math.Max(12,speed*.36f));
+        return Math.Min(begin,end);
+    }
+
     public float PitSpeedAtOffset(float offset){
         if(offset<pitLimitStart)return Math.Min(48f,(float)Math.Sqrt(22.22f*22.22f+2*12f*(pitLimitStart-offset)));
         if(offset>pitLimitEnd)return Math.Min(52f,(float)Math.Sqrt(22.22f*22.22f+2*7f*(offset-pitLimitEnd)));

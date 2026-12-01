@@ -92,6 +92,34 @@ static class Program {
     Check(VehicleMotion.Ackermann(0,3.38f,.736f,1)==0&&Math.Abs(VehicleMotion.SignedAngle(179-(-179))+2)<.001f,"straight wheels and heading seam");
     float angle=VehicleMotion.SpinByTravel(12,2*MathF.PI*.367f,.367f);
     Check(Math.Abs(angle-12)<.001f&&VehicleMotion.SpinByTravel(12,0,.367f)==12,"wheel rotation follows actual tyre circumference and stops at rest");
+    // Analytic 180-degree low-speed turns in both directions. Compare real
+    // rigid hub distances with the exact concentric tyre-track arcs.
+    foreach(int side in new[]{-1,1}){
+        const float turnRadius=12f,wb=3.38f,half=.74f,rearZ=-1.69f;
+        float expectedK=side/turnRadius;
+        Point3 Centre(float theta)=>new Point3(side*turnRadius*(1-MathF.Cos(theta))-rearZ*MathF.Sin(side*theta),0,turnRadius*MathF.Sin(theta)-rearZ*MathF.Cos(theta));
+        float[] distances=new float[4];float maxErr=0;
+        var prior=Centre(0);var state=ArticulatedMotion.Advance(0,0,0,expectedK,prior,prior,0,12,rearZ,wb,half,true);
+        for(int i=1;i<=360;i++){
+            float theta=i*MathF.PI/360;var next=Centre(theta);
+            float travel=VehicleMotion.HorizontalDistance(prior,next);
+            var motion=ArticulatedMotion.Advance(state.yaw,state.curvature,side*theta*VehicleMotion.RadToDeg,expectedK,prior,next,travel,12,rearZ,wb,half,false);
+            maxErr=Math.Max(maxErr,Math.Abs(motion.curvature-expectedK));
+            for(int k=0;k<4;k++){
+                float sign=k%2==0?-1:1,z=k<2?rearZ+wb:rearZ;
+                distances[k]+=ArticulatedMotion.WheelTravel(prior,next,state.yaw,motion.yaw,k<2?state.Steer(wb,half,sign):0,k<2?motion.Steer(wb,half,sign):0,sign*half,z,travel);
+            }
+            state=motion;prior=next;
+        }
+        for(int k=0;k<4;k++){
+            float sign=k%2==0?-1:1,r=turnRadius-side*sign*half;
+            float expected=MathF.PI*(k<2?MathF.Sqrt(r*r+wb*wb):r);
+            Check(Math.Abs(distances[k]-expected)<.12f,"hairpin "+side+" wheel "+k+" arc error "+Math.Abs(distances[k]-expected).ToString("F4")+"m");
+        }
+        Check(maxErr<.003f&&Math.Abs(VehicleMotion.SignedAngle(state.yaw-180*side))<.05f,"hairpin chassis and common steering curvature agree");
+        var held=ArticulatedMotion.Advance(state.yaw,state.curvature,45,0,prior,prior,0,0,rearZ,wb,half,false);
+        Check(held.yaw==state.yaw&&held.curvature==state.curvature&&ArticulatedMotion.WheelTravel(prior,prior,held.yaw,held.yaw,0,0,half,rearZ,0)==0,"standstill holds rack, heading and tyre phase");
+    }
     var orbit=new OrbitView();orbit.Reset(90);Check(Math.Abs(orbit.yaw-245)<.001f,"orbit starts relative to current car heading");orbit.Rotate(720,200);orbit.Zoom(-100);
     Check(orbit.yaw>=0&&orbit.yaw<360&&orbit.pitch==78&&orbit.distance==6.1f,"free camera full orbit and near-distance safety");
     orbit.Zoom(100);orbit.Rotate(-1080,-300);var offset=orbit.Offset();
@@ -186,6 +214,18 @@ static class Program {
         prevAxle=heading;prevRack=center;
     }
     Check(rackFinite&&maxAxleDelta<14&&maxRackDelta<14,"rear-axle frame and common rack throughout Bahrain, including hairpins; yaw/rack 0.5m changes "+maxAxleDelta.ToString("F2")+"/"+maxRackDelta.ToString("F2"));
+    float maxGroundError=0,maxAero=0;bool aeroSafe=true;
+    for(float d=0;d<t.length;d+=2f){
+        float lane=t.preferredLane(d);var target=t.lanePoint(d+.45f,lane+.32f);float probe=d,offset=lane;
+        visual.GroundCoordinates(target.x,target.z,ref probe,ref offset);
+        maxGroundError=Math.Max(maxGroundError,VehicleMotion.HorizontalDistance(target,t.lanePoint(probe,offset)));
+        float demand=CarVisualRules.AeroDemand(t,d,t.speed(d),0,false,false);maxAero=Math.Max(maxAero,demand);
+        aeroSafe&=(demand<=.0001f||t.straight(d))&&CarVisualRules.AeroDemand(t,d,85,.7f,false,false)==0&&
+            CarVisualRules.AeroDemand(t,d,85,0,true,false)==0&&CarVisualRules.AeroDemand(t,d,85,0,false,true)==0&&
+            CarVisualRules.AeroDemand(t,d,20,0,false,false)==0;
+    }
+    Check(maxGroundError<.09f,"actual hub road projection error "+maxGroundError.ToString("F4")+"m");
+    Check(aeroSafe&&maxAero>.8f,"geometry-derived straight mode opens on real straights and locks out wet/pit/restrictions/hairpins");
     var seamA=visual.Point(-.001f,t.preferredLane(-.001f));var seamB=visual.Point(t.length-.001f,t.preferredLane(t.length-.001f));
     Check(VehicleMotion.HorizontalDistance(seamA,seamB)<.003f,"render road frame periodic across lap");
     var parked=t.SurfacePoint(-42,t.GridLane(roster.tuning,0));var parkedVisual=visual.Position(-42,t.GridLane(roster.tuning,0),0,parked);

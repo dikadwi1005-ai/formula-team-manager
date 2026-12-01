@@ -166,16 +166,17 @@ public sealed class RaceSim {
                 curve*=1-Math.Min(.13f,deviation*.013f)*bend;
             }
             bool restricted=control.restricted(this,c)&&c.pit<2;
-            bool aero=time>3&&CarVisualRules.EligibleAero(track,c.d,c.speed,wetness,c.pit>=2,restricted);
+            float demand=time>3?CarVisualRules.AeroDemand(track,c.d,c.speed,wetness,c.pit>=2,restricted):0;
+            c.wing=CarVisualRules.AdvanceAero(c.wing,demand,dt);
+            bool aero=demand>.75f;
             bool boost=c.pit<2&&c.energyMode==2&&c.energy>2&&aero;
             if(boost&&!c.boost)boostUses++;c.straight=aero;c.boost=boost;
-            c.wing=move(c.wing,aero?1:0,dt*3.6f);
             float thermal=1-Math.Max(0,Math.Abs(c.temp-91)-11)*.0028f;
             float tyreFactor=TYRE_FACTOR[c.tyre];
             float waterGrip=c.tyre<3?1-wetness*.51f:c.tyre==3?1-Math.Abs(wetness-.42f)*.21f:1-Math.Abs(wetness-.85f)*.24f;
             float wearFactor=1-Math.Max(0,52-c.wear)*.0047f-Math.Max(0,18-c.wear)*.009f;
             float target=curve*c.quality*tyreFactor*thermal*wearFactor*waterGrip*(.952f+c.pace*.024f)*(1+.008f*(c.fuelMode-1));
-            target*=1+(aero?.031f:0)+(boost?.032f:0)+(gap<60?(1-gap/60)*.028f:0);
+            target*=1+Math.Min(c.wing,demand)*.031f+(boost?.032f:0)+(gap<60?(1-gap/60)*.028f:0);
             target*=1+(c.attackMode-1)*.007f+(c.defendMode-1)*.003f-(c.avoidKerbs?.006f:0)-(c.cleanAir&&gap<18?.016f:0);
             target*=(.995f+.005f*c.confidence)*(.9f+.1f*c.condition/100);if(c.fault>0)target*=c.pace<=1?.95f:.88f;
             if(restricted)target=Math.Min(target,curve*(control.flag==RaceControl.VSC?.62f:.73f));
