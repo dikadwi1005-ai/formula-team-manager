@@ -86,3 +86,5 @@ Jika saya melaporkan bug: sebutkan akar masalah, berikan file perbaikan lengkap,
 Mulai dari TAHAP 0 sekarang.
 
 Keputusan pemilik 1 Desember 2026: hilangkan Sepang dari kalender/pemilihan/paket aset Unity; tampilkan nama sirkuit (Bahrain International Circuit), bukan kota/lokasi Sakhir. Pertahankan poin, finansial, progres riset dan save lama melalui migrasi 25→24, tanpa menyatakan daftar yang tersisa identik dengan kalender resmi 2026.
+
+Keputusan pemilik 1 Desember 2026: ukuran instalasi akhir sampai kisaran 4–5 GB dapat diterima untuk kualitas visual, bukan batas RAM runtime atau jaminan FPS. Prioritaskan model 3D siap pakai buatan kreator independen dengan detail lingkungan sirkuit nyata; jangan mengganti dengan lintasan prosedural jika ada aset yang sesuai. Muat hanya venue aktif dan aset mobil yang diperlukan, gunakan LOD/tekstur teroptimasi tanpa mengurangi mutu Ultra secara diam-diam; target POCO F3 Balanced 60 FPS tetap harus diuji. Tidak ada otorisasi pembelian aset berbayar.
