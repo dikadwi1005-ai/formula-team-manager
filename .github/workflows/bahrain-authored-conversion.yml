@@ -23,8 +23,14 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install 'numpy==2.2.6' 'Pillow==11.3.0'
+      - name: Acquire missing shared Speed Dreams textures
+        run: |
+          mkdir -p source/shared
+          for tex in concrete.png tr-barrier.png; do
+            curl --fail --location --retry 2 --max-time 60 -o "source/shared/$tex" "https://raw.githubusercontent.com/argos-research/speed-dreams/master/data/data/textures/$tex"
+          done
       - name: Convert authored meshes and perform alignment checks
-        run: python unity/Tools/prepare_bahrain_asset.py --source source/Dilmun.zip --venue assets/tracks/bahrain.venue.track --out authored
+        run: python unity/Tools/prepare_bahrain_asset.py --source source/Dilmun.zip --venue assets/tracks/bahrain.venue.track --out authored --shared-textures source/shared
       - uses: actions/upload-artifact@v4
         with:
           name: bahrain-authored-unity-candidate

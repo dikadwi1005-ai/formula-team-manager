@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+SHARED_TEXTURES = {"concrete.png":"ee9c49e7e7e8010e5e1261c6e051acbfd8650bed", "tr-barrier.png":"924eac35996a3818f4abd23d316e388064d69937"}
 SOURCE_SHA = "63746e0e53c655c6ceb65a85074cd9848bdd3d9c94274775497a87f53a200484"
 AUTHOR = "Peter Collings"
 SOURCE = "https://sourceforge.net/p/speed-dreams/discussion/tracks/thread/4365857cc3/"
@@ -169,7 +170,8 @@ def pit_analysis(objects, raw, nominal):
 
 
 class GLB:
-    def __init__(self, archive, materials, origin):
+    def __init__(self, archive, materials, origin, shared):
+        self.shared=shared
         self.z=archive
         self.source_materials=materials
         self.origin=origin
@@ -205,8 +207,14 @@ class GLB:
     def texture(self,name):
         if name in self.tex_cache:return self.tex_cache[name]
         source=self.entries.get(("Dilmun/"+name).casefold())
-        assert source, f"Missing source texture: {name}"
-        im=Image.open(io.BytesIO(self.z.read(source))).convert("RGBA")
+        if source:
+            raw=self.z.read(source)
+        else:
+            assert name in SHARED_TEXTURES, f"Missing source texture: {name}"
+            raw=(self.shared/name).read_bytes()
+            digest=hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()
+            assert digest==SHARED_TEXTURES[name], f"Shared texture changed: {name}"
+        im=Image.open(io.BytesIO(raw)).convert("RGBA")
         im.thumbnail((2048,2048),Image.Resampling.LANCZOS)
         self.texture_pixels+=im.width*im.height
         transparent=im.getchannel("A").getextrema()[0]<255
@@ -286,6 +294,7 @@ def main():
     p.add_argument("--source",type=Path,required=True)
     p.add_argument("--venue",type=Path,required=True)
     p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--shared-textures",type=Path,required=True)
     args=p.parse_args()
     args.out.mkdir(parents=True,exist_ok=True)
     assert hashlib.sha256(args.source.read_bytes()).hexdigest()==SOURCE_SHA
@@ -299,7 +308,7 @@ def main():
                     road_min_y=float(raw[:,1].min()),road_max_y=float(raw[:,1].max()),
                     comparison=geo_comparison(geo,unity,geo["length"]))
         report["pit_sections"]=pit_analysis(objects,raw,geo["length"])
-        glb=GLB(z,mats,origin)
+        glb=GLB(z,mats,origin,args.shared_textures)
         report.update(glb.export(objects,args.out/"bahrain_dilmun.glb"))
         route=dict(geo)
         route["path"]=np.column_stack([unity[:,0],-unity[:,2],unity[:,1]]).round(5).ravel().tolist()
@@ -308,7 +317,7 @@ def main():
         # Source-side pit analysis is separately reviewed before activating this route.
         (args.out/"bahrain_authored_route.json").write_text(json.dumps(route,separators=(",",":")))
         (args.out/"geometry_report.json").write_text(json.dumps(report,indent=2))
-        (args.out/"ATTRIBUTION.txt").write_text(f"Dilmun (Grand Prix of Bahrain), {AUTHOR}, March 2023.\nOriginal author source: {SOURCE}\nFree Art License: {LICENSE}\nModified: AC3D-to-glTF conversion, material/texture batching, mobile texture limits, sampled centerline. Source art remains separately available from the author.\n")
+        (args.out/"ATTRIBUTION.txt").write_text(f"Dilmun (Grand Prix of Bahrain), {AUTHOR}, March 2023.\nOriginal author source: {SOURCE}\nFree Art License: {LICENSE}\nModified: AC3D-to-glTF conversion, material/texture batching, mobile texture limits, sampled centerline. Shared concrete.png and tr-barrier.png are from Speed Dreams project common artwork, mirrored at https://github.com/argos-research/speed-dreams/tree/master/data/data/textures ; exact upstream Git blobs recorded in converter. Source art remains separately available from the author.\n")
         summary={k:v for k,v in report.items() if k!="pit_sections"}
         print(json.dumps(summary,indent=2))
         print("PIT TEXTURE RANGES")
