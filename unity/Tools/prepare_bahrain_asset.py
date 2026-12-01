@@ -400,7 +400,7 @@ class GLB:
         js+=b" "*((-len(js))%4)
         data=struct.pack("<4sII",b"glTF",2,12+8+len(js)+8+len(self.binary))+struct.pack("<I4s",len(js),b"JSON")+js+struct.pack("<I4s",len(self.binary),b"BIN\0")+self.binary
         out.write_bytes(data)
-        return dict(triangles=triangles+arch_report['architecture_triangles']+drive_report['drive_grid_triangles']+drive_report['drive_pit_box_triangles']+drive_report['drive_pit_wall_triangles'],source_triangles_retained=triangles,degenerate=degenerate,mesh_batches=len(self.doc['meshes']),**arch_report,**drive_report,materials=len(self.doc["materials"]),normal_textures=len(self.normal_cache),corrected_sign_uv_faces=corrected_signs,repainted_textures=self.repainted_textures,textures=len(self.doc["textures"]),texture_pixels=self.texture_pixels,glb_bytes=len(data),texture_rgba_memory_estimate=round(self.texture_pixels*4/1048576,2))
+        return dict(triangles=triangles+arch_report['architecture_triangles']+drive_report['drive_grid_triangles']+drive_report['drive_pit_box_triangles']+drive_report['drive_pit_wall_triangles']+drive_report['drive_pit_exit_paint_triangles'],source_triangles_retained=triangles,degenerate=degenerate,mesh_batches=len(self.doc['meshes']),**arch_report,**drive_report,materials=len(self.doc["materials"]),normal_textures=len(self.normal_cache),corrected_sign_uv_faces=corrected_signs,repainted_textures=self.repainted_textures,textures=len(self.doc["textures"]),texture_pixels=self.texture_pixels,glb_bytes=len(data),texture_rgba_memory_estimate=round(self.texture_pixels*4/1048576,2))
 
 
 def main():
@@ -451,8 +451,12 @@ def main():
         exit_m=375.0
         route["pit"]=[1,entry,exit_m]
         route["pitBoxes"]=[min(marker)+12-entry,max(marker)-12-entry]
+        # Entry/merge are geometry stations, not the 80 km/h control gates.
+        # 421 m nominal limiter zone, covering all marked service boxes.
+        route["pitLimiter"]=[78.0,499.0]
+        assert route["pitLimiter"][0]<route["pitBoxes"][0]<route["pitBoxes"][1]<route["pitLimiter"][1]
         report.update(glb.export(objects,args.out/"bahrain_dilmun.glb",architecture,route))
-        report["pit_gate"]={"entry":entry,"exit":exit_m,"first_box":min(marker)+12,"last_box":max(marker)-12}
+        report["pit_gate"]={"entry":entry,"exit":exit_m,"first_box":min(marker)+12,"last_box":max(marker)-12,"limiter_start":entry+78,"limiter_end":entry+499,"limiter_length_m":421}
         assert report["comparison"]["rotation"]["rms_m"]<15, "Authored road shape differs excessively from geographic layout"
         assert report["comparison"]["rotation"]["direction"]==1, "Wrong travel direction"
         (args.out/"bahrain_authored_route.json").write_text(json.dumps(route,separators=(",",":")))

@@ -93,6 +93,15 @@ if venue.get("surfaceHeights"):
         assert len(vs)==count*18
         for p in vs:
             assert check(p,allp),("paint not on actual pavement",name,p)
+    gates=venue["pitLimiter"]
+    assert abs(gates[1]-gates[0]-421)<.001 and gates[0]<venue["pitBoxes"][0]<venue["pitBoxes"][1]<gates[1]<span
+    mark=next(m for m in doc["meshes"] if m["name"]=="PitExitPaint_WhiteBoundary")
+    ac=doc["accessors"][mark["primitives"][0]["attributes"]["POSITION"]];bv=doc["bufferViews"][ac["bufferView"]]
+    vs=np.frombuffer(blob,dtype="<f4",count=ac["count"]*3,offset=offset+bv.get("byteOffset",0)+ac.get("byteOffset",0)).reshape(-1,3).copy();vs[:,0]*=-1
+    assert len(vs)==(62+30)*6
+    for point in vs:
+        assert check(point,allp),("pit exit paint off actual pavement",point)
+    print("PASS independent pit limiter gates, 62m solid boundary and broken merge paint")
     for i in range(12):
         a,b=venue["pitBoxes"];d=entry+a+(b-a)*i/11;p,n=sample(d)
         for lane in (service_lane-1.1,service_lane,service_lane+1.1):

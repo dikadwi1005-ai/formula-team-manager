@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 namespace Gridforge.Core {
-[Serializable] public sealed class VenueData {public string key,name,location,country,style;public float length,width;public int laps;public bool survey;public float[] path,banks,pit,pitBoxes,grid,pitDrive,floodlights,kerbLeft,kerbRight;public float surfaceMinLane,surfaceLaneStep;public int surfaceLaneCount;public string surfaceHeights;public TerrainData terrain;}
+[Serializable] public sealed class VenueData {public string key,name,location,country,style;public float length,width;public int laps;public bool survey;public float[] path,banks,pit,pitBoxes,grid,pitDrive,pitLimiter,floodlights,kerbLeft,kerbRight;public float surfaceMinLane,surfaceLaneStep;public int surfaceLaneCount;public string surfaceHeights;public TerrainData terrain;}
 [Serializable] public sealed class TerrainData {public float x,y,step;public int nx,ny;public string h;}
 [Serializable] public sealed class CalendarData {public VenueData[] venues;}
 public struct Point3 {public float x,y,z;public Point3(float x,float y,float z){this.x=x;this.y=y;this.z=z;}}
 public sealed class Track {
     public readonly string key,name,location,country,style;public readonly float length,width,pitEntry,pitExit,pitSpan,pitSide;public readonly int laps,n;public readonly bool surveyed;
+    public readonly float pitLimitStart,pitLimitEnd; readonly float[] pitTimes; readonly float pitStep;
+    public float PitLimiterLength=>pitLimitEnd-pitLimitStart;
     public readonly Point3[] path;public readonly float[] bank,speedProfile,curvature;public readonly VenueData data;public readonly RacingLine racingLine;readonly short[] surface;public bool AuthoredSurface=>surface!=null;
     public bool HasKerbAtlas=>data.kerbLeft!=null&&data.kerbRight!=null&&data.kerbLeft.Length==n&&data.kerbRight.Length==n;
     // Taper at longitudinal ends of a real kerb. Remaining two tyres stay on asphalt.
@@ -27,6 +29,11 @@ public sealed class Track {
         data=v;this.key=key;name=v.name;location=v.location;country=v.country;style=v.style;length=v.length;width=v.width;laps=v.laps;surveyed=v.survey;
         n=v.path.Length/3;if(n<5||v.banks.Length!=n||length<=0||width<=0||v.pit.Length<3)throw new ArgumentException("Venue data");
         path=new Point3[n];for(int i=0;i<n;i++)path[i]=new Point3(v.path[3*i],v.path[3*i+2],-v.path[3*i+1]);bank=v.banks;pitSide=v.pit[0];pitEntry=v.pit[1];pitExit=v.pit[2];pitSpan=wrap(pitExit-pitEntry);
+        pitLimitStart=v.pitLimiter!=null&&v.pitLimiter.Length==2?v.pitLimiter[0]:0;
+        pitLimitEnd=v.pitLimiter!=null&&v.pitLimiter.Length==2?v.pitLimiter[1]:pitSpan;
+        if(pitLimitStart<0||pitLimitEnd>pitSpan||pitLimitEnd<=pitLimitStart)throw new ArgumentException("Invalid pit speed gates");
+        int segments=Math.Max(1,(int)Math.Ceiling(pitSpan));pitStep=pitSpan/segments;pitTimes=new float[segments+1];
+        for(int i=0;i<segments;i++)pitTimes[i+1]=pitTimes[i]+pitStep/PitSpeedAtOffset((i+.5f)*pitStep);
         if(v.surfaceLaneCount>0&&!string.IsNullOrEmpty(v.surfaceHeights)){
             var bytes=Convert.FromBase64String(v.surfaceHeights);
             if(v.surfaceLaneStep<=0||bytes.Length!=n*v.surfaceLaneCount*2)throw new ArgumentException("Invalid authored surface atlas");
@@ -47,6 +54,29 @@ public sealed class Track {
     public float preferredLane(float d)=>racingLine!=null?racingLine.PreferredLane(d):RaceSim.clamp(routeCurvature(d)*145,-2.5f,2.5f);
     public float motionYaw(float d,float lane,float slope)=>racingLine!=null?racingLine.MotionYaw(d,lane,slope):yaw(d);
     public bool straight(float d)=>speed(d)>78&&speed(d+65)>78&&Math.Abs(routeCurvature(d))<.0038f;
+    public float PitSpeedAtOffset(float offset){
+        if(offset<pitLimitStart)return Math.Min(48f,(float)Math.Sqrt(22.22f*22.22f+2*12f*(pitLimitStart-offset)));
+        if(offset>pitLimitEnd)return Math.Min(52f,(float)Math.Sqrt(22.22f*22.22f+2*7f*(offset-pitLimitEnd)));
+        return 22.22f;
+    }
+    public float PitApproachSpeed(float distance){
+        float remaining=wrap(pitEntry-distance);
+        if(pitLimitStart<=0||remaining>240)return float.PositiveInfinity;
+        float entrySpeed=PitSpeedAtOffset(0);
+        return (float)Math.Sqrt(entrySpeed*entrySpeed+2*12f*remaining);
+    }
+    float PitTimeAt(float offset){
+        float f=RaceSim.clamp(offset/pitStep,0,pitTimes.Length-1);
+        int i=Math.Min(pitTimes.Length-2,(int)f);
+        return pitTimes[i]+(pitTimes[i+1]-pitTimes[i])*(f-i);
+    }
+    public float PitTransitSeconds(float from,float to)=>Math.Max(0,PitTimeAt(to)-PitTimeAt(from));
+    public float PitOffsetAtFraction(float from,float to,float fraction){
+        float time=PitTimeAt(from)+PitTransitSeconds(from,to)*RaceSim.clamp(fraction,0,1);
+        int lo=0,hi=pitTimes.Length-1;
+        while(hi-lo>1){int mid=(lo+hi)/2;if(pitTimes[mid]<=time)lo=mid;else hi=mid;}
+        return RaceSim.clamp((lo+(time-pitTimes[lo])/Math.Max(.00001f,pitTimes[hi]-pitTimes[lo]))*pitStep,from,to);
+    }
     public float PitBox(GridTuning tuning,int team,int count){if(data.pitBoxes==null||data.pitBoxes.Length!=2)return GridGeometry.pitBox(tuning,pitSpan,team,count);float first=data.pitBoxes[0],last=data.pitBoxes[1],d=first+(last-first)*team/Math.Max(1,(data.pitDrive!=null?12:count)-1);if(first<0||last>=pitSpan||last<=first||team<0||team>=count)throw new ArgumentException("Authored pit box geometry");return d;}
     public float GridDistance(GridTuning tuning,int slot)=>data.grid!=null&&data.grid.Length==4?data.grid[0]-slot*data.grid[1]:GridGeometry.distance(tuning,slot);
     public float GridLane(GridTuning tuning,int slot)=>data.grid!=null&&data.grid.Length==4?data.grid[2]*data.grid[3]*(slot%2==0?1:-1):GridGeometry.lane(tuning,slot);

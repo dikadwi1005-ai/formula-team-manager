@@ -66,6 +66,9 @@ public sealed class RaceWorld : MonoBehaviour {
             var circuit=Instantiate(circuitPrefab,root);circuit.name="Bahrain • authored 3D circuit";wetBlock=new MaterialPropertyBlock();
             foreach(var renderer in circuit.GetComponentsInChildren<Renderer>(true)){
                 var mesh=renderer.GetComponent<MeshFilter>();string meshName=mesh&&mesh.sharedMesh?mesh.sharedMesh.name:renderer.name;
+                if(meshName.StartsWith("GridPaint_")||meshName.StartsWith("PitBoxPaint_")||meshName.StartsWith("PitExitPaint_")){
+                    renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=true;
+                }
                 bool pavement=renderer.name.StartsWith("Road_")||renderer.name.StartsWith("Pit_")||meshName.StartsWith("Road_")||meshName.StartsWith("Pit_");
                 if(mesh&&mesh.sharedMesh&&(meshName.StartsWith("Architecture_PitComplex")||meshName.StartsWith("Architecture_PitWall")||meshName.StartsWith("Architecture_SakhirTower")||meshName.StartsWith("Architecture_Grandstand")||meshName.StartsWith("Architecture_Auxiliary"))){
                     renderer.gameObject.layer=CameraObstacleLayer;var obstacle=renderer.gameObject.AddComponent<MeshCollider>();obstacle.sharedMesh=mesh.sharedMesh;
@@ -117,7 +120,7 @@ public sealed class RaceWorld : MonoBehaviour {
     static Color Blend(float[] a,float[] b,float w)=>Color.Lerp(Rgb(a),Rgb(b),w);
     public void SetSnapshotDuration(float seconds){snapshotDuration=Mathf.Max(.01f,seconds);}
     public void SetDaylight(bool day){
-        if(daylight==day)return;daylight=day;lastWet=-1;foreach(var l in floodlights)l.enabled=!day;
+        if(daylight==day)return;daylight=day;lastWet=-1;foreach(var l in floodlights)l.enabled=!day;foreach(var l in carFloods)if(l)l.enabled=false;
     }
     public void SetCarVisible(int id,bool visible){if(cars!=null&&id>=0&&id<cars.Length&&cars[id]&&cars[id].gameObject.activeSelf!=visible){cars[id].gameObject.SetActive(visible);hasVisualPosition[id]=false;}}
     public void BindSimulation(RaceSim replacement,float snapshotSeconds=.05f){
@@ -125,6 +128,20 @@ public sealed class RaceWorld : MonoBehaviour {
         race=replacement;previousAudioPit=null;previousHazard=null;snapshotDuration=snapshotSeconds;focus=replacement.roster.playerSlot(0);snap=true;shotIndex=int.MinValue;SetDaylight(false);Array.Clear(hasVisualPosition,0,hasVisualPosition.Length);
         for(int i=0;i<cars.Length;i++)SetCarVisible(i,true);
         UpdateWorld(1);
+    }
+    readonly Light[] carFloods=new Light[2];
+    void TracksideCarLight(){
+        bool show=!daylight&&floodlights.Count>0&&cam;
+        int max=QualitySettings.pixelLightCount>=4?2:1;float first=float.MaxValue,second=float.MaxValue;Light a=null,b=null;
+        if(show)foreach(var l in floodlights){
+            float d=(l.transform.position-cam.transform.position).sqrMagnitude;
+            if(d<first){second=first;b=a;first=d;a=l;}else if(d<second){second=d;b=l;}
+        }
+        for(int i=0;i<carFloods.Length;i++){
+            var dst=carFloods[i];if(!dst)continue;var src=i==0?a:b;
+            dst.enabled=show&&i<max&&src&&(src.transform.position-cam.transform.position).sqrMagnitude<150*150;
+            if(dst.enabled){dst.transform.SetPositionAndRotation(src.transform.position,src.transform.rotation);}
+        }
     }
     void BuildFloodlights(){
         var xyz=track.data.floodlights;if(xyz==null||xyz.Length%3!=0)return;
@@ -135,6 +152,11 @@ public sealed class RaceWorld : MonoBehaviour {
             var go=new GameObject("Authored floodlight "+i/3);go.transform.SetParent(root,false);go.transform.position=p;
             go.transform.LookAt(V(target));var l=go.AddComponent<Light>();l.type=LightType.Spot;l.spotAngle=104;l.range=95;l.intensity=2.8f;l.color=new Color(.88f,.94f,1);
             l.shadows=LightShadows.None;l.renderMode=LightRenderMode.ForceVertex;l.cullingMask=~(1<<CarLayer);l.enabled=!daylight;floodlights.Add(l);
+        }
+        for(int i=0;i<carFloods.Length;i++){
+            var l=new GameObject("Car-only local venue flood "+i).AddComponent<Light>();l.transform.SetParent(root,false);
+            l.type=LightType.Spot;l.range=95;l.spotAngle=104;l.intensity=1.35f;l.color=new Color(.88f,.94f,1);
+            l.shadows=LightShadows.None;l.renderMode=LightRenderMode.ForcePixel;l.cullingMask=1<<CarLayer;l.enabled=false;carFloods[i]=l;
         }
     }
     void ApplyBahrainWeather(float wet){
@@ -150,6 +172,7 @@ public sealed class RaceWorld : MonoBehaviour {
         RenderSettings.fogStartDistance=BahrainLook.Blend(a.fogStart,b.fogStart,wet);
         RenderSettings.fogEndDistance=BahrainLook.Blend(a.fogEnd,b.fogEnd,wet);
         cam.backgroundColor=RenderSettings.fogColor;
+        skyMaterial.SetFloat("_Night",daylight?0:1);skyMaterial.SetFloat("_Wet",wet);
         skyMaterial.SetColor("_Horizon",RenderSettings.fogColor);
         skyMaterial.SetColor("_Zenith",Blend(a.zenith,b.zenith,wet));
         skyMaterial.SetColor("_Ground",RenderSettings.ambientGroundColor);
@@ -301,9 +324,10 @@ public sealed class RaceWorld : MonoBehaviour {
     static readonly string[] CameraNames={"TRACKSIDE","CHASE","ONBOARD","AERIAL","REAR WING","FREE ORBIT","REAR-FACING ONBOARD","FRONT TRACKING"};public string CameraName=>CameraNames[cameraMode];public int CameraMode=>cameraMode;
     public void SelectCamera(int mode){mode=Mathf.Clamp(mode,0,CameraNames.Length-1);if(mode!=cameraMode){cameraMode=mode;snap=true;shotIndex=int.MinValue;if(mode==5)orbit.Reset();}}
     bool presentationQueued;float queuedAlpha,queuedScale;
+    public void FreezePresentation(){presentationQueued=false;if(engineAudio)engineAudio.Silence();}
     public void QueuePresentation(float alpha,float timeScale){queuedAlpha=alpha;queuedScale=timeScale;presentationQueued=true;}
     public void CancelQueuedPresentation()=>presentationQueued=false;
-    void LateUpdate(){if(presentationQueued){presentationQueued=false;UpdateWorld(queuedAlpha,queuedScale);}}
+    void LateUpdate(){if(presentationQueued){presentationQueued=false;UpdateWorld(queuedAlpha,queuedScale);if(bahrainLook!=null)TracksideCarLight();}}
     public void UpdateWorld(float alpha,float timeScale=1){
         if(race==null)return;
         float dtMotion=Mathf.Clamp(Time.unscaledDeltaTime,0,.12f)*Mathf.Clamp(timeScale,0,16);

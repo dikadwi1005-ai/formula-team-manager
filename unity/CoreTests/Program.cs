@@ -177,6 +177,25 @@ static class Program {
       Check(b[0]*a[0]>=a[2]-.001f&&b[1]*a[1]>=a[3]-.001f&&b[2]*a[0]<=a[2]+a[4]+.001f&&b[3]*a[1]<=a[3]+a[5]+.001f,"safe interactive rectangle "+a[0]+"x"+a[1]+" inset "+a[2]);
     }
  }
+ static void AutoWeekendChecks(Track bh,SeasonRoster field){
+    var w=new Weekend(bh,12,false,field);var flow=new WeekendFlow(w);
+    Check(w.feedback(0,0)=="UNTESTED"&&w.FeedbackQuality(0,0)==0,"setup feedback hidden before flying laps");
+    var manual=new WeekendFlow(new Weekend(bh,12,false,field)).OpenNext();int p1=field.playerSlot(0);
+    Check(manual.TuneSetup(p1,0,1)&&!manual.Release(p1),"setup changes cost garage time");
+    manual.Advance(13);Check(manual.Release(p1),"release after engineering work");
+    for(int i=0;i<6;i++){
+        var a=flow.OpenNext();a.EnableAutoManagement();a.Advance(a.duration+600);
+        Check(a.Finished&&a.Ranked().All(id=>a.cars[id].laps>0&&float.IsFinite(a.cars[id].best)),"auto skip uses actual on-track laps "+WeekendFlow.Names[i]);
+        if(i<3)Check(w.drivers.All(d=>d.practiceLaps>0&&d.feedbackLaps>0),"automated practice collects driver data "+i);
+        Check(flow.CloseSession(),"skip commits session "+i);
+    }
+    Check(w.drivers.All(d=>d.autoChanges>0)&&flow.RaceReady&&w.grid.Distinct().Count()==field.carCount(),"auto weekend progresses setup and produces genuine qualifying grid");
+    if(bh.data.pitLimiter!=null){
+        Check(Math.Abs(bh.PitLimiterLength-421)<.01f&&bh.pitLimitStart>0&&bh.pitLimitEnd<bh.pitSpan,"separate 421m pit limiter zone");
+        Check(bh.PitSpeedAtOffset(0)>22.22f&&Math.Abs(bh.PitSpeedAtOffset(bh.pitLimitStart+5)-22.22f)<.001f&&bh.PitSpeedAtOffset(bh.pitSpan)>22.22f,"80 km/h only between marked gates");
+        Check(bh.PitTransitSeconds(0,bh.pitSpan)<bh.pitSpan/22.22f&&Math.Abs(bh.PitOffsetAtFraction(0,bh.pitSpan,1)-bh.pitSpan)<.01f,"pit progression measured by variable-speed transit");
+    }
+ }
  static void ManagedWeekendChecks(Track bh,SeasonRoster standard,SeasonRoster custom){
     RouteMotionChecks(bh);SurfaceAndLayoutChecks(bh,standard.tuning);
     // Managed weekend: no automatic player laps, full session clock, category elimination and final grid.
@@ -263,7 +282,7 @@ static class Program {
  static void Main(string[] args){
     string assets=Path.GetFullPath(args.Length>0?args[0]:"assets");
     var look=Data<BahrainLook>(assets+"/data/bahrain-look.json");look.Validate();
-    Check(look.dry.zenith.Max()<.02f&&look.dry.horizon.Max()<.05f&&look.dry.sunIntensity>.8f&&look.sunPitch>70,"Bahrain night sky and overhead floodlight approximation");
+    Check(look.dry.zenith.Max()>.04f&&look.dry.zenith.Max()<.1f&&look.dry.horizon.Max()>look.dry.zenith.Max()&&look.dry.horizon.Max()<.2f&&look.dry.sunIntensity>.8f&&look.sunPitch>70,"Bahrain night sky and overhead floodlight approximation");
     using(var arch=JsonDocument.Parse(File.ReadAllText(assets+"/data/bahrain-architecture.json"))){
       var profile=arch.RootElement;
       Check(profile.GetProperty("pit").GetProperty("garages").GetInt32()==39&&profile.GetProperty("tower").GetProperty("floors").GetInt32()==8,"Bahrain documented pit and Sakhir Tower counts");
@@ -396,6 +415,7 @@ static class Program {
     if(args.Length>1){
       var author=Data<VenueData>(args[1]);var authored=new Track("bahrain",author,tuning.bahrainLine);
       ManagedWeekendChecks(authored,standard,custom);
+      AutoWeekendChecks(authored,standard);
       KerbAndMotionChecks(authored,standard);
       Check(author.pitBoxes!=null&&author.pitBoxes.Length==2&&author.pit[0]==1&&author.width==14,"authored Bahrain source road and pit geometry");
       float signed=0;for(int i=0;i<authored.n;i++){var a=authored.path[i];var b=authored.path[(i+1)%authored.n];signed+=a.x*b.z-a.z*b.x;}

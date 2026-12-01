@@ -131,6 +131,18 @@ def bake(route, groups, glb):
     for i in range(0,len(verts),3):
         if np.cross(verts[i+1]-verts[i],verts[i+2]-verts[i])[1]<0:verts[i+1],verts[i+2]=verts[i+2],verts[i+1]
     emit("PitBoxPaint_12",verts,[.94,.94,.89]);pit_triangles=len(verts)//3
+    # FIA-style separation at the end of the existing pit wall: continuous
+    # white boundary followed by the broken merge marking. Paint is projected
+    # onto the original pavement, not an elevated secondary road.
+    verts=[]
+    for d in np.arange(216.,278.,1.):
+        quad(d,min(d+1,278.),7.15,7.33)
+    for start in np.arange(278.,338.,6.):
+        for d in np.arange(start,start+3.,1.):
+            quad(d,d+1,7.15,7.33)
+    for i in range(0,len(verts),3):
+        if np.cross(verts[i+1]-verts[i],verts[i+2]-verts[i])[1]<0:verts[i+1],verts[i+2]=verts[i+2],verts[i+1]
+    emit("PitExitPaint_WhiteBoundary",verts,[.94,.94,.91]);exit_triangles=len(verts)//3
     # Source concrete divider already rises 0.47–0.48m. Extend it, rather than replacing
     # or placing a second wall in the race or fast lane. Retain taper entry/exit.
     verts=[]
@@ -175,4 +187,5 @@ def bake(route, groups, glb):
             if surface.height(sample(points,banks,length,d,lane)) is None:miss_pit.append((float(d%length),lane))
     assert not miss_pit,("pit branch surface misses",miss_pit[:20])
     print("PASS authored height samples",record,"valid cells; 24 world-space grid boxes; pit tyre envelope clear")
-    return {"drive_height_cells":record,"kerb_left_stations":int(np.count_nonzero(kerb_left)),"kerb_right_stations":int(np.count_nonzero(kerb_right)),"pit_fence_total_height_m":3.35,"drive_grid_boxes":24,"drive_grid_spacing_m":8,"drive_pit_envelope_misses":0,"drive_grid_triangles":grid_triangles,"drive_pit_box_triangles":pit_triangles,"drive_pit_wall_triangles":wall_triangles}
+    return {"drive_height_cells":record,"kerb_left_stations":int(np.count_nonzero(kerb_left)),"kerb_right_stations":int(np.count_nonzero(kerb_right)),"pit_fence_total_height_m":3.35,"drive_grid_boxes":24,"drive_grid_spacing_m":8,"drive_pit_envelope_misses":0,"drive_grid_triangles":grid_triangles,"drive_pit_box_triangles":pit_triangles,"drive_pit_wall_triangles":wall_triangles,"drive_pit_exit_paint_triangles":exit_triangles,"pit_exit_solid_m":62,"pit_exit_merge_m":60}
+

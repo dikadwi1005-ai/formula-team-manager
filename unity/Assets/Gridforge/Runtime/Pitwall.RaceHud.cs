@@ -34,7 +34,7 @@ public sealed partial class Pitwall {
             if(hudPopup&&hudPopup.name=="Speed options"){CloseHudPopup();return;}
             var p=HudPopup("Speed options",1182,62,151,51*rates.Length+8);p.name="Speed options";
             for(int i=0;i<rates.Length;i++){int r=rates[i];float y=(i*51+4)*H/(51*rates.Length+8);
-                HudButton(p,r==0?"PAUSE":r+"×",40,y,1520,47*H/(51*rates.Length+8),()=>{setRate(r);CloseHudPopup();RefreshCompactControls(rate());},r==rate());
+                HudButton(p,r==0?"PAUSE":r+"×",40,y,1520,47*H/(51*rates.Length+8),()=>{CloseHudPopup();if(r==0)PauseCurrent();else{setRate(r);RefreshCompactControls(rate());}},r==rate());
             }
         }));
         compactCameraText=ButtonText(HudButton(screen,"TV",1312,12,134,48,()=>{
@@ -51,10 +51,10 @@ public sealed partial class Pitwall {
         compactHudText=ButtonText(HudButton(screen,"HUD",1453,12,76,48,()=>{
             if(BroadcastHudLayout.IsOnboard(target.CameraMode)){onboardHudOverride=!onboardHudOverride;if(onboardHudOverride)overlayVisible=true;}else overlayVisible=!overlayVisible;managementSeat=-1;CloseHudPopup();ApplyCompactHud();
         }));
-        var options=HudButton(screen,allowQuit?"...":"II",1536,12,50,48,()=>{
-            CloseHudPopup();if(allowQuit)ConfirmQuit();else{setRate(rate()==0?1:0);RefreshCompactControls(rate());}
+        var options=HudButton(screen,"Ⅱ",1536,12,50,48,()=>{
+            CloseHudPopup();PauseCurrent();
         },false,22);
-        optionalHudControls.Add(compactSpeedText.transform.parent.gameObject);optionalHudControls.Add(compactCameraText.transform.parent.gameObject);optionalHudControls.Add(options.gameObject);
+        optionalHudControls.Add(compactSpeedText.transform.parent.gameObject);optionalHudControls.Add(compactCameraText.transform.parent.gameObject);// Pause remains visible even when the broadcast HUD is hidden.
         RefreshCompactControls(rate());ApplyCompactHud();
     }
     void RefreshCompactControls(int rate){

@@ -18,7 +18,9 @@ public static class RaceStartupCheck {
         Require(circuit&&chassis.Values.All(p=>p),"runtime chassis prefabs missing");
         Require(Resources.Load<Material>("Gridforge/RoadMaterial")!=null,"runtime road material missing");
         Require(Resources.Load<Material>("Gridforge/SafetyLens")!=null,"runtime safety lens missing");
-        Require(Resources.Load<Material>("Gridforge/BahrainSky")!=null,"runtime Bahrain sky missing");
+        var sky=Resources.Load<Material>("Gridforge/BahrainSky");
+        Require(sky&&sky.HasProperty("_Night")&&sky.HasProperty("_Wet"),"runtime Bahrain sky/cloud shader missing");
+        Require(circuit.GetComponentsInChildren<MeshFilter>(true).Any(m=>m.sharedMesh&&m.sharedMesh.name.StartsWith("PitExitPaint_")),"authored pit exit boundary missing");
         Require(Resources.Load<Material>("Gridforge/MenuGlass")!=null,"title glass material missing");
         Require(Resources.Load<Material>("Gridforge/TitleFilmComposite")!=null,"title film composite missing");
         foreach(string art in new[]{"title-garage-069","title-team-069","title-race-069","title-wordmark-069"})Require(Resources.Load<Texture2D>("Gridforge/"+art)!=null,"title art missing "+art);
@@ -34,6 +36,7 @@ public static class RaceStartupCheck {
         var standard=new SeasonRoster(data.teams,3,tuning);
         var custom=standard.withCustom(SeasonRoster.createCustom(tuning,"Apex GP","APX","30B49A","A. Morgan",2,"R. Silva",4));
         var bahrain=new Track("bahrain",Read<VenueData>(resourceRoot+"/Tracks/bahrain.json"),tuning.bahrainLine);
+        Require(Mathf.Abs(bahrain.PitLimiterLength-421)<.01f&&bahrain.pitLimitEnd<bahrain.pitSpan,"Bahrain distinct pit limiter gates missing");
         Run(bahrain,standard,circuit,chassis,false);
         Run(bahrain,custom,circuit,chassis,true);
         var other=Directory.GetFiles(resourceRoot+"/Tracks","*.json").First(p=>Path.GetFileNameWithoutExtension(p)!="bahrain");

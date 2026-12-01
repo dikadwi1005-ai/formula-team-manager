@@ -60,7 +60,7 @@ public sealed class RaceSim {
     public float leaderLap(){return Math.Max(0,cars[order[0]].d/track.length);}
     public float rate(int tyre){return WEAR_RATE[tyre]*Math.Max(.78f,track.length/5000);}
     public float estimatedLife(Car c){return Math.Max(0,(c.wear-30)/rate(c.tyre)/(1+(c.pace-2)*.12f));}
-    public float pitLoss(){return Math.Max(control.flag==RaceControl.VSC?6:12,track.pitSpan/22.22f-track.pitSpan/(control.flag==RaceControl.VSC?35.34f:57)+3);}
+    public float pitLoss(){return Math.Max(control.flag==RaceControl.VSC?6:12,track.PitTransitSeconds(0,track.pitSpan)-track.pitSpan/(control.flag==RaceControl.VSC?35.34f:57)+3);}
     public float fuelDelta(Car c){return c.fuel/fuelPerLap-Math.Max(0,laps-c.d/track.length);}
     public void callPit(int id){Car c=cars[id];if(!isPlayer(id)||c.finish>0||c.pit>=2)return;if(c.pit==0&&c.tyreStock[c.nextTyre]<=0){message(driverName(id)+" / no fresh "+TYRES[c.nextTyre]+" sets available");return;}c.pit=c.pit==1?0:1;message(driverName(id)+(c.pit==1?" / BOX THIS LAP - "+TYRES[c.nextTyre]:" / pit call cancelled"));}
     public void SetDriverCommand(int id,int mode,int value){
@@ -210,8 +210,9 @@ public sealed class RaceSim {
             }
             desired=track.ClampLane(c.d,desired);
             if(time<3||restricted){desired=c.lane;c.laneLock=0;c.laneVelocity=c.routeLaneVelocity=0;}
+            if(c.pit==1)target=Math.Min(target,track.PitApproachSpeed(c.d));
             if(c.pit>=2){
-                desired=track.pitOffset(c.d);target=Math.Min(target,22.22f);
+                desired=track.pitOffset(c.d);target=Math.Min(target,track.PitSpeedAtOffset(pp));
                 float garage=track.PitBox(roster.tuning,i/2,roster.teamCount());
                 desired=track.PitServiceLane(c.d,garage);
                 if(c.pit==2){
