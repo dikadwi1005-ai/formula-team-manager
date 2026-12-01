@@ -165,6 +165,6 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.15' || 'gridforge-unity-android-test-0.6.15' }}
-          path: '**/Gridforge-Pitwall-Unity-0.6.15.apk'
+          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.16' || 'gridforge-unity-android-test-0.6.16' }}
+          path: '**/Gridforge-Pitwall-Unity-0.6.16.apk'
           if-no-files-found: error

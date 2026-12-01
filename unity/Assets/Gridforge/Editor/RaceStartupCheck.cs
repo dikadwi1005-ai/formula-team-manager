@@ -111,6 +111,22 @@ public static class RaceStartupCheck {
                         Require(Vector3.Distance(w.mesh.position,w.spin.position)<.0001f&&Vector3.Distance(w.steer.localPosition,hub)<.0001f,"wheel hub drifts while rolling/steering");
                     }
 
+                    // Verify a real transformed tyre/rim vertex is concentric across rolling angles.
+                    // The previous test only verified empty GameObject pivots.
+                    rig.SetWheelPose(k,k<2?17:0,0,0);
+                    foreach(var filter in w.mesh.GetComponentsInChildren<MeshFilter>(true)){
+                        if(!filter.sharedMesh||!filter.sharedMesh.isReadable)continue;
+                        var vertices=filter.sharedMesh.vertices;int stride=Mathf.Max(1,vertices.Length/12);
+                        for(int sample=0;sample<vertices.Length;sample+=stride){
+                            var initial=w.steer.InverseTransformPoint(filter.transform.TransformPoint(vertices[sample]));
+                            float radius=Mathf.Sqrt(initial.y*initial.y+initial.z*initial.z);
+                            rig.SetWheelPose(k,k<2?17:0,137,0);
+                            var rotated=w.steer.InverseTransformPoint(filter.transform.TransformPoint(vertices[sample]));
+                            float radial=Mathf.Sqrt(rotated.y*rotated.y+rotated.z*rotated.z);
+                            Require(Mathf.Abs(radius-radial)<.001f&&Mathf.Abs(initial.x-rotated.x)<.001f,"actual wheel mesh vertex runs off axle during spin");
+                            rig.SetWheelPose(k,k<2?17:0,0,0);
+                        }
+                    }
                     rig.SetWheelPose(k,0,0,0);
                 }
                 Require(rig.MirrorCount>0&&rig.lights.Count>=2&&rig.rearSecondary&&rig.rearAssembly,"missing source aero or safety lights");

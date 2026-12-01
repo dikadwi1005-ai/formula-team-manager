@@ -79,6 +79,14 @@ public static class VehicleMotion {
         float denom=Math.Max(.45f,1-signedCurvature*side*halfTrack);
         return RaceSim.clamp((float)Math.Atan(wheelbase*signedCurvature/denom)*RadToDeg,-32,32);
     }
+    // Geometric incremental travel of a rigid wheel mounted on a turning chassis.
+    // No road height or independent contact normal can move its rolling centre.
+    public static float RigidWheelTravel(float centerTravel,float yawRadians,float lateral,float longitudinal){
+        if(centerTravel<=.00001f)return 0;
+        float forward=centerTravel-yawRadians*lateral,side=yawRadians*longitudinal;
+        return (float)Math.Sqrt(forward*forward+side*side);
+    }
+    public static float UprightTravel(float residual,bool kerb)=>kerb?RaceSim.clamp(residual,-.022f,.022f):0;
     public static float SpinByTravel(float previous,float travel,float radius)=>
         WrapAngle(previous+Math.Max(0,travel)/Math.Max(.1f,radius)*RadToDeg);
 }

@@ -15,6 +15,13 @@ static class Program {
     try{yield return null;yield return "grid";if(fail)throw new InvalidOperationException("model missing");yield return "camera";}finally{onDispose();}
  }
  static void MotionChecks(){
+    Check(BroadcastHudLayout.TowerWidth<250&&BroadcastHudLayout.TowerHeight<400&&BroadcastHudLayout.Rows==10,"compact timing tower leaves centre free");
+    Check(BroadcastHudLayout.IsOnboard(2)&&BroadcastHudLayout.IsOnboard(6)&&!BroadcastHudLayout.IsOnboard(5)&&!BroadcastHudLayout.ShowTiming(true,true)&&BroadcastHudLayout.ShowTiming(true,false),"onboard defaults to unobstructed view");
+    Check(!BroadcastHudLayout.ShowManagement(true,false,-1)&&BroadcastHudLayout.ShowManagement(true,false,0)&&!BroadcastHudLayout.ShowManagement(true,true,0)&&!BroadcastHudLayout.ShowManagement(false,false,1),"one collapsible management drawer");
+    float inside=VehicleMotion.RigidWheelTravel(1,.04f,.75f,1.69f),outside=VehicleMotion.RigidWheelTravel(1,.04f,-.75f,1.69f);
+    Check(inside<outside&&inside>.9f&&outside<1.1f&&VehicleMotion.RigidWheelTravel(1,0,.75f,1.69f)==1,"turning rigid axle produces smooth independent wheel travel");
+    Check(VehicleMotion.RigidWheelTravel(0,.1f,.75f,1.69f)==0,"stationary steering cannot rotate tyres");
+    Check(VehicleMotion.UprightTravel(.08f,false)==0&&Math.Abs(VehicleMotion.UprightTravel(.08f,true)-.022f)<.00001f,"front upright fixed on asphalt and bounded on kerbs");
     Check(TimingDisplay.Code("C. Leclerc")=="LEC"&&TimingDisplay.Code("M. Verstappen")=="VER","compact driver timing codes");
     Check(TimingDisplay.Gap(1,1.23f,0,false,0)=="+1.230"&&TimingDisplay.Gap(1,122,1,false,0)=="+1 LAP"&&TimingDisplay.Gap(0,0,0,false,0)=="LEADER","independent timing columns and lapped leader gaps");
     Check(TimingDisplay.PageCount(22,10)==3&&TimingDisplay.PageCount(24,10)==3,"ten-row broadcast timing pagination covers entire roster");

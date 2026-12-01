@@ -17,6 +17,8 @@ public sealed partial class Pitwall {
     }
     void CameraGesture(RaceWorld target){
         if(!target||!target.Ready)return;
+        // Select Orbit explicitly; a touch near the timing HUD must not replace the chosen camera.
+        if(target.CameraMode!=5){cameraFingers.Clear();orbitMouse=false;return;}
         if(inputWorld!=target){cameraFingers.Clear();orbitMouse=false;inputWorld=target;}
         float scale=600f/Mathf.Max(300,Screen.height);
         if(Input.touchCount>0){
@@ -47,6 +49,7 @@ public sealed partial class Pitwall {
     void UpdateCameraText(RaceWorld target){
         if(target==sessionWorld&&managedCamera)managedCamera.text=target.CameraName;
         if(target==world&&cameraText)cameraText.text=target.CameraName;
+        if(target==hudWorld)ApplyCompactHud();
     }
     void OrbitButtons(RaceWorld target,float x,float y){
         Btn(screen,"ORBIT",x,y,112,46,()=>{target.ResetOrbit();UpdateCameraText(target);});
