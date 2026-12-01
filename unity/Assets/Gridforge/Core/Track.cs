@@ -2,13 +2,27 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 namespace Gridforge.Core {
-[Serializable] public sealed class VenueData {public string key,name,location,country,style;public float length,width;public int laps;public bool survey;public float[] path,banks,pit,pitBoxes,grid,pitDrive,floodlights;public float surfaceMinLane,surfaceLaneStep;public int surfaceLaneCount;public string surfaceHeights;public TerrainData terrain;}
+[Serializable] public sealed class VenueData {public string key,name,location,country,style;public float length,width;public int laps;public bool survey;public float[] path,banks,pit,pitBoxes,grid,pitDrive,floodlights,kerbLeft,kerbRight;public float surfaceMinLane,surfaceLaneStep;public int surfaceLaneCount;public string surfaceHeights;public TerrainData terrain;}
 [Serializable] public sealed class TerrainData {public float x,y,step;public int nx,ny;public string h;}
 [Serializable] public sealed class CalendarData {public VenueData[] venues;}
 public struct Point3 {public float x,y,z;public Point3(float x,float y,float z){this.x=x;this.y=y;this.z=z;}}
 public sealed class Track {
     public readonly string key,name,location,country,style;public readonly float length,width,pitEntry,pitExit,pitSpan,pitSide;public readonly int laps,n;public readonly bool surveyed;
     public readonly Point3[] path;public readonly float[] bank,speedProfile,curvature;public readonly VenueData data;public readonly RacingLine racingLine;readonly short[] surface;public bool AuthoredSurface=>surface!=null;
+    public bool HasKerbAtlas=>data.kerbLeft!=null&&data.kerbRight!=null&&data.kerbLeft.Length==n&&data.kerbRight.Length==n;
+    // Taper at longitudinal ends of a real kerb. Remaining two tyres stay on asphalt.
+    public float KerbAllowance(float d,float side){
+        if(!HasKerbAtlas)return 0;var a=side<0?data.kerbLeft:data.kerbRight;
+        float f=index(d);int i=(int)f;float u=f-i;
+        float Value(int k)=>a[(k+n)%n]>=7.4f?1f:0f;
+        // 12m easing at the ends so driving line never jumps at a source mesh seam.
+        float sum=0,weights=0;
+        for(int k=-5;k<=5;k++){float w=6-Math.Abs(k);sum+=w*(Value(i+k)*(1-u)+Value(i+k+1)*u);weights+=w;}
+        return sum/weights;
+    }
+    public float LaneLimit(float d,float side)=>racingLine!=null?racingLine.Bound(d,side):width*.5f-1.3f;
+    public float ClampLane(float d,float lane)=>RaceSim.clamp(lane,-LaneLimit(d,-1),LaneLimit(d,1));
+    public float PreferredSlope(float d){const float a=4;return (preferredLane(d+a)-preferredLane(d-a))/(2*a);}
     public Track(string key,VenueData v,RacingLineTuning lineTuning=null){
         data=v;this.key=key;name=v.name;location=v.location;country=v.country;style=v.style;length=v.length;width=v.width;laps=v.laps;surveyed=v.survey;
         n=v.path.Length/3;if(n<5||v.banks.Length!=n||length<=0||width<=0||v.pit.Length<3)throw new ArgumentException("Venue data");

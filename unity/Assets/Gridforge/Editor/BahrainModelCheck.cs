@@ -37,12 +37,13 @@ public static class BahrainModelCheck {
                 var col=filter.gameObject.AddComponent<MeshCollider>();col.sharedMesh=filter.sharedMesh;
                 if(main)road.Add(col);if(side)pit.Add(col);
             }
-            if(!track.AuthoredSurface||track.data.grid==null||track.data.grid.Length!=4||!filters.Any(f=>f.name.Contains("GridPaint_24"))||!filters.Any(f=>f.name.Contains("PitBoxPaint_12")))throw new InvalidOperationException("Geometry matched grid or surface atlas missing");
+            if(!track.AuthoredSurface||!track.HasKerbAtlas||track.data.grid==null||track.data.grid.Length!=4||!filters.Any(f=>f.name.Contains("GridPaint_24"))||!filters.Any(f=>f.name.Contains("PitBoxPaint_12")))throw new InvalidOperationException("Geometry matched grid or surface atlas missing");
             if(road.Count==0||pit.Count==0||filters.Length<60)throw new InvalidOperationException("Incomplete authored circuit import");
             int normalMeshes=filters.Count(f=>f.sharedMesh&&f.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Tangent)&&(f.name.StartsWith("Road_")||f.sharedMesh.name.StartsWith("Road_")));
             if(!filters.Any(f=>f.name.StartsWith("Road_")&&f.sharedMesh&&f.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color)))throw new InvalidOperationException("Bahrain baked pavement lighting missing");
             if(!filters.Any(f=>f.name.StartsWith("Architecture_Auxiliary_")))throw new InvalidOperationException("Mapped auxiliary structures missing");
             if(!filters.Any(f=>f.name.StartsWith("Architecture_Access_")&&f.sharedMesh&&f.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color))||!mats.Any(n=>n.Contains("BahrainArch_ServiceAsphalt")))throw new InvalidOperationException("Mapped service road meshes or material missing");
+            if(!filters.Any(f=>f.name.StartsWith("Architecture_PitWall_Fence"))||!filters.Any(f=>f.name.StartsWith("Architecture_ParkingPaint"))||!filters.Any(f=>f.name.StartsWith("Architecture_ParkingApron")))throw new InvalidOperationException("Bahrain pit catch fence or parking detail missing");
             if(normalMeshes==0)throw new InvalidOperationException("Bahrain asphalt tangent basis missing after Unity import");
             Debug.Log("PASS Bahrain authored road tangent basis: "+normalMeshes+" meshes");
             Physics.SyncTransforms();

@@ -37,8 +37,8 @@
     "stepM": 100
   },
   "budget": {
-    "maxNewTriangles": 26000,
-    "maxNewBatches": 85
+    "maxNewTriangles": 33000,
+    "maxNewBatches": 89
   },
   "service": {
     "footprints": [
@@ -125,5 +125,15 @@
     "joinToleranceM": 3.5,
     "minNetworkM": 110,
     "minNetworkSegments": 3
-  }
+  },
+  "parkingRoadIndices": [
+    262,
+    286,
+    291,
+    457,
+    458,
+    459,
+    460,
+    461
+  ]
 }

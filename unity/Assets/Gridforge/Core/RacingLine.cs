@@ -2,7 +2,7 @@ using System;
 namespace Gridforge.Core {
 [Serializable] public sealed class RacingLineTuning {
     public float sampleMeters, maxOffset, carHalfWidth, edgeMargin, gradientStep, regularization;
-    public float lateralAcceleration, straightSpeed, braking, acceleration, minCurvature;
+    public float lateralAcceleration, straightSpeed, braking, acceleration, minCurvature,downforceCoefficient,kerbAllowance;
     public float laneRate, laneAcceleration, laneResponse, passSeparation, passMinSpeed, passHorizon, clearanceFront, clearanceRear, carGap, laneClearance, maxHeadingSlope;
     public int optimizerIterations, optimizerRadius, smoothPasses, curvatureRadius;
 }
@@ -10,7 +10,7 @@ namespace Gridforge.Core {
 // Race distance remains the nominal centreline distance used for timing and pit gates.
 public sealed class RacingLine {
     readonly Point3[] center, normal;
-    readonly float[] offset, cap, bend, banks;
+    readonly float[] offset, cap, bend, banks,leftBound,rightBound;
     readonly float length, step;
     public readonly float laneLimit;
     public readonly RacingLineTuning tuning;
@@ -34,15 +34,15 @@ public sealed class RacingLine {
     public RacingLine(Track track,RacingLineTuning t){
         tuning=t??throw new ArgumentNullException(nameof(t));length=track.length;
         laneLimit=track.width*.5f-t.carHalfWidth-t.edgeMargin;
-        if(t.sampleMeters<=0||t.sampleMeters>6||t.maxOffset<=0||laneLimit<=0||t.maxOffset>laneLimit||
-           t.gradientStep<=0||t.gradientStep>.0625f||t.regularization<0||t.optimizerIterations<1||t.optimizerIterations>1000||
+        if(t.sampleMeters<=0||t.sampleMeters>6||t.maxOffset<=0||laneLimit<=0||t.maxOffset>laneLimit||t.downforceCoefficient<0||t.kerbAllowance<0||t.kerbAllowance>1.2f||
+           t.gradientStep<=0||t.gradientStep>.0625f||t.regularization<0||t.optimizerIterations<1||t.optimizerIterations>1600||
            t.optimizerRadius<1||t.curvatureRadius<1||t.smoothPasses<0||t.lateralAcceleration<=0||t.straightSpeed<=0||
            t.braking<=0||t.acceleration<=0||t.minCurvature<=0||t.laneRate<=0||t.laneAcceleration<=0||t.laneResponse<=0||
            t.passSeparation<=t.laneClearance||t.passMinSpeed<=0||t.passHorizon<=0||t.clearanceFront<=0||t.clearanceRear<=0||
            t.carGap<=0||t.laneClearance<=0||t.maxHeadingSlope<=0)throw new ArgumentException("Racing line tuning");
         int count=(int)Math.Ceiling(length/t.sampleMeters);step=length/count;
         if(count<=Math.Max(t.optimizerRadius,t.curvatureRadius)*2)throw new ArgumentException("Racing line sample count");
-        center=new Point3[count];normal=new Point3[count];offset=new float[count];cap=new float[count];bend=new float[count];banks=new float[count];
+        center=new Point3[count];normal=new Point3[count];offset=new float[count];cap=new float[count];bend=new float[count];banks=new float[count];leftBound=new float[count];rightBound=new float[count];
         // Densify the source with a periodic cubic, then resample by accumulated horizontal arc length.
         // The nominal lap length is preserved; the measured path length is recorded separately.
         int denseCount=Math.Max(track.n*3,count);var dense=new Point3[denseCount+1];var arc=new float[denseCount+1];
@@ -67,6 +67,8 @@ public sealed class RacingLine {
         for(int i=0;i<count;i++){
             var a=center[Wrap(i-1,count)];var b=center[(i+1)%count];float x=b.x-a.x,z=b.z-a.z,d=Math.Max(.0001f,Distance(a,b));
             normal[i]=new Point3(z/d,(float)Math.Tan(banks[i]*.0174532925f),-x/d);
+            leftBound[i]=Math.Min(t.maxOffset,laneLimit)+t.kerbAllowance*track.KerbAllowance(i*step,-1);
+            rightBound[i]=Math.Min(t.maxOffset,laneLimit)+t.kerbAllowance*track.KerbAllowance(i*step,1);
         }
         // Projected descent on periodic second differences + offset regularization.
         // This searches for gentle entry/apex/exit transitions in the existing corridor.
@@ -77,12 +79,12 @@ public sealed class RacingLine {
             for(int i=0;i<count;i++){
                 var a=q[Wrap(i-r,count)];var b=q[i];var c=q[(i+r)%count];var v=normal[i];
                 float grad=(a.x+c.x-2*b.x)*v.x+(a.z+c.z-2*b.z)*v.z+t.regularization*offset[i];
-                work[i]=Clamp(offset[i]-t.gradientStep*grad,-t.maxOffset,t.maxOffset);
+                work[i]=Clamp(offset[i]-t.gradientStep*grad,-leftBound[i],rightBound[i]);
             }
             Array.Copy(work,offset,count);
         }
         for(int j=0;j<t.smoothPasses;j++){
-            for(int i=0;i<count;i++)work[i]=(offset[Wrap(i-2,count)]+2*offset[Wrap(i-1,count)]+3*offset[i]+2*offset[(i+1)%count]+offset[(i+2)%count])/9;
+            for(int i=0;i<count;i++)work[i]=Clamp((offset[Wrap(i-2,count)]+2*offset[Wrap(i-1,count)]+3*offset[i]+2*offset[(i+1)%count]+offset[(i+2)%count])/9,-leftBound[i],rightBound[i]);
             Array.Copy(work,offset,count);
         }
         centerCurvatureEnergy=Energy(center,t.curvatureRadius);
@@ -95,9 +97,10 @@ public sealed class RacingLine {
         lineCurvatureEnergy=Energy(route,t.curvatureRadius);measuredLineLength=Length(route);
         for(int i=0;i<count;i++){
             bend[i]=Curvature(route,i,t.curvatureRadius);
-            // Keep alternate lines conservative at tight corners: use the worse centre/optimized curvature.
-            float k=Math.Max(Math.Abs(bend[i]),Math.Abs(Curvature(center,i,t.curvatureRadius)));
-            cap[i]=Math.Min(t.straightSpeed,(float)Math.Sqrt(t.lateralAcceleration/Math.Max(t.minCurvature,k)));
+            // Speed is derived from the actual racing trajectory, not the centre line.
+            // Aero load grows with speed squared; the straight cap still limits top speed.
+            float k=Math.Abs(bend[i]);
+            cap[i]=Math.Min(t.straightSpeed,(float)Math.Sqrt(t.lateralAcceleration/Math.Max(t.minCurvature,k-t.downforceCoefficient)));
         }
         for(int j=0;j<4;j++){
             for(int i=count-1;i>=0;i--){float v=cap[(i+1)%count];cap[i]=Math.Min(cap[i],(float)Math.Sqrt(v*v+2*t.braking*step));}
@@ -106,7 +109,11 @@ public sealed class RacingLine {
     }
     float Index(float d){float s=d%length;if(s<0)s+=length;float i=s/step;return i>=center.Length?0:i;}
     float Sample(float[] arr,float d){float f=Index(d);int i=(int)f;return arr[i]+(arr[(i+1)%arr.Length]-arr[i])*(f-i);}
-    public float PreferredLane(float d)=>Sample(offset,d);
+    public float Bound(float d,float side)=>Sample(side<0?leftBound:rightBound,d);
+    public float PreferredLane(float d){
+        float f=Index(d);int i=(int)f,n=offset.Length;
+        return Clamp(Cat(offset[Wrap(i-1,n)],offset[i],offset[(i+1)%n],offset[(i+2)%n],f-i),-Bound(d,-1),Bound(d,1));
+    }
     public float Speed(float d)=>Sample(cap,d);
     public float Curvature(float d)=>Sample(bend,d);
     public Point3 Point(float d){float f=Index(d);int i=(int)f,n=center.Length;return Cat(center[Wrap(i-1,n)],center[i],center[(i+1)%n],center[(i+2)%n],f-i);}

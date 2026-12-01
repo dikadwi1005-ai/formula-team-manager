@@ -60,3 +60,6 @@ The new engine uses the existing independently licensed 2026 models. `assets/nat
 The independently authored circuit remains the same Peter Collings / Free Art License source. Additional road strips use the existing `mapdetail.track` ODbL 1.0 database (© OpenStreetMap contributors), aligned, filtered, projected onto the model's terrain and rendered with the author's existing unmarked sandy asphalt texture. See `docs/BAHRAIN_ACCESS_066.md` for exact source/geometry checks and approximation limits.
 
 - v0.6.9 original title composition: AI-generated garage/driver still and independently generated car/race crops, original Gridforge wordmark; not copied F1 Manager assets. Original vector controls and geographic track schematic rendered in Unity.
+
+### v0.6.12 motion and venue detail
+Original sidewall compound bands fitted to the five credited neutral chassis tyre meshes, using the source wheel-local coordinates (no source logos). Additional original catch-fence/parking mesh is based on the same Free Art License Dilmun circuit and ODbL mapped terrain/venue data; no extracted official game art. Modified circuit conversion and regeneratable source are in unity/Tools; see docs/MOTION_AND_BAHRAIN_0612.md for limits.

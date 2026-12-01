@@ -28,6 +28,10 @@ jobs:
       - run: python -m pip install 'numpy==2.2.6' 'Pillow==11.3.0'
       - name: Verify five packaged chassis geometries
         run: python scripts/check_formula_chassis.py assets/native
+      - name: Verify fitted wheel compound profiles
+        run: |
+          python unity/Tools/bake_wheel_markings.py
+          git diff --exit-code -- assets/data/wheel-markings.json
       - name: Fetch author source and open common textures
         run: |
           mkdir -p source/shared
@@ -133,6 +137,6 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: gridforge-unity-android-0.6.11
-          path: '**/Gridforge-Pitwall-Unity-0.6.11.apk'
+          name: gridforge-unity-android-0.6.12
+          path: '**/Gridforge-Pitwall-Unity-0.6.12.apk'
           if-no-files-found: error

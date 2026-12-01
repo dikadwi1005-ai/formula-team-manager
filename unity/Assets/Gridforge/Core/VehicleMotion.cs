@@ -31,6 +31,32 @@ public static class VehicleMotion {
         float signedCurvature=h/Math.Max(.2f,(HorizontalDistance(a,b)+HorizontalDistance(b,c))*.5f);
         return Ackermann(signedCurvature,wheelbase,halfTrack,side);
     }
+    // Interpolate deviation from the winding trajectory, not the absolute offset. This
+    // follows the apex even when scoring advances a full second between FP/Q snapshots.
+    public static float RenderLane(Track track,float d,float d0,float d1,float l0,float l1,float v0,float v1,float duration,float alpha,bool followReference){
+        if(!followReference)return Interpolate(l0,l1,v0,v1,duration,alpha);
+        float r0=l0-track.preferredLane(d0),r1=l1-track.preferredLane(d1);
+        float residual=Interpolate(r0,r1,v0-track.PreferredSlope(d0)*(d1-d0)/duration,v1-track.PreferredSlope(d1)*(d1-d0)/duration,duration,alpha);
+        return track.ClampLane(d,track.preferredLane(d)+residual);
+    }
+    // Predict the same continuous trajectory on both sides of the sample. The derivative
+    // includes curvature of the race line itself, and not just the centreline.
+    public static Point3 PathPoint(Track track,float d,float lane,float slope,float delta,bool followReference){
+        float l=lane+slope*delta;
+        if(followReference)l+=track.preferredLane(d+delta)-track.preferredLane(d)-track.PreferredSlope(d)*delta;
+        return track.lanePoint(d+delta,l);
+    }
+    public static float PathHeading(Track track,float d,float lane,float slope,bool followReference){
+        return Heading(PathPoint(track,d,lane,slope,-2.5f,followReference),PathPoint(track,d,lane,slope,2.5f,followReference));
+    }
+    public static float PathSteering(Track track,float d,float lane,float slope,float wheelbase,float halfTrack,float side,bool followReference){
+        const float span=5f;
+        var a=PathPoint(track,d,lane,slope,-span,followReference);
+        var b=track.lanePoint(d,lane);
+        var c=PathPoint(track,d,lane,slope,span,followReference);
+        float h=SignedAngle(Heading(b,c)-Heading(a,b))/RadToDeg;
+        return Ackermann(h/Math.Max(.2f,(HorizontalDistance(a,b)+HorizontalDistance(b,c))*.5f),wheelbase,halfTrack,side);
+    }
     public static float Ackermann(float signedCurvature,float wheelbase,float halfTrack,float side){
         // Positive curvature turns right, so the +X tyre is the inside tyre.
         float denom=Math.Max(.45f,1-signedCurvature*side*halfTrack);

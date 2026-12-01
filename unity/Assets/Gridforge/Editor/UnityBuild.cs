@@ -30,7 +30,7 @@ public static class UnityBuild {
             using var input=File.OpenRead(path);using var zip=new GZipStream(input,CompressionMode.Decompress);using var output=File.Create(ResourceRoot+"/Tracks/"+venue.key+".json");zip.CopyTo(output);
         }
         File.WriteAllText(ResourceRoot+"/calendar.json",JsonUtility.ToJson(new CalendarData{venues=active}));
-        foreach(string n in new[]{"season-2026.json","grid-tuning.json","bahrain-look.json"})File.Copy(source+"/data/"+n,ResourceRoot+"/"+n,true);
+        foreach(string n in new[]{"season-2026.json","grid-tuning.json","bahrain-look.json","wheel-markings.json"})File.Copy(source+"/data/"+n,ResourceRoot+"/"+n,true);
         var sourceModels=ChassisCatalog.Required.Select(n=>Path.Combine(source,"native",n+".glb")).ToArray();
         foreach(string model in sourceModels)if(!File.Exists(model))throw new FileNotFoundException("Required prepared neutral chassis is not installed yet: "+Path.GetFileName(model),model);
         using(var sha=System.Security.Cryptography.SHA256.Create()){
@@ -55,12 +55,15 @@ public static class UnityBuild {
            ActiveCalendar.SelectionLabel(actual.Single(v=>v.key=="bahrain"))!="Bahrain International Circuit\nBahrain")
             throw new InvalidOperationException("Active calendar package mismatch");
         Debug.Log("PASS active Unity calendar: 24 circuits, Sepang excluded; Bahrain International Circuit label");
+        var bandShader=Shader.Find("Gridforge/Tyre Band");if(!bandShader)throw new InvalidOperationException("Tyre band shader missing");
+        string bandPath=ResourceRoot+"/TyreBand.mat";if(!AssetDatabase.LoadAssetAtPath<Material>(bandPath))AssetDatabase.CreateAsset(new Material(bandShader),bandPath);
+        AssetDatabase.SaveAssets();AssetDatabase.Refresh();
         foreach(string name in ChassisCatalog.Required){
             var p=AssetDatabase.LoadAssetAtPath<GameObject>(ResourceRoot+"/"+name+".glb");
             if(!p||p.GetComponentsInChildren<MeshRenderer>(true).Length==0)throw new InvalidOperationException("glTF import failed: "+name);
             var testRoot=new GameObject("Chassis rig import QA");
             try{
-                var rig=new Gridforge.UnityApp.VehicleRig(p,testRoot.transform,name);
+                var rig=new Gridforge.UnityApp.VehicleRig(p,testRoot.transform,name,name);
                 if(!rig.front||!rig.rear)throw new InvalidOperationException("Independent wing hinges missing: "+name);
                 var paint=rig.root.GetComponentsInChildren<Renderer>(true).SelectMany(r=>r.sharedMaterials).Where(m=>m).Select(m=>m.name);
                 if(!paint.Any(n=>n.IndexOf("paint_primary",StringComparison.OrdinalIgnoreCase)>=0))throw new InvalidOperationException("Neutral paint material missing: "+name);
@@ -75,12 +78,12 @@ public static class UnityBuild {
         go.AddComponent<Gridforge.UnityApp.Pitwall>();
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
-        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.11";
+        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.12";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.gridforge.pitwall.unity");
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;PlayerSettings.allowedAutorotateToLandscapeLeft=true;PlayerSettings.allowedAutorotateToLandscapeRight=true;PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=71;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
+        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=72;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3,GraphicsDeviceType.Vulkan});
         var standard=Shader.Find("Standard");if(!standard)throw new InvalidOperationException("Standard shader missing");
         var material=new Material(standard);
@@ -100,7 +103,7 @@ public static class UnityBuild {
     }
     public static void BuildAndroid(){
         Prepare();EditorUserBuildSettings.buildAppBundle=false;
-        string path="build/Android/Gridforge-Pitwall-Unity-0.6.11.apk";
+        string path="build/Android/Gridforge-Pitwall-Unity-0.6.12.apk";
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{ScenePath},locationPathName=path,target=BuildTarget.Android,options=BuildOptions.None});
         if(result.summary.result!=BuildResult.Succeeded)throw new Exception("Unity Android build failed: "+result.summary.result);

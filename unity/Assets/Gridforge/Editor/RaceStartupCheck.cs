@@ -89,6 +89,8 @@ public static class RaceStartupCheck {
                 Require(rig.wheels.Length==4&&Mathf.Abs(rig.wheelbase-3.38f)<.12f&&rig.bodyLength>4.5f&&rig.bodyLength<6.2f&&Mathf.Abs(rig.bodyWidth-1.9f)<.2f,"invalid metric wheel/body geometry");
                 for(int k=0;k<4;k++){
                     var w=rig.wheels[k];Require(w.mesh.parent==w.spin&&w.spin.parent==w.steer&&w.steer.parent==rig.root,"wheel hierarchy disconnected");
+                    Require(w.compoundBand!=null&&w.compoundBand.transform.parent==w.mesh,"compound band detached from actual wheel");
+                    rig.SetCompound(4);Require(rig.Compound==4,"wet tyre marking not active");
                     var before=w.spin.localPosition;
                     rig.SetWheelPose(k,20,135,0);
                     Require(Vector3.Distance(before,w.spin.localPosition)<.0001f,"wheel rolls about displaced axle");
@@ -102,8 +104,8 @@ public static class RaceStartupCheck {
             if(track.key=="bahrain"){
                 Require(world.BahrainVisualActive&&world.AuthoredPavementSlots>0&&camera.clearFlags==CameraClearFlags.Skybox&&camera.GetComponent<Skybox>().material,"Bahrain source-material/weather/sky not active");
                 var look=JsonUtility.FromJson<BahrainLook>(Resources.Load<TextAsset>("Gridforge/bahrain-look").text);
-                float[] fov={look.camera.tracksideFov,look.camera.chaseFov,look.camera.onboardFov,look.camera.aerialFov};
-                for(int mode=0;mode<4;mode++){
+                float[] fov={look.camera.tracksideFov,look.camera.chaseFov,look.camera.onboardFov,look.camera.aerialFov,49};
+                for(int mode=0;mode<5;mode++){
                     world.UpdateWorld(1f);
                     Require(mode==0?(camera.fieldOfView>=18&&camera.fieldOfView<=54):Mathf.Abs(camera.fieldOfView-fov[mode])<.01f,"Bahrain camera FOV "+mode+" mismatch");
                     if(mode==0){
@@ -113,7 +115,7 @@ public static class RaceStartupCheck {
                     world.CycleCamera();
                 }
                 Require(Mathf.Abs(RenderSettings.fogEndDistance-BahrainLook.Blend(look.dry.fogEnd,look.wet.fogEnd,race.wetness))<.1f,"Bahrain weather visibility mismatch");
-                Debug.Log("PASS Bahrain coherent presentation: "+world.AuthoredPavementSlots+" source pavement slots, 4 camera modes, weather horizon");
+                Debug.Log("PASS Bahrain coherent presentation: "+world.AuthoredPavementSlots+" source pavement slots, 5 camera modes, weather horizon");
             }else Require(!world.BahrainVisualActive&&camera.clearFlags==CameraClearFlags.SolidColor,"Bahrain visual profile leaked to other venue");
             // Verify real RaceWorld instances can render timed-session cars and then be reused for the race.
             var timedWeekend=new Weekend(track,12,wet,roster);

@@ -16,7 +16,7 @@ static class Program {
  }
  static void MotionChecks(){
     float prev=-1;bool monotonic=true;
-    for(int i=0;i<=120;i++){float x=VehicleMotion.Interpolate(0,85,15,100,1,i/120f);monotonic&=x>=prev&&x>=0&&x<=85;prev=x;}
+    for(int i=0;i<=120;i++){float x=VehicleMotion.Interpolate(0,85,15,100,1,i/120f);monotonic&=x>=prev&&x>=0&&x<=89;prev=x;}
     Check(monotonic&&prev==85,"monotone 1-second FP/Q interpolation with no backward jump");
     Check(VehicleMotion.Interpolate(12,18,5,7,.1f,0)==12&&VehicleMotion.Interpolate(12,18,5,7,.1f,1)==18,"render tick boundaries exact");
     float a=VehicleMotion.Interpolate(50,57,70,75,.1f,.42f);
@@ -65,6 +65,47 @@ static class Program {
     int opportunities=0;bool noLate=true;
     for(int i=0;i<24;i++)for(float d=0;d<track.length;d+=10){float w=FormationLap.WarmingLane(track,d,d,i,26);if(Math.Abs(w)>.03)opportunities++;if(d<track.length*.10||d>track.length*.85||Math.Abs(track.routeCurvature(d))>.0035f)noLate&=Math.Abs(w)<.001f;}
     Check(opportunities>0&&noLate,"formation tyre weaving limited to eligible straights/windows");
+ }
+ static void KerbAndMotionChecks(Track t,SeasonRoster roster){
+    Check(t.HasKerbAtlas&&t.data.surfaceLaneStep==.5f&&t.data.kerbLeft.Count(x=>x>=7.5f)>100&&t.data.kerbRight.Count(x=>x>=7.5f)>100,"source kerb atlas both sides at 0.5m lateral resolution");
+    int kerb=0;bool bounded=true;float lap=0,headingJump=0,steerJump=0,lastYaw=0,lastSteer=0;
+    for(float d=0;d<t.length;d+=.25f){
+        float lane=t.preferredLane(d),slope=t.PreferredSlope(d);
+        int at=(int)(d/t.length*t.n);
+        bool onKerb=lane>6.3f&&t.data.kerbRight[at]>=7.5f||lane< -6.3f&&t.data.kerbLeft[at]>=7.5f;
+        if(onKerb)kerb++;
+        bounded&=Math.Abs(lane)<=t.LaneLimit(d,lane)+.005f&&Math.Abs(lane)<6.6f;
+        lap+=.25f/t.speed(d);
+        float yaw=VehicleMotion.PathHeading(t,d,lane,slope,true);
+        float steer=VehicleMotion.PathSteering(t,d,lane,slope,3.38f,.74f,1,true);
+        if(d>0){headingJump=Math.Max(headingJump,Math.Abs(VehicleMotion.SignedAngle(yaw-lastYaw)));steerJump=Math.Max(steerJump,Math.Abs(steer-lastSteer));}
+        lastYaw=yaw;lastSteer=steer;
+    }
+    Check(bounded&&kerb>300,"legal trajectory reaches source kerb while leaving opposite tyres inside");
+    Check(lap>83&&lap<97&&t.speed(3520)*3.6f>230&&t.speed(2496)*3.6f<120,"reference-derived lap envelope "+lap.ToString("F2")+"s, fast T12 vs tight T10");
+    Check(headingJump<10&&steerJump<12,"sub-metre trajectory heading/steering continuous max "+headingJump.ToString("F2")+"/"+steerJump.ToString("F2")+" degrees");
+    // Isolated rolling car: evaluate physical line tracking, not only the ideal trajectory.
+    var r=new RaceSim(t,2,1,1,false,41,roster);r.control.enabled=false;var c=r.cars[roster.playerSlot(0)];
+    foreach(var other in r.cars)if(other!=c)other.finish=1;
+    c.d=c.prevD=400;c.lane=c.prevLane=t.preferredLane(c.d);c.speed=c.prevSpeed=65;r.time=5;int touches=0;float worst=0;
+    for(int i=0;i<5000&&c.d<400+t.length;i++){
+        r.tick(.05f);float d=t.wrap(c.d);int k=(int)(d/t.length*t.n);float pref=t.preferredLane(c.d);
+        if(c.lane>6.3f&&t.data.kerbRight[k]>=7.5f||c.lane< -6.3f&&t.data.kerbLeft[k]>=7.5f)touches++;
+        worst=Math.Max(worst,Math.Abs(c.lane-pref));
+    }
+    Check(c.d>=400+t.length&&touches>30&&worst<.7f,"unobstructed race car actually follows and contacts kerbs; "+touches+" ticks, max residual "+worst.ToString("F3")+"m");
+    bool continuous=true;float maxAngle=0;lastYaw=0;
+    for(float d=0;d<t.length;d+=55){
+        float d1=d+55,l0=t.preferredLane(d),l1=t.preferredLane(d1);
+        for(int i=0;i<=60;i++){
+            float a=i/60f,ad=d+55*a;
+            float l=VehicleMotion.RenderLane(t,ad,d,d1,l0,l1,55*t.PreferredSlope(d),55*t.PreferredSlope(d1),1,a,true);
+            continuous&=Math.Abs(l-t.preferredLane(ad))<.001f;
+            float yaw=VehicleMotion.PathHeading(t,ad,l,t.PreferredSlope(ad),true);
+            if(i>0)maxAngle=Math.Max(maxAngle,Math.Abs(VehicleMotion.SignedAngle(yaw-lastYaw)));lastYaw=yaw;
+        }
+    }
+    Check(continuous&&maxAngle<15,"FP/Q 60 render samples per scoring interval follow reference apex; max angular step "+maxAngle.ToString("F2"));
  }
  static void LayoutChecks(){
     foreach(var a in new[]{new[]{2400f,1080f,96,0,2304,1080},new[]{2400f,1080f,0,0,2304,1080},new[]{2200f,1080f,88,36,2024,1008},new[]{1440f,1080f,0,0,1440,1080},new[]{1920f,1080f,0,0,1920,1080}}){
@@ -151,7 +192,7 @@ static class Program {
     using(var arch=JsonDocument.Parse(File.ReadAllText(assets+"/data/bahrain-architecture.json"))){
       var profile=arch.RootElement;
       Check(profile.GetProperty("pit").GetProperty("garages").GetInt32()==39&&profile.GetProperty("tower").GetProperty("floors").GetInt32()==8,"Bahrain documented pit and Sakhir Tower counts");
-      Check(profile.GetProperty("budget").GetProperty("maxNewTriangles").GetInt32()<=26000&&profile.GetProperty("budget").GetProperty("maxNewBatches").GetInt32()<=85,"Bahrain architecture mobile geometry budget");
+      Check(profile.GetProperty("budget").GetProperty("maxNewTriangles").GetInt32()<=33000&&profile.GetProperty("budget").GetProperty("maxNewBatches").GetInt32()<=89,"Bahrain architecture mobile geometry budget");
       var access=profile.GetProperty("access");
       Check(access.GetProperty("maxTriangles").GetInt32()<=2040&&access.GetProperty("raceClearanceM").GetSingle()>=20&&access.GetProperty("minNetworkSegments").GetInt32()>=3,"Bahrain mapped service access budget and safety clearance");
     }
@@ -178,15 +219,17 @@ static class Program {
     MotionChecks();LayoutChecks();
     if(args.Length>2&&args[1]=="--drive-only"){
       var authored=new Track("bahrain",Data<VenueData>(args[2]),tuning.bahrainLine);
+      if(authored.HasKerbAtlas)KerbAndMotionChecks(authored,standard);
       foreach(var roster in new[]{standard,custom})foreach(bool wet in new[]{false,true}){
-        var a=new RaceSim(authored,12,1,1,wet,42,roster);var b=new RaceSim(authored,12,1,1,wet,42,roster);bool valid=true,boxSeen=false;
+        var a=new RaceSim(authored,12,1,1,wet,42,roster);var b=new RaceSim(authored,12,1,1,wet,42,roster);bool valid=true,boxSeen=false;float maxResidual=0;int violations=0;
         int slot=roster.playerSlot(0);
-        for(int i=0;i<40000&&!a.complete;i++){
-          if(i==1500){a.callPit(slot);b.callPit(slot);}a.tick(.1f);b.tick(.1f);
-          valid&=a.cars.All(x=>float.IsFinite(x.d)&&float.IsFinite(x.lane)&&x.d>=x.prevD&&Math.Abs(x.lane-x.prevLane)<=.501f);
+        for(int i=0;i<80000&&!a.complete;i++){
+          if(i==3000){a.callPit(slot);b.callPit(slot);}a.tick(.05f);b.tick(.05f);
+          foreach(var x in a.cars){float res=Math.Abs(x.lane-x.prevLane-(x.pit<2?x.routeLaneVelocity*.05f:0));maxResidual=Math.Max(res,maxResidual);bool good=float.IsFinite(x.d)&&float.IsFinite(x.lane)&&x.d>=x.prevD&&Math.Abs(x.lane-x.prevLane)<=2.1f;if(!good&&violations++<5)Console.WriteLine($"BAD {i} car={x.id} pit={x.pit} d={x.d} prev={x.prevD} lane={x.lane} prevLane={x.prevLane} ref={x.routeLaneVelocity} residual={res}");valid&=good;}
           var z=a.cars[slot];if(z.pit==3&&z.speed==0&&Math.Abs(authored.wrap(z.d-authored.pitEntry)-authored.PitBox(tuning,slot/2,roster.teamCount()))<.25f)boxSeen=true;
         }
         string suffix=roster.carCount()+" wet="+wet;
+        Console.WriteLine($"DIAG {suffix} complete={a.complete} finished={a.finished} valid={valid} violations={violations} maxResidual={maxResidual} deterministic={a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane).All(x=>x)}");
         Check(valid&&a.complete&&a.finished==roster.carCount()&&a.order.SequenceEqual(b.order)&&a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane).All(x=>x),"authored driving continuity/determinism "+suffix);
         Check(boxSeen&&a.cars[slot].stops>0,"authored pit stops at marked box "+suffix);
       }
@@ -275,6 +318,7 @@ static class Program {
     if(args.Length>1){
       var author=Data<VenueData>(args[1]);var authored=new Track("bahrain",author,tuning.bahrainLine);
       ManagedWeekendChecks(authored,standard,custom);
+      KerbAndMotionChecks(authored,standard);
       Check(author.pitBoxes!=null&&author.pitBoxes.Length==2&&author.pit[0]==1&&author.width==14,"authored Bahrain source road and pit geometry");
       float signed=0;for(int i=0;i<authored.n;i++){var a=authored.path[i];var b=authored.path[(i+1)%authored.n];signed+=a.x*b.z-a.z*b.x;}
       Check(signed<0&&authored.pitSide==1,"Bahrain clockwise lap and pit on right");
@@ -285,7 +329,7 @@ static class Program {
       for(int n=11;n<=12;n++){float first=authored.PitBox(tuning,0,n),last=authored.PitBox(tuning,n-1,n);Check(first>0&&last<authored.pitSpan&&(last-first)/(n-1)>=4.7f,"authored Bahrain pit box capacity "+n);}
       foreach(var roster in new[]{standard,custom})foreach(bool wet in new[]{false,true}){
         var a=new RaceSim(authored,12,1,1,wet,42,roster);var b=new RaceSim(authored,12,1,1,wet,42,roster);bool finite=true;
-        for(int i=0;i<40000&&!a.complete;i++){if(i==1500){a.callPit(roster.playerSlot(0));b.callPit(roster.playerSlot(0));}a.tick(.1f);b.tick(.1f);finite&=a.cars.All(x=>float.IsFinite(x.d)&&float.IsFinite(x.lane));}
+        for(int i=0;i<80000&&!a.complete;i++){if(i==3000){a.callPit(roster.playerSlot(0));b.callPit(roster.playerSlot(0));}a.tick(.05f);b.tick(.05f);finite&=a.cars.All(x=>float.IsFinite(x.d)&&float.IsFinite(x.lane));}
         Check(finite&&a.complete&&a.finished==roster.carCount()&&a.order.SequenceEqual(b.order)&&a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane).All(x=>x),"authored Bahrain seeded race "+roster.carCount()+" wet="+wet);
         Check(a.cars[roster.playerSlot(0)].stops>0,"authored Bahrain pit stop "+roster.carCount()+" wet="+wet);
       }

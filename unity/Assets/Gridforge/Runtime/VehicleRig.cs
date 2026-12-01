@@ -8,12 +8,12 @@ public sealed class VehicleRig {
     public readonly Transform root;
     public readonly GameObject SourcePrefab;
     public sealed class Wheel {
-        public Transform steer,spin,mesh;public Vector3 bindPosition;public float radius,angle;
+        public Transform steer,spin,mesh;public MeshRenderer compoundBand;public Vector3 bindPosition;public float radius,angle;
     }
-    public readonly Wheel[] wheels=new Wheel[4];
+    public readonly Wheel[] wheels=new Wheel[4];int compound=-1;readonly MaterialPropertyBlock tyreBlock=new MaterialPropertyBlock();
     public Transform front,rear;Quaternion frontBase,rearBase;
     public readonly float wheelbase,halfTrack,groundBind,bodyLength,bodyWidth;
-    public VehicleRig(GameObject prefab,Transform parent,string name){
+    public VehicleRig(GameObject prefab,Transform parent,string name,string modelKey){
         SourcePrefab=prefab;root=new GameObject(name).transform;root.SetParent(parent,false);
         var imported=UnityEngine.Object.Instantiate(prefab,root);imported.name="Preserved source model";
         var nodes=imported.GetComponentsInChildren<Transform>(true);
@@ -49,7 +49,7 @@ public sealed class VehicleRig {
                 var steer=new GameObject(n.name+" steering").transform;steer.SetParent(root,false);steer.localPosition=hub;
                 var spin=new GameObject(n.name+" rolling").transform;spin.SetParent(steer,false);
                 n.SetParent(spin,true);
-                wheels[k]=new Wheel{steer=steer,spin=spin,mesh=n,bindPosition=hub,radius=radius};
+                wheels[k]=new Wheel{steer=steer,spin=spin,mesh=n,bindPosition=hub,radius=radius,compoundBand=WheelMarkings.Attach(modelKey,n)};
             }else if(n.name=="front_flap"){front=n;frontBase=n.localRotation;}
             else if(n.name=="rear_flap"){rear=n;rearBase=n.localRotation;}
         }
@@ -58,6 +58,7 @@ public sealed class VehicleRig {
         wheelbase=Mathf.Abs(f-r);halfTrack=Mathf.Abs(wheels[0].bindPosition.x-wheels[1].bindPosition.x)*.5f;
         groundBind=0;for(int k=0;k<4;k++)groundBind+=(wheels[k].bindPosition.y-wheels[k].radius)*.25f;
         if(wheelbase<3.25f||wheelbase>3.47f||halfTrack<.4f||halfTrack>1.2f||bodyLength<4.5f||bodyLength>6.2f||bodyWidth<1.7f||bodyWidth>2.1f)throw new InvalidOperationException("Car axle geometry invalid: "+prefab.name);
+        SetCompound(1);
     }
     static Bounds CombinedBounds(GameObject obj){
         var rs=obj.GetComponentsInChildren<Renderer>(true);
@@ -89,11 +90,36 @@ public sealed class VehicleRig {
                 if(name.IndexOf("paint_primary",StringComparison.OrdinalIgnoreCase)>=0)c=primary;
                 else if(name.IndexOf("paint_secondary",StringComparison.OrdinalIgnoreCase)>=0)c=secondary;
                 else if(name.IndexOf("paint_accent",StringComparison.OrdinalIgnoreCase)>=0)c=accent;
+                else if(name.IndexOf("wheel_metal",StringComparison.OrdinalIgnoreCase)>=0)c=RimColor(teamId);
                 else continue;
                 block.Clear();block.SetColor("_BaseColor",c);block.SetColor("_Color",c);block.SetColor("baseColorFactor",c);renderer.SetPropertyBlock(block,j);
             }
         }
     }
+    static Color RimColor(string id){
+        // Original five meshes retain their own spoke/hub geometry. Proxy teams
+        // receive distinct neutral metallic finishes rather than identical rims.
+        switch(id){
+            case "team-ferrari":return Hex("A9AEB3");
+            case "team-mercedes":return Hex("474E55");
+            case "team-red-bull-racing":return Hex("252932");
+            case "team-mclaren":return Hex("646A71");
+            case "team-audi":return Hex("B7BFC5");
+            case "team-haas":return Hex("818589");
+            case "team-cadillac":return Hex("3A4046");
+            case "team-williams":return Hex("A1ABB4");
+            case "team-alpine":return Hex("5A6474");
+            case "team-racing-bulls":return Hex("C2C9D3");
+            case "team-aston-martin":return Hex("343A37");
+            default:return Hex("777C84");
+        }
+    }
+    public void SetCompound(int tyre){
+        tyre=Mathf.Clamp(tyre,0,4);if(compound==tyre)return;compound=tyre;
+        var color=Hex(RaceSim.TYRE_COLORS[tyre]);tyreBlock.Clear();tyreBlock.SetColor("_Color",color);
+        foreach(var w in wheels)if(w.compoundBand)w.compoundBand.SetPropertyBlock(tyreBlock);
+    }
+    public int Compound=>compound;
     public void SetWheelPose(int k,float steerDegrees,float rollingDegrees,float suspension){
         var w=wheels[k];w.steer.localPosition=w.bindPosition+Vector3.up*Mathf.Clamp(suspension,-.075f,.075f);
         w.steer.localRotation=Quaternion.AngleAxis(k<2?steerDegrees:0,Vector3.up);

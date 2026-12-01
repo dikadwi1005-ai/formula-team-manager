@@ -143,3 +143,30 @@ report=json.loads((base/'geometry_report.json').read_text())
 assert len(access)==report['mapped_access_triangles']<=2040
 assert report['mapped_access_networks']>=1 and report['mapped_access_segments']>=12
 print('PASS mapped access GLB:',len(access),'triangles, minimum race clearance',round(min_clear,3),'m, worst ground projection',round(worst,3),'m, zero overlap with source pavement')
+
+# Verify the exported kerb contact atlas and newly grounded venue details.
+assert venue['surfaceLaneStep']==.5 and venue['surfaceLaneCount']==63
+for side in ('Left','Right'):
+    k=np.asarray(venue['kerb'+side])
+    assert len(k)==steps and np.count_nonzero(k)>500 and np.all((k>=0)&(k<=9))
+assert report['mapped_parking_rows']>=1 and report['mapped_parking_bays']>=50
+def mesh_vertices(prefix):
+    result=[]
+    for m in doc['meshes']:
+        if not m['name'].startswith(prefix):continue
+        for p in m['primitives']:
+            ac=doc['accessors'][p['attributes']['POSITION']];bv=doc['bufferViews'][ac['bufferView']]
+            xyz=np.frombuffer(blob,dtype='<f4',count=ac['count']*3,offset=offset+bv.get('byteOffset',0)+ac.get('byteOffset',0)).reshape(-1,3).copy()
+            xyz[:,0]*=-1
+            result.append(xyz)
+    assert result, prefix
+    return np.concatenate(result)
+for name in ('Architecture_ParkingApron','Architecture_ParkingPaint'):
+    vertices=mesh_vertices(name)
+    for lo,hi in zip(vertices.reshape(-1,3,3)[:,:,[0,2]].min(1),vertices.reshape(-1,3,3)[:,:,[0,2]].max(1)):
+        assert not np.any(np.all(hi>=pmin,axis=1)&np.all(lo<=pmax,axis=1)), ('Parking overlaps authored pavement',name)
+fence=mesh_vertices('Architecture_PitWall_Fence')
+wall=mesh_vertices('Architecture_PitWall_Concrete')
+assert np.ptp(fence[:,1])>2 and np.ptp(wall[:,1])>1
+assert report['pit_fence_total_height_m']==3.35
+print('PASS kerb contact atlas, pit catch-fence and mapped parking meshes:',report['mapped_parking_bays'],'bays')

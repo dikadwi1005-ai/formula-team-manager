@@ -53,23 +53,38 @@ def pit_lane(route,d):
     return 11.7*min(smoothstep(s/125),smoothstep((span-s)/145))
 
 def bake(route, groups, glb):
-    tris=[]
-    for (_,_,_,road,_),(pos,_,_,_) in groups.items():
-        if road:
-            t=np.asarray(pos,float).reshape(-1,3,3);t[:,:,0]*=-1;tris.extend(t)
+    tris=[]; kerb_tris=[]
+    for (_,tex,_,road,_),(pos,_,_,_) in groups.items():
+        if road or (tex and "curb" in tex.lower()):
+            t=np.asarray(pos,float).reshape(-1,3,3);t[:,:,0]*=-1
+            if road:tris.extend(t)
+            else:kerb_tris.extend(t)
     surface=Pavement(tris)
+    if not kerb_tris:raise ValueError("No source kerb geometry")
+    kerbs=Pavement(kerb_tris)
     points=np.asarray(route["path"],float).reshape(-1,3)[:,[0,2,1]].copy();points[:,2]*=-1
     banks=np.asarray(route["banks"]);length=route["length"];n=len(points)
-    lanes=np.arange(-7.,22.01,1.);values=np.full((n,len(lanes)),32767,dtype="<i2")
+    lanes=np.arange(-9.,22.01,.5);values=np.full((n,len(lanes)),32767,dtype="<i2")
+    kerb_left=np.zeros(n);kerb_right=np.zeros(n)
     record=0
     for i in range(n):
         d=i*length/n
         p=sample(points,banks,length,d,0);side=sample(points,banks,length,d,1)-p
         for j,l in enumerate(lanes):
-            yy=surface.height(p+side*l)
+            probe=p+side*l
+            yy=surface.height(probe)
+            kk=kerbs.height(probe) if 6.5<=abs(l)<=8.5 else None
+            if kk is not None:
+                # Raised kerb is a separate contact surface, not a painted asphalt texture.
+                if yy is None or abs(kk-yy)<.30:yy=kk if yy is None else max(yy,kk)
+                if abs(l)>=7:
+                    if l<0:kerb_left[i]=max(kerb_left[i],abs(l))
+                    else:kerb_right[i]=max(kerb_right[i],abs(l))
             if yy is not None:values[i,j]=round(yy*1000);record+=1
-    route["surfaceMinLane"]=float(lanes[0]);route["surfaceLaneStep"]=1.;route["surfaceLaneCount"]=len(lanes)
+    route["surfaceMinLane"]=float(lanes[0]);route["surfaceLaneStep"]=.5;route["surfaceLaneCount"]=len(lanes)
     route["surfaceHeights"]=base64.b64encode(values.tobytes()).decode("ascii")
+    route["kerbLeft"]=kerb_left.tolist();route["kerbRight"]=kerb_right.tolist()
+    assert np.count_nonzero(kerb_left)>100 and np.count_nonzero(kerb_right)>100
     # Reference-derived grid spacing; source texture had decorative 25m repeat and is no longer used for boxes.
     route["grid"]=[-8.,8.,3.2,-1.]
     route["pitDrive"]=[11.7,125.,145.,18.2,48.]
@@ -127,8 +142,8 @@ def bake(route, groups, glb):
     def wall_quad(a,b,c,d):verts.extend([a,b,c,a,c,d])
     for d in np.arange(5032,length+196,4.):
         e=d+4;lo,hi=7.07,7.41
-        a,b,c,f=xyz(d,lo,.46),xyz(e,lo,.46),xyz(e,lo,1.08),xyz(d,lo,1.08)
-        q,r,t,u=xyz(d,hi,.46),xyz(e,hi,.46),xyz(e,hi,1.08),xyz(d,hi,1.08)
+        a,b,c,f=xyz(d,lo,.46),xyz(e,lo,.46),xyz(e,lo,1.15),xyz(d,lo,1.15)
+        q,r,t,u=xyz(d,hi,.46),xyz(e,hi,.46),xyz(e,hi,1.15),xyz(d,hi,1.15)
         wall_quad(a,b,c,f);wall_quad(q,u,t,r);wall_quad(f,c,t,u)
     emit("Architecture_PitWall_Concrete",verts,[.56,.55,.53]);wall_triangles=len(verts)//3
     verts=[]
@@ -136,10 +151,15 @@ def bake(route, groups, glb):
     # blocking any simulated driving envelope.
     for d in np.arange(5032,length+196,8.):
         for l in (7.15,7.31):
-            wall_quad(xyz(d-.045,l,1.08),xyz(d+.045,l,1.08),xyz(d+.045,l,2.1),xyz(d-.045,l,2.1))
-        for h in (1.43,1.75,2.1):
+            wall_quad(xyz(d-.045,l,1.15),xyz(d+.045,l,1.15),xyz(d+.045,l,3.35),xyz(d-.045,l,3.35))
+        for h in (1.18,2.2,3.35):
             wall_quad(xyz(d,7.24,h),xyz(d+8,7.24,h),xyz(d+8,7.24,h+.04),xyz(d,7.24,h+.04))
-    emit("Architecture_PitWall_Fence",verts,[.25,.27,.30],.55);wall_triangles+=len(verts)//3
+    # Thin physical crossed mesh panels between posts, not isolated floating rails.
+    for d in np.arange(5032,length+196,1.15):
+        e=d+1.15;l=7.24
+        for a,b in ((d,e),(e,d)):
+            wall_quad(xyz(a-.025,l,1.15),xyz(a+.025,l,1.15),xyz(b+.025,l,3.35),xyz(b-.025,l,3.35))
+    emit("Architecture_PitWall_Fence",verts,[.32,.34,.36],.55);wall_triangles+=len(verts)//3
     # Center & tyre contact envelope check including tapers and the garage side.
     miss=[]
     for d in np.arange(0,length,2.):
@@ -155,4 +175,4 @@ def bake(route, groups, glb):
             if surface.height(sample(points,banks,length,d,lane)) is None:miss_pit.append((float(d%length),lane))
     assert not miss_pit,("pit branch surface misses",miss_pit[:20])
     print("PASS authored height samples",record,"valid cells; 24 world-space grid boxes; pit tyre envelope clear")
-    return {"drive_height_cells":record,"drive_grid_boxes":24,"drive_grid_spacing_m":8,"drive_pit_envelope_misses":0,"drive_grid_triangles":grid_triangles,"drive_pit_box_triangles":pit_triangles,"drive_pit_wall_triangles":wall_triangles}
+    return {"drive_height_cells":record,"kerb_left_stations":int(np.count_nonzero(kerb_left)),"kerb_right_stations":int(np.count_nonzero(kerb_right)),"pit_fence_total_height_m":3.35,"drive_grid_boxes":24,"drive_grid_spacing_m":8,"drive_pit_envelope_misses":0,"drive_grid_triangles":grid_triangles,"drive_pit_box_triangles":pit_triangles,"drive_pit_wall_triangles":wall_triangles}

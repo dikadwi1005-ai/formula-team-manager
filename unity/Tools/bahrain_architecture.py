@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from bahrain_orientation import Relief, gltf_xyz, gltf_to_source
 from bahrain_access_roads import build_access_roads
+from bahrain_parking import build_parking
 
 CONFIG=json.loads((Path(__file__).resolve().parents[2]/"assets/data/bahrain-architecture.json").read_text())
 PALETTE={
@@ -30,6 +31,7 @@ PALETTE={
     "PalmLeaf":([.05,.16,.06],0,.91,None),
     "PalmLeafDark":([.026,.09,.04],0,.93,None),
     "Apron":([.29,.29,.27],0,.94,None),
+    "ParkingPaint":([.68,.66,.61],0,.88,None),
     "ServiceWall":([.58,.53,.45],0,.87,None),
     "ServiceRoof":([.39,.40,.38],0,.84,None),
     "ServiceDoor":([.10,.14,.16],.1,.55,None),
@@ -465,6 +467,7 @@ class Architecture:
         road_mat['pbrMetallicRoughness']['baseColorFactor']=[.86,.81,.72,1]
         asphalt=len(glb.doc['materials']);glb.doc['materials'].append(road_mat)
         access=build_access_roads(self,s,self.map_data,occupied,asphalt,CONFIG['access'])
+        parking=build_parking(self,s,self.map_data,occupied,asphalt,CONFIG['parkingRoadIndices'])
         # Continuous desert surround starts at the exact authored terrain perimeter.
         # Only outside the authored ground is extended; no fabricated road or venue buildings.
         vv=np.concatenate([o["v"]-self.origin for o in self.terrain])
@@ -483,4 +486,4 @@ class Architecture:
                     tower_floors=t["floors"],tower_center_unity_m=[round(cz,2),round(cx,2)],tower_footprint_radius_m=round(radius,2),
                     tower_footprint_index=t["footprintIndex"],tower_ground_y_m=round(ground+float(self.relief.height([cx,cz])),2),mapped_tower_palms=palms,paddock_footprints=added,mapped_auxiliary_footprints=services,source_poles=len(self.poles),source_lamp_faces=self.lamp_faces,
                     source_roof_faces=self.roof_faces,source_pit_objects_replaced=len(self.removed),geographic_fit_rms_m=round(self.fit,2),
-                    source_pit_triangles_removed=self.removed_faces,**access)
+                    source_pit_triangles_removed=self.removed_faces,**access,**parking)

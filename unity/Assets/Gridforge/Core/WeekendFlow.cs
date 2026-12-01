@@ -243,10 +243,18 @@ public sealed class WeekendFlow {
                         if(g<gap){gap=g;nearest=other.id;}
                     }
                     if(nearest>=0)target+=c.id<nearest?-1.8f:1.8f;
-                    target=RaceSim.clamp(target,-track.width*.5f+1.25f,track.width*.5f-1.25f);
-                    float delta=target-c.previousRenderLane;float demand=RaceSim.clamp(delta*.65f,-2.2f,2.2f);
-                    float v=c.previousRenderLaneVelocity+RaceSim.clamp(demand-c.previousRenderLaneVelocity,-1.25f,1.25f);
-                    c.renderLane=c.previousRenderLane+(delta*v>=0&&Math.Abs(v)>Math.Abs(delta)?delta:v);
+                    target=track.ClampLane(c.distance,target);
+                    if(track.HasKerbAtlas&&previousOnTrack[c.id]){
+                        // Timed session moves in 1s scoring ticks; track the actual winding
+                        // reference line rather than smoothing a sequence of raw lane targets.
+                        float reference=track.preferredLane(c.renderDistance)-track.preferredLane(c.previousRenderDistance);
+                        float shifted=c.previousRenderLane+reference;
+                        c.renderLane=track.ClampLane(c.distance,shifted+RaceSim.clamp((target-shifted)*.78f,-3.4f,3.4f));
+                    }else{
+                        float delta=target-c.previousRenderLane;float demand=RaceSim.clamp(delta*.65f,-2.2f,2.2f);
+                        float v=c.previousRenderLaneVelocity+RaceSim.clamp(demand-c.previousRenderLaneVelocity,-1.25f,1.25f);
+                        c.renderLane=c.previousRenderLane+(delta*v>=0&&Math.Abs(v)>Math.Abs(delta)?delta:v);
+                    }
                 }
                 foreach(var c in cars)c.renderLaneVelocity=c.OnTrack?c.renderLane-c.previousRenderLane:0;
                 if(Remaining==0&&cars.All(c=>!c.OnTrack&&c.phase!=Phase.Garage))Finished=true;

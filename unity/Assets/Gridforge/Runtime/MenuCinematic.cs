@@ -81,7 +81,7 @@ public sealed class MenuCinematic : MonoBehaviour {
         while(!req.isDone&&Time.realtimeSinceStartup<timeout)yield return null;
         var prefab=req.isDone?req.asset as GameObject:null;
         if(!prefab){progress?.Invoke("Cinematic car asset unavailable");yield break;}
-        titleRig=new VehicleRig(prefab,stage,"Selected team cinematic car");hero=titleRig.root;
+        titleRig=new VehicleRig(prefab,stage,"Selected team cinematic car",ChassisCatalog.ForTeam(selectedTeamId));hero=titleRig.root;
         hero.localPosition=new Vector3(0,-titleRig.groundBind+.012f,0);
         foreach(var t in hero.GetComponentsInChildren<Transform>(true))t.gameObject.layer=Layer;
         titleRig.Paint(selected,selectedTeamId);

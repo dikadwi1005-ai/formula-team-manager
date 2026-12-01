@@ -13,7 +13,7 @@ public sealed class SessionPresentation {
         display.wetness=session.Wetness;display.trackTemp=session.TrackTemperature;
         for(int i=0;i<visible.Length;i++){
             var source=session.cars[i];var c=display.cars[i];visible[i]=source.OnTrack;
-            c.tyre=source.tyre;c.wear=source.wear;c.speed=source.renderSpeed;c.prevSpeed=source.previousRenderSpeed;
+            c.pit=source.OnPitLane?2:0;c.tyre=source.tyre;c.wear=source.wear;c.speed=source.renderSpeed;c.prevSpeed=source.previousRenderSpeed;
             c.prevD=source.previousRenderDistance;c.d=source.renderDistance;
             c.prevLane=source.previousRenderLane;c.lane=source.renderLane;c.laneVelocity=source.renderLaneVelocity;c.prevLaneVelocity=source.previousRenderLaneVelocity;
             c.prevSpin=VehicleMotion.WrapAngle(c.prevD/.367f*VehicleMotion.RadToDeg);c.spin=VehicleMotion.SpinByTravel(c.prevSpin,c.d-c.prevD,.367f);
