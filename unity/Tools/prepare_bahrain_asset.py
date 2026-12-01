@@ -133,19 +133,23 @@ def geo_comparison(geo, world, nominal):
     p=resample(p);q=resample(q)
     p-=p.mean(axis=0);q-=q.mean(axis=0)
     best=None
+    best_mirror=None
     for direction in [1,-1]:
         qq=q[::direction]
         for shift in range(n):
             b=np.roll(qq,shift,axis=0)
             u,s,v=np.linalg.svd(b.T@p)
             rot=u@v
-            if np.linalg.det(rot)<0: continue
+            mirrored=bool(np.linalg.det(rot)<0)
             scale=float(s.sum()/(b*b).sum())
             errors=np.linalg.norm(b@rot*scale-p,axis=1)
             candidate=(float(np.sqrt(np.mean(errors**2))),float(np.max(errors)),shift,direction,scale)
-            if best is None or candidate[0]<best[0]:best=candidate
+            if mirrored:
+                if best_mirror is None or candidate[0]<best_mirror[0]:best_mirror=candidate
+            elif best is None or candidate[0]<best[0]:best=candidate
     assert best is not None
-    return dict(rms_m=round(best[0],3),max_m=round(best[1],3),phase_m=round(best[2]*nominal/n,3),direction=best[3],scale=round(best[4],5))
+    def describe(v):return dict(rms_m=round(v[0],3),max_m=round(v[1],3),phase_m=round(v[2]*nominal/n,3),direction=v[3],scale=round(v[4],5))
+    return dict(rotation=describe(best),reflection=describe(best_mirror))
 
 
 def pit_analysis(objects, raw, nominal):
@@ -306,6 +310,7 @@ def main():
         report=dict(author=AUTHOR,source=SOURCE,license=LICENSE,objects=len(objects),sections=len(sections),
                     nominal_lap_m=geo["length"],source_lap_m=round(measured,3),source_seam_m=round(gap,3),
                     road_min_y=float(raw[:,1].min()),road_max_y=float(raw[:,1].max()),
+                    geographic_min_y=min(geo["path"][2::3]),geographic_max_y=max(geo["path"][2::3]),
                     comparison=geo_comparison(geo,unity,geo["length"]))
         report["pit_sections"]=pit_analysis(objects,raw,geo["length"])
         glb=GLB(z,mats,origin,args.shared_textures)
