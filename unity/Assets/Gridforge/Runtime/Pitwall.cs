@@ -126,13 +126,13 @@ public sealed partial class Pitwall : MonoBehaviour {
         var a=weekendFlow.Active;sessionPresentation.Sync(a);
         for(int i=0;i<sessionPresentation.visible.Length;i++)sessionWorld.SetCarVisible(i,sessionPresentation.visible[i]);
         managedCameraFocus=sessionPresentation.VisibleFocus(managedFocus,managedCameraFocus);sessionWorld.Focus(managedCameraFocus);
-        sessionWorld.UpdateWorld(Mathf.Clamp01(managedAccum/WeekendFlow.Session.Step));
+        sessionWorld.UpdateWorld(Mathf.Clamp01(managedAccum/WeekendFlow.Session.Step),managedSpeed);
     }
     void ManagedSessionPage(){
         var a=weekendFlow.Active;managedSpeed=1;managedAccum=managedRefresh=0;managedPage=0;
         NewPage(WeekendFlow.Names[a.index]+"  /  PITWALL",track.name+"  ·  "+(a.IsQualifying?"QUALIFYING":"FREE PRACTICE"),true);
         managedClock=Label(screen,"",24,87,642,66,22,White);
-        sessionTower=BuildTower(18,153,367,WeekendFlow.Names[a.index]+" / TIMING",row=>{var ids=a.Ranked();int rank=managedPage*TowerCapacity+row;if(rank<ids.Length){managedFocus=ids[rank];UpdateManagedWorld();}},()=>{managedPage=(managedPage+1)%TimingDisplay.PageCount(a.Ranked().Length,TowerCapacity);RefreshManaged();},out sessionTowerFooter,out _);
+        sessionTower=BuildTower(18,153,367,WeekendFlow.Names[a.index]+" / TIMING",row=>{var ids=a.Ranked();int rank=managedPage*TowerCapacity+row;if(rank<ids.Length){managedFocus=ids[rank];UpdateManagedWorld();}},()=>{managedPage=(managedPage+1)%TimingDisplay.PageCount(a.Ranked().Length,TowerCapacity);RefreshManaged();},out sessionTowerFooter,out sessionTowerTitle);
         // Actual race scene remains visible in the center; the map is a small auxiliary overlay.
         Block(screen,1308,215,268,180,new Color(.035f,.052f,.075f,.70f));var map=Rect(screen,"Live circuit map",1320,230,244,145);managedMap=map.gameObject.AddComponent<SessionTrackGraphic>();managedMap.raycastTarget=false;managedMap.Bind(a);
         Btn(screen,"CAMERA",1360,154,216,51,()=>{sessionWorld.CycleCamera();managedCamera.text=sessionWorld.CameraName;});
@@ -252,7 +252,7 @@ public sealed partial class Pitwall : MonoBehaviour {
         if(lightTime>=6.6f){lightTime=-1;formation=null;accum=0;hudTime=0;speed=1;race.radio="Lights out — race underway";RacePage();}
     }
     void RacePage(){NewPage("RACE CONTROL",track.name,true);sessionText=Label(screen,"",30,85,720,54,24,White);weatherText=Label(screen,"",1090,85,480,54,23,White,TextAnchor.MiddleRight);
-        page=0;raceTower=BuildTower(18,148,340,"RACE",row=>{int p=page*TowerCapacity+row;if(p<race.order.Length)world.Focus(race.order[p]);},()=>{page=(page+1)%TimingDisplay.PageCount(race.cars.Length,TowerCapacity);RefreshRace();},out raceTowerFooter,out raceTowerTitle);
+        page=0;raceTower=BuildTower(18,148,354,"RACE",row=>{int p=page*TowerCapacity+row;if(p<race.order.Length)world.Focus(race.order[p]);},()=>{page=(page+1)%TimingDisplay.PageCount(race.cars.Length,TowerCapacity);RefreshRace();},out raceTowerFooter,out raceTowerTitle);
         var pause=Btn(screen,"PAUSE",383,150,135,62,()=>{speed=0;});Btn(screen,"1×",528,150,90,62,()=>speed=1);Btn(screen,"2×",628,150,90,62,()=>speed=2);Btn(screen,"4×",728,150,90,62,()=>speed=4);Btn(screen,"16×",828,150,105,62,()=>speed=16);Btn(screen,"CAMERA",1196,148,174,62,()=>{world.CycleCamera();cameraText.text=world.CameraName;});Btn(screen,"QUIT",1380,148,193,62,ConfirmQuit);
         cameraText=Label(screen,world.CameraName,1196,220,377,42,19,White,TextAnchor.MiddleRight);
         OrbitButtons(world,1320,270);
@@ -278,10 +278,10 @@ public sealed partial class Pitwall : MonoBehaviour {
             if(lightTime>=0){world.UpdateWorld(1);UpdateLights(dt);return;}
             accum+=Math.Min(dt,.25f)*speed;int formationTicks=0;
             while(accum>=.05f&&!formation.Complete&&formationTicks<128){formation.Advance(.05f);accum-=.05f;formationTicks++;}
-            world.UpdateWorld(Mathf.Clamp01(accum/.05f));RefreshFormation();
+            world.UpdateWorld(Mathf.Clamp01(accum/.05f),speed);RefreshFormation();
             if(formation.Complete){world.UpdateWorld(1);StartingLightsPage();}return;
         }
-        float begin=Time.realtimeSinceStartup;accum+=Math.Min(dt,.25f)*speed;int ticks=0;while(accum>=.05f&&!race.complete&&ticks<128){weekend.update(race);race.tick(.05f);accum-=.05f;ticks++;}simMs=(Time.realtimeSinceStartup-begin)*1000;world.UpdateWorld(Mathf.Clamp01(accum/.05f));hudTime+=dt;if(hudTime>=.25f){hudTime=0;RefreshRace();if(profileText!=null&&profilerVisible){Array.Copy(frameMs,scratch,frameCount);Array.Sort(scratch,0,frameCount);float p95=scratch[Math.Max(0,(int)Math.Ceiling(frameCount*.95)-1)];profileText.text="FPS "+(1/Math.Max(.001f,dt)).ToString("0")+"   P95 "+p95.ToString("0.0")+" ms   SIM "+simMs.ToString("0.00")+" ms   UNITY MEM "+(Profiler.GetTotalAllocatedMemoryLong()/1048576)+" MiB";}}
+        float begin=Time.realtimeSinceStartup;accum+=Math.Min(dt,.25f)*speed;int ticks=0;while(accum>=.05f&&!race.complete&&ticks<128){weekend.update(race);race.tick(.05f);accum-=.05f;ticks++;}simMs=(Time.realtimeSinceStartup-begin)*1000;world.UpdateWorld(Mathf.Clamp01(accum/.05f),speed);hudTime+=dt;if(hudTime>=.25f){hudTime=0;RefreshRace();if(profileText!=null&&profilerVisible){Array.Copy(frameMs,scratch,frameCount);Array.Sort(scratch,0,frameCount);float p95=scratch[Math.Max(0,(int)Math.Ceiling(frameCount*.95)-1)];profileText.text="FPS "+(1/Math.Max(.001f,dt)).ToString("0")+"   P95 "+p95.ToString("0.0")+" ms   SIM "+simMs.ToString("0.00")+" ms   UNITY MEM "+(Profiler.GetTotalAllocatedMemoryLong()/1048576)+" MiB";}}
         if(race.complete&&!recorded){recorded=true;speed=0;if(careerRace&&!saveLocked){int[] order=race.order.Select(id=>roster.sourceDriverIndex(id)).ToArray();bool[] classified=new bool[roster.carCount()];foreach(var c in race.cars)classified[roster.sourceDriverIndex(c.id)]=c.finish>0;if(career.record(career.round,order,classified))Save();}Results();}}
     void Results(){NewPage("FINAL CLASSIFICATION",track.name+"  /  CHEQUERED FLAG");for(int i=0;i<race.order.Length;i++){var c=race.cars[race.order[i]];float x=24+i/12*786,y=106+i%12*54;Block(screen,x,y,766,49,race.isPlayer(c.id)?Panel2:Panel);Label(screen,(i+1).ToString("00")+"   "+race.driverName(c.id),x+12,y,465,49,23,White);Label(screen,c.stops+" stops  /  "+c.best.ToString("0.000")+" best",x+475,y,275,49,20,Muted,TextAnchor.MiddleRight);}Btn(screen,"RETURN TO HQ",960,790,616,82,()=>{EndWorld();HQ();},true);}
     void EndWorld(){DestroySessionWorld();race=null;formation=null;lightTime=-1;introTime=-1;if(world)Destroy(world.gameObject);world=null;cam.enabled=false;}

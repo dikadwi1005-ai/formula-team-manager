@@ -17,7 +17,18 @@ static class Program {
  static void MotionChecks(){
     Check(TimingDisplay.Code("C. Leclerc")=="LEC"&&TimingDisplay.Code("M. Verstappen")=="VER","compact driver timing codes");
     Check(TimingDisplay.Gap(1,1.23f,0,false,0)=="+1.230"&&TimingDisplay.Gap(1,122,1,false,0)=="+1 LAP"&&TimingDisplay.Gap(0,0,0,false,0)=="LEADER","independent timing columns and lapped leader gaps");
-    Check(TimingDisplay.PageCount(22,12)==2&&TimingDisplay.PageCount(24,12)==2,"timing pagination covers entire roster");
+    Check(TimingDisplay.PageCount(22,10)==3&&TimingDisplay.PageCount(24,10)==3,"ten-row broadcast timing pagination covers entire roster");
+    var spring=new MotionSpring();spring.Reset(0);float oldRate=0,prevValue=0;bool boundedRate=true;float dt=1f/60;
+    for(int i=0;i<240;i++){
+        float target=i<60?28:i<120?-28:0;float value=spring.Step(target,dt,18,58,420);
+        boundedRate&=Math.Abs(value-prevValue)<=58*dt+.002f&&Math.Abs(spring.Rate-oldRate)<=420*dt+.01f;
+        prevValue=value;oldRate=spring.Rate;
+    }
+    Check(boundedRate&&Math.Abs(spring.Value)<.02f,"virtual rack rate and acceleration bound, settles on straight");
+    spring.Reset(179);for(int i=0;i<90;i++)spring.Step(-179,dt,27,220,1320,true);
+    Check(Math.Abs(VehicleMotion.SignedAngle(spring.Value+179))<.02f,"heading spring takes shortest lap/angle seam");
+    float hold=spring.Value;Check(spring.Step(90,0,27,220,1320,true)==hold,"paused rendering does not advance steering");
+    Check(VisualRoadMotion.SuspensionTarget(.003f,false)==0&&Math.Abs(VisualRoadMotion.SuspensionTarget(.12f,false)-.018f)<.0001f&&Math.Abs(VisualRoadMotion.SuspensionTarget(-.12f,true)+.035f)<.0001f,"rigid F1 upright suspension deadband and physical bounds");
     Check(Math.Abs(VehicleMotion.StableSlope(50000,50004,4,4,50,50,.5f,0)-.08f)<.001f,"stable lane slope at large accumulated distance");
     Check(Math.Abs(VehicleMotion.Follow(0,32,.016f,17,125))<=2.001f&&VehicleMotion.Follow(1,1,.05f,20,125)==1,"steering rate limit with stable hold");
     Check(EngineTone.Family("team-mclaren")==0&&EngineTone.Family("team-alpine")==0&&EngineTone.Family("team-cadillac")==1&&EngineTone.Family("team-racing-bulls")==2&&EngineTone.Family("team-aston-martin")==3&&EngineTone.Family("team-audi")==4,"all five supplier audio families");
@@ -105,6 +116,21 @@ static class Program {
     Check(bounded&&kerb>300,"legal trajectory reaches source kerb while leaving opposite tyres inside");
     Check(lap>83&&lap<97&&t.speed(3520)*3.6f>230&&t.speed(2496)*3.6f<120,"reference-derived lap envelope "+lap.ToString("F2")+"s, fast T12 vs tight T10");
     Check(headingJump<10&&steerJump<12,"sub-metre trajectory heading/steering continuous max "+headingJump.ToString("F2")+"/"+steerJump.ToString("F2")+" degrees");
+    var visual=new VisualRoadMotion(t);float maxDisplacement=0,peakHeadingChange=0,previousHeading=0;bool finitePose=true;
+    for(float d=0;d<t.length;d+=.5f){
+        float lane=t.preferredLane(d),slope=t.PreferredSlope(d),v=t.speed(d);
+        var raw=t.SurfacePoint(d,lane);var pos=visual.Position(d,lane,v,raw);
+        maxDisplacement=Math.Max(maxDisplacement,VehicleMotion.HorizontalDistance(raw,pos));
+        float heading=visual.Heading(d,lane,slope,v,1),k=visual.Curvature(d,lane,slope,v,1);
+        finitePose&=float.IsFinite(heading)&&float.IsFinite(k);
+        if(d>0)peakHeadingChange=Math.Max(peakHeadingChange,Math.Abs(VehicleMotion.SignedAngle(heading-previousHeading)));
+        previousHeading=heading;
+    }
+    Check(finitePose&&maxDisplacement<=.081f&&peakHeadingChange<12,"continuous render road frame preserves Bahrain geometry: max offset "+maxDisplacement.ToString("F3")+" m, 0.5 m yaw delta "+peakHeadingChange.ToString("F2")+"°");
+    var seamA=visual.Point(-.001f,t.preferredLane(-.001f)),seamB=visual.Point(t.length-.001f,t.preferredLane(t.length-.001f));
+    Check(VehicleMotion.HorizontalDistance(seamA,seamB)<.003f,"render road frame periodic across lap");
+    var parked=t.SurfacePoint(-42,t.GridLane(roster.tuning,0));var parkedVisual=visual.Position(-42,t.GridLane(roster.tuning,0),0,parked);
+    Check(VehicleMotion.HorizontalDistance(parked,parkedVisual)<.00001f,"stationary grid positions are not filtered away");
     // Isolated rolling car: evaluate physical line tracking, not only the ideal trajectory.
     var r=new RaceSim(t,2,1,1,false,41,roster);r.control.enabled=false;var c=r.cars[roster.playerSlot(0)];
     foreach(var other in r.cars)if(other!=c)other.finish=1;

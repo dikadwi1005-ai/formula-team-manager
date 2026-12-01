@@ -1,0 +1,87 @@
+using System;
+namespace Gridforge.Core {
+/// <summary>Render-only periodic road frame. A metre-spaced, low-pass centre
+/// and lateral axis remove the discontinuous curvature of the survey knots.
+/// Scoring, contact detection, pit and grid positions are not changed.</summary>
+public sealed class VisualRoadMotion {
+    readonly Track track;readonly Point3[] centers,rights;readonly float step;
+    public VisualRoadMotion(Track track){
+        this.track=track;int n=Math.Max(32,(int)Math.Ceiling(track.length));step=track.length/n;
+        var c=new Point3[n];var r=new Point3[n];centers=new Point3[n];rights=new Point3[n];
+        for(int i=0;i<n;i++){
+            c[i]=track.lanePoint(i*step,0);var p=track.lanePoint(i*step,1);
+            r[i]=new Point3(p.x-c[i].x,0,p.z-c[i].z);
+        }
+        // Fixed physical (roughly 9 metre) binomial kernel, same at each frame rate.
+        for(int i=0;i<n;i++){centers[i]=Smooth(c,i);rights[i]=Smooth(r,i);}
+    }
+    static readonly int[] weights={1,8,28,56,70,56,28,8,1};
+    static Point3 Smooth(Point3[] a,int index){
+        float x=0,y=0,z=0;
+        for(int i=-4;i<=4;i++){var p=a[(index+i+a.Length)%a.Length];float w=weights[i+4]/256f;x+=p.x*w;y+=p.y*w;z+=p.z*w;}
+        return new Point3(x,y,z);
+    }
+    static float Cat(float a,float b,float c,float d,float t)=>b+.5f*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
+    Point3 Sample(Point3[] a,float d){
+        float f=track.wrap(d)/step;int n=a.Length,i=(int)f;if(i>=n){i=0;f=0;}
+        float u=f-i;var p=a[(i+n-1)%n];var q=a[i];var r=a[(i+1)%n];var s=a[(i+2)%n];
+        return new Point3(Cat(p.x,q.x,r.x,s.x,u),Cat(p.y,q.y,r.y,s.y,u),Cat(p.z,q.z,r.z,s.z,u));
+    }
+    public Point3 Point(float d,float lane){
+        var p=Sample(centers,d);var right=Sample(rights,d);
+        float m=Math.Max(.0001f,(float)Math.Sqrt(right.x*right.x+right.z*right.z));
+        return new Point3(p.x+right.x/m*lane,p.y,p.z+right.z/m*lane);
+    }
+    public Point3 Position(float d,float lane,float speed,Point3 actual){
+        // Preserve exact marked grid/pit box placement and never cut more than
+        // 8 cm from the verified geometry, including kerbs.
+        var p=Point(d,lane);float dx=p.x-actual.x,dz=p.z-actual.z;
+        float len=(float)Math.Sqrt(dx*dx+dz*dz),g=Track.Smooth01(speed/6f)*Math.Min(1,.08f/Math.Max(.00001f,len));
+        return new Point3(actual.x+g*dx,actual.y,actual.z+g*dz);
+    }
+    Point3 Along(float d,float lane,float slope,float delta,float referenceWeight){
+        float l=lane+slope*delta;
+        if(referenceWeight>0)l+=referenceWeight*(track.preferredLane(d+delta)-track.preferredLane(d)-track.PreferredSlope(d)*delta);
+        return Point(d+delta,l);
+    }
+    public float Heading(float d,float lane,float slope,float speed,float referenceWeight){
+        float span=RaceSim.clamp(3.8f+speed*.042f,4.2f,7.8f);
+        return VehicleMotion.Heading(Along(d,lane,slope,-span,referenceWeight),Along(d,lane,slope,span,referenceWeight));
+    }
+    public float Curvature(float d,float lane,float slope,float speed,float referenceWeight){
+        float span=RaceSim.clamp(6.5f+speed*.045f,7f,11f);
+        var a=Along(d,lane,slope,-span,referenceWeight);var b=Point(d,lane);var c=Along(d,lane,slope,span,referenceWeight);
+        return VehicleMotion.SignedAngle(VehicleMotion.Heading(b,c)-VehicleMotion.Heading(a,b))/VehicleMotion.RadToDeg/
+            Math.Max(.2f,(VehicleMotion.HorizontalDistance(a,b)+VehicleMotion.HorizontalDistance(b,c))*.5f);
+    }
+    public static float SteeringWeight(Track t,float lane)=>t.HasKerbAtlas?1-Track.Smooth01((Math.Abs(lane)-t.width*.5f)/3.5f):0;
+    public static float SuspensionTarget(float residual,bool kerb){
+        // Single rigid upright with tyre compliance; prevent tiny atlas-height
+        // changes from making an independent front wheel bounce 5-7 cm.
+        float dead=.004f,bound=kerb?.035f:.018f;
+        return RaceSim.clamp(Math.Sign(residual)*Math.Max(0,Math.Abs(residual)-dead),-bound,bound);
+    }
+}
+/// <summary>Critically damped continuous state with explicit acceleration
+/// and rate bounds. Integrate fixed substeps even when render frames vary.</summary>
+public struct MotionSpring {
+    public float Value {get;private set;}
+    public float Rate {get;private set;}
+    public bool Ready {get;private set;}
+    public void Reset(float value){Value=value;Rate=0;Ready=true;}
+    public float Step(float target,float dt,float frequency,float maxRate,float maxAcceleration,bool angle=false){
+        if(!Ready){Reset(target);return Value;}
+        if(dt<=0)return Value;
+        int n=Math.Max(1,(int)Math.Ceiling(Math.Min(.5f,dt)*120));float h=Math.Min(.5f,dt)/n;
+        for(int i=0;i<n;i++){
+            float error=angle?VehicleMotion.SignedAngle(target-Value):target-Value;
+            // Acceleration of a critically damped second-order system.
+            float acceleration=RaceSim.clamp(frequency*frequency*error-2*frequency*Rate,-maxAcceleration,maxAcceleration);
+            float rate=RaceSim.clamp(Rate+acceleration*h,-maxRate,maxRate);
+            Value+=(Rate+rate)*.5f*h;Rate=rate;
+        }
+        if(angle)Value=VehicleMotion.WrapAngle(Value);
+        return Value;
+    }
+}
+}

@@ -105,6 +105,12 @@ public static class RaceStartupCheck {
                     Require(Vector3.Distance(before,w.spin.localPosition)<.0001f,"wheel rolls about displaced axle");
                     Require(Quaternion.Angle(w.spin.localRotation,Quaternion.AngleAxis(135,Vector3.right))<.02f,"independent wheel roll axis");
                     Require(Quaternion.Angle(w.steer.localRotation,Quaternion.AngleAxis(k<2?20:0,Vector3.up))<.02f,"independent steering axle");
+                    var hub=w.steer.localPosition;
+                    for(int angle=0;angle<=360;angle+=45){
+                        rig.SetWheelPose(k,k<2?-17:0,angle,0);
+                        Require(Vector3.Distance(w.mesh.position,w.spin.position)<.0001f&&Vector3.Distance(w.steer.localPosition,hub)<.0001f,"wheel hub drifts while rolling/steering");
+                    }
+
                     rig.SetWheelPose(k,0,0,0);
                 }
                 Require(rig.MirrorCount>0&&rig.lights.Count>=2&&rig.rearSecondary&&rig.rearAssembly,"missing source aero or safety lights");
