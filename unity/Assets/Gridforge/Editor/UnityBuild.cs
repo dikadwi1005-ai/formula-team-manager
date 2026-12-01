@@ -31,7 +31,7 @@ public static class UnityBuild {
         }
         File.WriteAllText(ResourceRoot+"/calendar.json",JsonUtility.ToJson(new CalendarData{venues=active}));
         foreach(string n in new[]{"season-2026.json","grid-tuning.json","bahrain-look.json"})File.Copy(source+"/data/"+n,ResourceRoot+"/"+n,true);
-        foreach(string n in new[]{"f226_active.glb","rb22_active.glb"})File.Copy(source+"/native/"+n,ResourceRoot+"/"+n,true);
+        foreach(string n in new[]{"f226_active.glb","rb22_active.glb","title-garage-069.jpg","title-team-069.jpg","title-race-069.jpg","title-wordmark-069.png"})File.Copy(source+"/native/"+n,ResourceRoot+"/"+n,true);
         foreach(var path in Directory.GetFiles(source+"/fonts","*.ttf"))File.Copy(path,ResourceRoot+"/"+Path.GetFileName(path),true);
         foreach(var path in Directory.GetFiles(source+"/surfaces","*-color.jpg"))File.Copy(path,ResourceRoot+"/"+Path.GetFileName(path),true);
         string authored=Path.Combine(source,"authored","bahrain");
@@ -59,12 +59,12 @@ public static class UnityBuild {
         go.AddComponent<Gridforge.UnityApp.Pitwall>();
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
-        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.8";
+        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.9";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.gridforge.pitwall.unity");
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.LandscapeLeft;PlayerSettings.allowedAutorotateToLandscapeLeft=true;PlayerSettings.allowedAutorotateToLandscapeRight=true;PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=68;
+        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=69;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3,GraphicsDeviceType.Vulkan});
         var standard=Shader.Find("Standard");if(!standard)throw new InvalidOperationException("Standard shader missing");
         var material=new Material(standard);
@@ -75,13 +75,16 @@ public static class UnityBuild {
         if(!AssetDatabase.LoadAssetAtPath<Material>(skyPath))AssetDatabase.CreateAsset(skyMaterial,skyPath);else UnityEngine.Object.DestroyImmediate(skyMaterial);
         var glassShader=Shader.Find("Gridforge/Menu Glass");if(!glassShader)throw new InvalidOperationException("Title glass shader missing");
         string glassPath=ResourceRoot+"/MenuGlass.mat";if(!AssetDatabase.LoadAssetAtPath<Material>(glassPath))AssetDatabase.CreateAsset(new Material(glassShader),glassPath);
+        var filmShader=Shader.Find("Gridforge/Title Film Composite");if(!filmShader)throw new InvalidOperationException("Title film composite shader missing");
+        string filmPath=ResourceRoot+"/TitleFilmComposite.mat";if(!AssetDatabase.LoadAssetAtPath<Material>(filmPath))AssetDatabase.CreateAsset(new Material(filmShader),filmPath);
+        foreach(string photo in new[]{"title-garage-069","title-team-069","title-race-069","title-wordmark-069"})if(!Resources.Load<Texture2D>("Gridforge/"+photo))throw new InvalidOperationException("Title art missing "+photo);
         AssetDatabase.SaveAssets();
         RaceStartupCheck.Validate(ResourceRoot);
         EditorSceneManager.SaveScene(scene,ScenePath);
     }
     public static void BuildAndroid(){
         Prepare();EditorUserBuildSettings.buildAppBundle=false;
-        string path="build/Android/Gridforge-Pitwall-Unity-0.6.8.apk";
+        string path="build/Android/Gridforge-Pitwall-Unity-0.6.9.apk";
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{ScenePath},locationPathName=path,target=BuildTarget.Android,options=BuildOptions.None});
         if(result.summary.result!=BuildResult.Succeeded)throw new Exception("Unity Android build failed: "+result.summary.result);

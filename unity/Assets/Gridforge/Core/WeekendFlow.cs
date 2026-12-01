@@ -68,7 +68,7 @@ public sealed class WeekendFlow {
         public int tyre=0,program=1,pace=1,laps,runLaps,runs;
         public float best=float.PositiveInfinity,last=float.PositiveInfinity,distance,wear=100;
         internal float hold,phaseElapsed,phaseTime,target,lapActual,pitBox;
-        public float renderDistance,previousRenderDistance,renderLane,previousRenderLane,renderSpeed;
+        public float renderDistance,previousRenderDistance,renderLane,previousRenderLane,renderSpeed,previousRenderSpeed,renderLaneVelocity,previousRenderLaneVelocity;
         internal bool box;
         internal Car(int id,bool player,bool active){this.id=id;this.player=player;phase=active?Phase.Garage:Phase.Eliminated;}
         public bool OnPitLane=>phase==Phase.PitOut||phase==Phase.PitIn;
@@ -123,7 +123,7 @@ public sealed class WeekendFlow {
             foreach(var other in cars)if(other.id!=c.id&&other.OnPitLane&&Math.Min(track.wrap(other.distance-start),track.wrap(start-other.distance))<7)return false;
             c.runs++;c.runLaps=0;c.box=false;c.wear=100;
             c.distance=start;c.renderDistance=c.previousRenderDistance=c.distance;
-            c.renderLane=c.previousRenderLane=track.pitOffset(c.distance);c.renderSpeed=0;
+            c.renderLane=c.previousRenderLane=track.pitOffset(c.distance);c.renderSpeed=c.previousRenderSpeed=c.renderLaneVelocity=c.previousRenderLaneVelocity=0;
             Begin(c,Phase.PitOut,Math.Max(1,(track.pitSpan-c.pitBox)/22.22f));return true;
         }
         public bool Box(int id){
@@ -220,7 +220,7 @@ public sealed class WeekendFlow {
                 Elapsed++;
                 // Bahrain normally stays dry. A deterministic wet scenario is enabled only at suitable venues.
                 Wetness=weekend.weather&&weekend.track.key!="bahrain"&&index==1?Math.Max(0,.35f*(float)Math.Sin(Math.PI*Math.Min(1,Elapsed/(float)duration))):0;
-                for(int i=0;i<cars.Length;i++){var c=cars[i];previousDistance[i]=c.distance;previousOnTrack[i]=c.OnTrack&&!c.OnPitLane;c.previousRenderDistance=c.renderDistance;c.previousRenderLane=c.renderLane;}
+                for(int i=0;i<cars.Length;i++){var c=cars[i];previousDistance[i]=c.distance;previousOnTrack[i]=c.OnTrack&&!c.OnPitLane;c.previousRenderDistance=c.renderDistance;c.previousRenderLane=c.renderLane;c.previousRenderSpeed=c.renderSpeed;c.previousRenderLaneVelocity=c.renderLaneVelocity;}
                 foreach(var c in cars){
                     bool before=c.OnTrack;float beforeDistance=c.distance;TickCar(c);
                     if(!c.OnTrack){c.renderSpeed=0;continue;}
@@ -246,6 +246,7 @@ public sealed class WeekendFlow {
                     target=RaceSim.clamp(target,-track.width*.5f+1.25f,track.width*.5f-1.25f);
                     c.renderLane=c.previousRenderLane+RaceSim.clamp(target-c.previousRenderLane,-2.2f,2.2f);
                 }
+                foreach(var c in cars)c.renderLaneVelocity=c.OnTrack?c.renderLane-c.previousRenderLane:0;
                 if(Remaining==0&&cars.All(c=>!c.OnTrack&&c.phase!=Phase.Garage))Finished=true;
             }
         }

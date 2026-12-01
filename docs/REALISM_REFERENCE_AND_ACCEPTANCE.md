@@ -36,3 +36,6 @@ No changes to career save schema or existing 24-venue calendar. No purchase or l
 
 ## 0.6.8 update
 See [title cinematic and 3D timed session notes](MENU_AND_SESSION_068.md). Shared 3D rendering is implemented, with 237 local managed assertions passing. Unity rendering and Android build must be verified by CI and device testing; no visual screenshot or FPS claim yet.
+
+## 0.6.9 update
+See [title and vehicle motion correction](MENU_MOTION_069.md). User-reported blink, steering and motion defects are being addressed in the shared 3D renderer across all sessions. The original title concept now has a dedicated garage/driver still, corresponding title cards and original glass UI instead of relying only on a generic stage render. 250 managed assertions pass locally. Device rendering is not yet verified. Previous realism gaps remain open.

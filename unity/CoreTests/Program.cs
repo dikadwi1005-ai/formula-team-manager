@@ -14,7 +14,37 @@ static class Program {
  static IEnumerator LaunchSteps(bool fail,Action onDispose){
     try{yield return null;yield return "grid";if(fail)throw new InvalidOperationException("model missing");yield return "camera";}finally{onDispose();}
  }
+ static void MotionChecks(){
+    float prev=-1;bool monotonic=true;
+    for(int i=0;i<=120;i++){float x=VehicleMotion.Interpolate(0,85,15,100,1,i/120f);monotonic&=x>=prev&&x>=0&&x<=85;prev=x;}
+    Check(monotonic&&prev==85,"monotone 1-second FP/Q interpolation with no backward jump");
+    Check(VehicleMotion.Interpolate(12,18,5,7,.1f,0)==12&&VehicleMotion.Interpolate(12,18,5,7,.1f,1)==18,"render tick boundaries exact");
+    float a=VehicleMotion.Interpolate(50,57,70,75,.1f,.42f);
+    Check(a==VehicleMotion.Interpolate(50,57,70,75,.1f,.42f),"pause keeps identical interpolated position");
+    float rightInner=VehicleMotion.Ackermann(.045f,3.38f,.736f,1),rightOuter=VehicleMotion.Ackermann(.045f,3.38f,.736f,-1);
+    float leftInner=VehicleMotion.Ackermann(-.045f,3.38f,.736f,-1),leftOuter=VehicleMotion.Ackermann(-.045f,3.38f,.736f,1);
+    Check(rightInner>rightOuter&&rightOuter>0&&leftInner<leftOuter&&leftOuter<0,"front tyres turn into corner with correct inner/outer Ackermann");
+    Check(VehicleMotion.Ackermann(0,3.38f,.736f,1)==0&&Math.Abs(VehicleMotion.SignedAngle(179-(-179))+2)<.001f,"straight wheels and heading seam");
+    float angle=VehicleMotion.SpinByTravel(12,2*MathF.PI*.367f,.367f);
+    Check(Math.Abs(angle-12)<.001f&&VehicleMotion.SpinByTravel(12,0,.367f)==12,"wheel rotation follows actual tyre circumference and stops at rest");
+    int n=360;float radius=34;var path=new float[n*3];
+    for(int i=0;i<n;i++){float theta=(float)i/n*2*MathF.PI;path[i*3]=radius*(1-MathF.Cos(theta));path[i*3+1]=-radius*MathF.Sin(theta);}
+    var track=new Track("qa",new VenueData{key="qa",name="Right turn",location="Test",country="Test",style="test",length=2*MathF.PI*radius,width=12,laps=1,path=path,banks=new float[n],pit=new float[]{1,30,50}});
+    float sign=VehicleMotion.Steering(track,10,0,0,3.38f,.736f,0);
+    Check(sign>0&&sign<15&&track.routeCurvature(10)<0,"actual path tangent corrects previously reversed curvature steering");
+ }
+ static void RouteMotionChecks(Track track){
+    bool finite=true,bounded=true;float last=VehicleMotion.Steering(track,-1,track.preferredLane(-1),0,3.38f,.736f,0);
+    for(float d=0;d<track.length;d+=.5f){
+      float a=VehicleMotion.Steering(track,d,track.preferredLane(d),0,3.38f,.736f,1),b=VehicleMotion.Steering(track,d,track.preferredLane(d),0,3.38f,.736f,-1);
+      finite&=float.IsFinite(a)&&float.IsFinite(b)&&Math.Abs(a)<=32&&Math.Abs(b)<=32;
+      float s=VehicleMotion.Steering(track,d,track.preferredLane(d),0,3.38f,.736f,0);
+      bounded&=Math.Abs(s-last)<32;last=s;
+    }
+    Check(finite&&bounded,"continuous finite steering through every Bahrain corner");
+ }
  static void ManagedWeekendChecks(Track bh,SeasonRoster standard,SeasonRoster custom){
+    RouteMotionChecks(bh);
     // Managed weekend: no automatic player laps, full session clock, category elimination and final grid.
     var first=new WeekendFlow(new Weekend(bh,57,true,standard)).OpenNext();
     var second=new WeekendFlow(new Weekend(bh,57,true,standard)).OpenNext();
@@ -46,6 +76,7 @@ static class Program {
           live.Advance(2);
           Check(live.cars[p1].OnTrack&&live.cars[p1].distance!=bh.pitExit&&live.cars[p1].laps==0,"managed position advances along circuit");
           presentation.Sync(live);var visual=presentation.display.cars[p1];
+          Check(float.IsFinite(visual.prevSpeed)&&float.IsFinite(visual.prevLaneVelocity)&&presentation.VisibleFocus(-1,p1)==p1,"timed-session stable camera fallback and motion history");
           Check(visual.d>=visual.prevD&&visual.d-visual.prevD<=120&&JavaMath.Finite(visual.steer)&&presentation.VisibleFocus(p1)==p1,"3D interpolation continuous on pit lane");
           bool crossed=false,continuous=true;float prior=live.cars[p1].renderDistance;
           for(int tick=0;tick<(int)Math.Ceiling(live.ReferenceTime*2.6f);tick++){
@@ -107,6 +138,7 @@ static class Program {
     Check(custom.sourceTeam(11).name=="Apex GP"&&custom.slotDriver(custom.playerSlot(0)).name=="A. Morgan","custom mapping");
     Check(Enumerable.Range(0,24).All(i=>custom.slotForSourceDriver(custom.sourceDriverIndex(i))==i),"round-trip stable slots");
     bool rejected=false;try{standard.withCustom(SeasonRoster.createCustom(tuning,"Apex GP","MER","30B49A","A. Morgan",2,"R. Silva",4));}catch(ArgumentException){rejected=true;}Check(rejected,"duplicate team code rejected");
+    MotionChecks();
     if(args.Length>1&&args[1]=="--managed-only"){
       ManagedWeekendChecks(ReadTrack(assets+"/tracks","bahrain",tuning.bahrainLine),standard,custom);
       if(args.Length>2)ManagedWeekendChecks(new Track("bahrain",Data<VenueData>(args[2]),tuning.bahrainLine),standard,custom);

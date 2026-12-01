@@ -28,7 +28,7 @@ The older unused `assets/formula.glb`, `assets/formula_high.glb` and related mat
 
 ## Other assets
 
-- Barlow Regular and Barlow Condensed SemiBold: The Barlow Project Authors; [Google Fonts](https://github.com/google/fonts/tree/main/ofl/barlow), SIL OFL 1.1, full notice in `assets/fonts/OFL.txt`.
+- Barlow Regular, Medium, SemiBold, BoldItalic and Barlow Condensed SemiBold: The Barlow Project Authors; [Google Fonts](https://github.com/google/fonts/tree/main/ofl/barlow), SIL OFL 1.1, full notice in `assets/fonts/OFL.txt`.
 - Kenney [Starter Kit Racing](https://github.com/KenneyNL/Starter-Kit-Racing) engine audio and older CC0 scene props.
 - Dimitrios Savva / Poly Haven [Clean Asphalt](https://polyhaven.com/a/clean_asphalt); Charlotte Baglioni / Poly Haven [Leafy Grass](https://polyhaven.com/a/leafy_grass); Greg Zaal and Jarod Guest [Kloppenheim 03 Pure Sky](https://polyhaven.com/a/kloppenheim_03_puresky); Rico Cilliers [Tree Small 02](https://polyhaven.com/a/tree_small_02), CC0. Photographic textures compressed for mobile.
 
@@ -44,3 +44,5 @@ The new engine uses the existing independently licensed 2026 models. `assets/nat
 
 ### Bahrain 0.6.6 mapped service access
 The independently authored circuit remains the same Peter Collings / Free Art License source. Additional road strips use the existing `mapdetail.track` ODbL 1.0 database (© OpenStreetMap contributors), aligned, filtered, projected onto the model's terrain and rendered with the author's existing unmarked sandy asphalt texture. See `docs/BAHRAIN_ACCESS_066.md` for exact source/geometry checks and approximation limits.
+
+- v0.6.9 original title composition: AI-generated garage/driver still and independently generated car/race crops, original Gridforge wordmark; not copied F1 Manager assets. Original vector controls and geographic track schematic rendered in Unity.

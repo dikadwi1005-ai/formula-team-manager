@@ -19,6 +19,9 @@ public static class RaceStartupCheck {
         Require(Resources.Load<Material>("Gridforge/RoadMaterial")!=null,"runtime road material missing");
         Require(Resources.Load<Material>("Gridforge/BahrainSky")!=null,"runtime Bahrain sky missing");
         Require(Resources.Load<Material>("Gridforge/MenuGlass")!=null,"title glass material missing");
+        Require(Resources.Load<Material>("Gridforge/TitleFilmComposite")!=null,"title film composite missing");
+        foreach(string art in new[]{"title-garage-069","title-team-069","title-race-069","title-wordmark-069"})Require(Resources.Load<Texture2D>("Gridforge/"+art)!=null,"title art missing "+art);
+        Require(Resources.Load<Font>("Gridforge/Barlow-Medium")&&Resources.Load<Font>("Gridforge/Barlow-SemiBold"),"title fonts missing");
         for(int i=0;i<MenuCinematic.ShotCount;i++){
             MenuCinematic.Shot(i,0,out var start,out var target,out var fov);
             MenuCinematic.Shot(i,1,out var end,out var endTarget,out var endFov);
@@ -77,6 +80,20 @@ public static class RaceStartupCheck {
                 Require(gate.Ready&&world.Ready&&world.SpawnedCars==roster.carCount(),"incomplete grid");
             }
             Require(yields>=roster.carCount(),"non-staged grid creation");
+            for(int i=0;i<roster.carCount();i++){
+                var rig=world.Rig(i);Require(rig!=null&&rig.root&&rig.root.GetComponentsInChildren<Renderer>(true).Length>4,"car renderers missing");
+                Require(rig.wheels.Length==4&&rig.wheelbase>1.8f,"invalid wheel geometry");
+                for(int k=0;k<4;k++){
+                    var w=rig.wheels[k];Require(w.mesh.parent==w.spin&&w.spin.parent==w.steer&&w.steer.parent==rig.root,"wheel hierarchy disconnected");
+                    var before=w.spin.localPosition;
+                    rig.SetWheelPose(k,20,135,0);
+                    Require(Vector3.Distance(before,w.spin.localPosition)<.0001f,"wheel rolls about displaced axle");
+                    Require(Quaternion.Angle(w.spin.localRotation,Quaternion.AngleAxis(135,Vector3.right))<.02f,"independent wheel roll axis");
+                    Require(Quaternion.Angle(w.steer.localRotation,Quaternion.AngleAxis(k<2?20:0,Vector3.up))<.02f,"independent steering axle");
+                    rig.SetWheelPose(k,0,0,0);
+                }
+            }
+            Debug.Log("PASS actual imported wheel rigs and independent steering/rolling pivots for "+roster.carCount()+" cars");
             Require(!camera.enabled,"camera enabled before commit");
             if(track.key=="bahrain"){
                 Require(world.BahrainVisualActive&&world.AuthoredPavementSlots>0&&camera.clearFlags==CameraClearFlags.Skybox&&camera.GetComponent<Skybox>().material,"Bahrain source-material/weather/sky not active");
@@ -93,7 +110,7 @@ public static class RaceStartupCheck {
             // Verify real RaceWorld instances can render timed-session cars and then be reused for the race.
             var timedWeekend=new Weekend(track,12,wet,roster);
             var timed=new WeekendFlow(timedWeekend).OpenNext();var projection=new SessionPresentation(timedWeekend);
-            world.BindSimulation(projection.display);world.SetDaylight(timed.IsDaylight);
+            world.BindSimulation(projection.display,1);world.SetDaylight(timed.IsDaylight);
             projection.Sync(timed);for(int i=0;i<projection.visible.Length;i++)world.SetCarVisible(i,projection.visible[i]);
             world.Focus(-1);world.UpdateWorld(1);Require(world.VisibleCars==0,"garage cars visible on circuit");
             int player=roster.playerSlot(0);Require(timed.Release(player),"timed pit release failed");timed.Advance(3);projection.Sync(timed);

@@ -11,7 +11,7 @@ public sealed class RaceSim {
     public sealed class Car {
         public readonly int id;
         public float d,prevD,lane,prevLane,speed,wear=100,temp=83,fuel,energy=80,quality,skill,aggression,lapStart,last,best,finish,wing,spin,steer,laneLock,targetLane,stopTime,sectorStart;
-        public float laneVelocity,prevLaneVelocity,prevSpin,prevWing,prevSteer;
+        public float laneVelocity,prevLaneVelocity,prevSpin,prevWing,prevSteer,prevSpeed;
         public float gapAhead=999, gapLeader, interval, pitDuration,startFuel,confidence=.72f,condition=100,pitCrewFactor=1,coolingBonus=0;public int fault=0;
         public int attackMode=1,defendMode=1;public bool avoidKerbs=false,cleanAir=false;
         public readonly int[] tyreStock={4,3,2,4,3};
@@ -103,7 +103,7 @@ public sealed class RaceSim {
         wetness=move(wetness,wetTarget,dt*.0018f);trackTemp=34-wetness*12;control.update(this);
         int prevLeader=order[0];
         var line=track.racingLine;var cfg=line?.tuning;
-        foreach(Car c in cars){pos[c.id]=c.prevD=c.d;lane[c.id]=c.prevLane=c.lane;vel[c.id]=c.speed;c.prevLaneVelocity=c.laneVelocity;c.prevSpin=c.spin;c.prevWing=c.wing;c.prevSteer=c.steer;}
+        foreach(Car c in cars){pos[c.id]=c.prevD=c.d;lane[c.id]=c.prevLane=c.lane;vel[c.id]=c.prevSpeed=c.speed;c.prevLaneVelocity=c.laneVelocity;c.prevSpin=c.spin;c.prevWing=c.wing;c.prevSteer=c.steer;}
         foreach(Car c in cars){
             if(c.finish>0)continue;
             int i=c.id;float p=track.wrap(c.d),gap=track.length,rear=track.length;int ahead=-1,behind=-1;
@@ -196,8 +196,8 @@ public sealed class RaceSim {
             if(restricted&&ahead>=0&&gap<25)target=Math.Min(target,Math.Max(0,vel[ahead]+(gap-7)*.28f));
             c.lane=nextLane;c.speed=move(c.speed,target,dt*(target>c.speed?(time<6?9:7.8f):19));
             c.d+=c.speed*dt;
-            c.steer=move(c.steer,clamp(track.routeCurvature(cfg!=null?c.d:p)*250,-24,24),dt*65);
-            c.spin=(c.spin+c.speed*dt/0.34f*57.29578f)%360;
+            c.steer=move(c.steer,VehicleMotion.Steering(track,c.d,c.lane,c.laneVelocity/Math.Max(12,c.speed),3.4f,.74f,0),dt*65);
+            c.spin=VehicleMotion.SpinByTravel(c.spin,c.d-c.prevD,.367f);
             float fraction=c.speed*dt/track.length;
             c.fuel=Math.Max(0,c.fuel-fraction*fuelPerLap*(.91f+c.fuelMode*.09f)*(1+(c.pace-2)*.026f));
             c.wear=Math.Max(0,c.wear-rate(c.tyre)*fraction*(1+(c.pace-2)*.16f+(c.attackMode-1)*.06f-(c.avoidKerbs?.045f:0)+Math.Max(0,c.temp-100)*.012f+(wetness>.23&&c.tyre<3?.6f:0)));

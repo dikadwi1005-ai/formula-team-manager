@@ -11,6 +11,6 @@ public sealed class MenuGlassGraphic : Graphic {
         Add(vh,new Vector2(r.xMax,r.yMin),new Vector2(b.x,a.y),new Vector2(1,0));
         vh.AddTriangle(0,1,2);vh.AddTriangle(2,3,0);
     }
-    void Add(VertexHelper vh,Vector2 p,Vector2 uv,Vector2 local){var v=UIVertex.simpleVert;v.position=p;v.color=color;v.uv0=uv;v.uv1=local;vh.AddVert(v);}
+    void Add(VertexHelper vh,Vector2 p,Vector2 uv,Vector2 local){var v=UIVertex.simpleVert;v.position=p;v.color=color;v.uv0=uv;v.uv1=local;v.uv2=rectTransform.rect.size;vh.AddVert(v);}
 }
 }

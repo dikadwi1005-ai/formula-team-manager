@@ -26,14 +26,14 @@ public sealed class FormationLap {
         float spread=1+2.4f*envelope;
         for(int p=0;p<race.order.Length;p++){
             var c=race.cars[race.order[p]];
-            c.prevD=c.d;c.prevLane=c.lane;c.prevLaneVelocity=c.laneVelocity;c.prevSpin=c.spin;c.prevSteer=c.steer;c.prevWing=c.wing;
+            c.prevD=c.d;c.prevLane=c.lane;c.prevSpeed=c.speed;c.prevLaneVelocity=c.laneVelocity;c.prevSpin=c.spin;c.prevSteer=c.steer;c.prevWing=c.wing;
             c.d=Progress+gridDistance[p]*spread;
             float straightness=RaceSim.clamp(1-Math.Abs(t.routeCurvature(c.d))/.006f,0,1);
             float weave=.68f*envelope*straightness*(float)Math.Sin(c.d*.045f+p*.28f);
             c.lane=RaceSim.clamp(gridLane[p]*(1-envelope)+t.preferredLane(c.d)*envelope+weave,-t.width*.5f+1.3f,t.width*.5f-1.3f);
             c.speed=Math.Max(0,(c.d-c.prevD)/dt);c.laneVelocity=(c.lane-c.prevLane)/dt;
-            c.spin=(c.spin+(c.d-c.prevD)/.34f*57.29578f)%360;
-            c.steer=RaceSim.clamp(t.routeCurvature(c.d)*245+c.laneVelocity*.8f,-25,25);
+            c.spin=VehicleMotion.SpinByTravel(c.spin,c.d-c.prevD,.367f);
+            c.steer=VehicleMotion.Steering(t,c.d,c.lane,c.laneVelocity/Math.Max(12,c.speed),3.4f,.74f,0);
             c.wing=0;c.boost=false;c.battle=false;
             c.temp=83+10*envelope;
         }
@@ -42,7 +42,7 @@ public sealed class FormationLap {
             // Return the unwrapped positions to their exact race-grid coordinates without counting a scored lap.
             for(int p=0;p<race.order.Length;p++){
                 var c=race.cars[race.order[p]];c.d=c.prevD=gridDistance[p];c.lane=c.prevLane=gridLane[p];
-                c.speed=c.laneVelocity=c.prevLaneVelocity=c.steer=c.prevSteer=0;c.temp=86;c.prevSpin=c.spin;
+                c.speed=c.prevSpeed=c.laneVelocity=c.prevLaneVelocity=c.steer=c.prevSteer=0;c.temp=86;c.prevSpin=c.spin;
             }
             race.radio="Formation complete — grid ready";
         }
