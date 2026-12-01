@@ -131,19 +131,40 @@ public static class UnityBuild {
         Prepare();EditorUserBuildSettings.buildAppBundle=false;
         string path="build/Android/Gridforge-Pitwall-Unity-0.6.18.apk";
         Directory.CreateDirectory(Path.GetDirectoryName(path));
-        string keyFile=null;
         try{
-            string encoded=Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_BASE64"),password=Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_PASS");
-            if(!string.IsNullOrEmpty(encoded)&&!string.IsNullOrEmpty(password)){
-                keyFile=Path.Combine(Path.GetTempPath(),"gridforge-"+Guid.NewGuid().ToString("N")+".keystore");
-                File.WriteAllBytes(keyFile,Convert.FromBase64String(encoded));
-                PlayerSettings.Android.useCustomKeystore=true;PlayerSettings.Android.keystoreName=keyFile;
-                PlayerSettings.Android.keystorePass=password;PlayerSettings.Android.keyaliasName="gridforge";PlayerSettings.Android.keyaliasPass=password;
-                Debug.Log("Building with configured persistent signing key");
+            // GameCI decodes androidKeystoreBase64 into the Unity project root before starting the Editor.
+            // Use that exact file instead of a second copy in the container's temporary directory.
+            string encoded=Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_BASE64");
+            string password=Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_PASS");
+            string keyName=Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_NAME");
+            string alias=Environment.GetEnvironmentVariable("ANDROID_KEYALIAS_NAME");
+            string aliasPassword=Environment.GetEnvironmentVariable("ANDROID_KEYALIAS_PASS");
+            bool signingRequested=new[]{encoded,password,keyName,alias,aliasPassword}.Any(v=>!string.IsNullOrEmpty(v));
+            if(signingRequested){
+                if(new[]{encoded,password,keyName,alias,aliasPassword}.Any(string.IsNullOrEmpty))
+                    throw new InvalidOperationException("Incomplete persistent APK signing configuration");
+                if(keyName!=Path.GetFileName(keyName)||alias!="gridforge")
+                    throw new InvalidOperationException("Unexpected persistent APK keystore name or alias");
+                string projectRoot=Path.GetFullPath(Path.Combine(Application.dataPath,".."));
+                string keyFile=Path.Combine(projectRoot,keyName);
+                if(!File.Exists(keyFile)||new FileInfo(keyFile).Length==0)
+                    throw new FileNotFoundException("GameCI did not prepare the configured project keystore");
+                if(!File.ReadAllBytes(keyFile).SequenceEqual(Convert.FromBase64String(encoded)))
+                    throw new InvalidOperationException("Prepared project keystore does not match the configured signing secret");
+                PlayerSettings.Android.useCustomKeystore=true;
+                PlayerSettings.Android.keystoreName=keyFile;
+                PlayerSettings.Android.keystorePass=password;
+                PlayerSettings.Android.keyaliasName=alias;
+                PlayerSettings.Android.keyaliasPass=aliasPassword;
+                // Unity normalizes a keystore inside the project to a project-relative path.
+                string configured=PlayerSettings.Android.keystoreName;
+                if(string.IsNullOrEmpty(configured)||!File.Exists(Path.GetFullPath(Path.Combine(projectRoot,configured))))
+                    throw new InvalidOperationException("Unity did not resolve the configured project keystore");
+                Debug.Log("PASS persistent signing: GameCI project keystore is present, matches the secret, and resolves in Unity");
             }else{PlayerSettings.Android.useCustomKeystore=false;Debug.LogWarning("Test APK only: no persistent signing key");}
             var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{ScenePath},locationPathName=path,target=BuildTarget.Android,options=BuildOptions.None});
             if(result.summary.result!=BuildResult.Succeeded)throw new Exception("Unity Android build failed: "+result.summary.result);
-        }finally{PlayerSettings.Android.keystorePass="";PlayerSettings.Android.keyaliasPass="";if(keyFile!=null&&File.Exists(keyFile))File.Delete(keyFile);}
+        }finally{PlayerSettings.Android.keystorePass="";PlayerSettings.Android.keyaliasPass="";}
     }
 }
 }
