@@ -9,7 +9,7 @@ public static class TrafficClearance {
         if(p0||p1)return Math.Abs(l0-l1);
         return Math.Abs((l0-t.preferredLane(d0))-(l1-t.preferredLane(d1)));
     }
-    public static bool Active(RaceSim.Car c)=>c.finish<=0||(c.lap>0&&!c.cooldownDone);
+    public static bool Active(RaceSim.Car c)=>!c.retired&&(c.finish<=0||(c.lap>0&&!c.cooldownDone));
     // Convert the real bumper gap into station units; inside line at a hairpin is much
     // shorter than the centreline. A 9m station gap can be <5m physically.
     public static float StationGap(Track t,float d,float lane){

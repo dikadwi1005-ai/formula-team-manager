@@ -408,6 +408,41 @@ static class Program {
       managedRace.tick(.1f);Check(managedRace.time>0&&managedRace.order.Distinct().Count()==field.carCount(),"race starts only after formation "+field.carCount());
     }
  }
+ static void RracingChecks(string assets,GridTuning tuning,SeasonRoster roster){
+    Check(RaceDynamics.Faults.Length==33&&RaceDynamics.Faults.Select(x=>x.name).Distinct().Count()==33&&RaceDynamics.Faults.GroupBy(x=>x.system).All(g=>g.Count()==11),"33 independent mechanical diagnostic conditions");
+    Check(RaceDynamics.Faults.Count(x=>x.terminal)==12&&RaceDynamics.Fault(0)==null,"recoverable and terminal mechanical classification");
+    Check(RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.Low)<RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.Medium)&&RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.Medium)<RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.High)&&RaceDynamics.Wake(2,0,1,DirtyAirLevel.High)==0,"dirty air preset and gap response");
+    var catalog=Data<SoundPackCatalog>(assets+"/data/soundpack-2026.json");catalog.Validate();
+    Check(catalog.samples.Length==685&&catalog.samples.Select(x=>x.profile).Distinct().Count()==8,"eight recorded profiles and all 685 indexed files");
+    Check(catalog.samples.Count(x=>x.category=="unclassified")==12&&SoundPackRouting.Profile("team-red-bull-racing")!=SoundPackRouting.Profile("team-racing-bulls")&&SoundPackRouting.Profile("team-mclaren")=="mclaren","no invented classification of ambiguous samples; distinct team recordings");
+    foreach(var name in TrackRaceProfile.ExpandedVenues){
+        var track=ReadTrack(assets+"/tracks",name,tuning.bahrainLine);
+        Check(track.racingLine!=null&&track.racingLine.Count>500&&track.racingLine.lineCurvatureEnergy<=track.racingLine.centerCurvatureEnergy,"independent smooth trajectory "+name);
+        bool legal=true;
+        for(float d=0;d<track.length;d+=4){
+            float lane=track.preferredLane(d),v=track.speed(d);
+            legal &= float.IsFinite(lane)&&Math.Abs(lane)<=track.LaneLimit(d,lane)+.001f&&float.IsFinite(v)&&v>0f&&v<=tuning.bahrainLine.straightSpeed+.001f;
+        }
+        Check(legal,"bounded lane and speed profile "+name);
+    }
+    var t=ReadTrack(assets+"/tracks","bahrain",tuning.bahrainLine);
+    var race=new RaceSim(t,12,1,1,true,2026,roster);
+    var model=race.dynamics;var c=race.cars[0];
+    model.Mechanical=MechanicalLevel.Low;float low=model.FaultChance(90,2,0,57,22);
+    model.Mechanical=MechanicalLevel.VeryHigh;Check(model.FaultChance(90,2,0,57,22)>low,"four mechanical probability presets");
+    c.temp=73;for(int n=0;n<200;n++)model.UpdateTyres(c,.1f,.008f,0,0,35);
+    Check(c.graining>0&&c.blistering==0,"cold tyre graining");c.temp=117;
+    for(int n=0;n<200;n++)model.UpdateTyres(c,.1f,.008f,0,0,35);
+    Check(c.blistering>0,"hot tyre blistering");
+    c.lockup=1;float flat=c.flatSpot;model.UpdateTyres(c,1,.01f,0,0,35);
+    Check(c.flatSpot>flat&&model.Grip(c,0)<1,"flat spot affects grip");
+    model.AdvanceSurface(500,22,0);float dry=model.Rubber;model.AdvanceSurface(500,22,1);
+    Check(dry>0&&model.Rubber<dry,"rubber builds then washes away");
+    race.Retire(c,"diagnostic failure");
+    Check(c.retired&&race.finished==1&&c.finish>0&&!TrafficClearance.Active(c),"terminal fault DNF counted once and removed from traffic");
+    race.Retire(c,"second call");Check(race.finished==1,"duplicate retirement prevented");
+    race.control.RedFlag(race,"test suspension");Check(race.control.flag==RaceControl.RED&&race.control.SpeedCap(80)==0,"race control red flag speed hold");
+ }
  static void Main(string[] args){
     string assets=Path.GetFullPath(args.Length>0?args[0]:"assets");
     var look=Data<BahrainLook>(assets+"/data/bahrain-look.json");look.Validate();
@@ -440,7 +475,8 @@ static class Program {
     }
     Check(ChassisCatalog.Required.Select(ChassisCatalog.MarkingModel).Distinct().Count()==5,"unchanged base tyres reuse exactly five fitted atlas families");
     Check(ChassisCatalog.ForTeam(custom.sourceTeam(11).id)==ChassisCatalog.Custom,"custom team visual chassis");
-    MotionChecks();LayoutChecks();
+    if(args.Length>1&&args[1]=="--rracing-only"){RracingChecks(assets,tuning,standard);Console.WriteLine("TOTAL PASS "+count);return;}
+    MotionChecks();LayoutChecks();RracingChecks(assets,tuning,standard);
     if(args.Length>2&&args[1]=="--drive-only"){
       var authored=new Track("bahrain",Data<VenueData>(args[2]),tuning.bahrainLine);
       if(authored.HasKerbAtlas)KerbAndMotionChecks(authored,standard);
@@ -518,8 +554,8 @@ static class Program {
     Check(braking&&accelerating,"Bahrain acceleration/braking envelope");
     var seamA=bh.lanePoint(-.01f,bh.preferredLane(-.01f));var seamB=bh.lanePoint(.01f,bh.preferredLane(.01f));
     Check(Math.Sqrt(Math.Pow(seamA.x-seamB.x,2)+Math.Pow(seamA.z-seamB.z,2))<.05,"Bahrain positional seam");
-    var other=ReadTrack(assets+"/tracks",calendar.First(v=>v.key!="bahrain").key,cfg);
-    Check(other.racingLine==null,"Bahrain-only rollout");
+    var other=ReadTrack(assets+"/tracks","monza",cfg);
+    Check(other.racingLine!=null,"Monza geometry rollout alongside Bahrain");
     foreach(var roster in new[]{standard,custom})foreach(bool wet in new[]{false,true}){
       var a=new RaceSim(bh,12,1,1,wet,42,roster);var b=new RaceSim(bh,12,1,1,wet,42,roster);bool valid=true,lanesMoved=false,boost=false,wetSeen=false;
       a.cars[roster.playerSlot(0)].energyMode=2;b.cars[roster.playerSlot(0)].energyMode=2;

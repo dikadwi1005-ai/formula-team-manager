@@ -40,7 +40,7 @@ public sealed class Track {
         speedProfile=new float[n];curvature=new float[n];float ds=length/n;
         for(int i=0;i<n;i++){var a=path[(i+n-2)%n];var b=path[i];var c=path[(i+2)%n];float ax=b.x-a.x,az=b.z-a.z,bx=c.x-b.x,bz=c.z-b.z;curvature[i]=(float)Math.Atan2(ax*bz-az*bx,ax*bx+az*bz)/(2*ds);speedProfile[i]=Math.Min(94f,(float)Math.Sqrt(24f/Math.Max(.0025f,Math.Abs(curvature[i]))));}
         for(int q=0;q<2;q++)for(int i=n-1;i>=0;i--)speedProfile[i]=Math.Min(speedProfile[i],(float)Math.Sqrt(speedProfile[(i+1)%n]*speedProfile[(i+1)%n]+30f*ds));
-        if(key=="bahrain"&&lineTuning!=null)racingLine=new RacingLine(this,lineTuning);
+        if(lineTuning!=null&&TrackRaceProfile.ExpandedVenues.Contains(key))racingLine=new RacingLine(this,key=="bahrain"?lineTuning:lineTuning.ForVenue(width));
     }
     public float wrap(float d){float r=d%length;return r<0?r+length:r;}
     private float index(float d)=>wrap(d)/length*n;

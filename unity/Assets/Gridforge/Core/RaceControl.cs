@@ -5,7 +5,7 @@ namespace Gridforge.Core {
 /** Lightweight race director: local yellow zones, virtual safety car, and an
  * event history. No real-world telemetry or official race-control software. */
 public sealed class RaceControl {
-    public static readonly int GREEN=0,YELLOW=1,VSC=2;
+    public static readonly int GREEN=0,YELLOW=1,VSC=2,SAFETY_CAR=3,RED=4;
     public sealed class Event {
         public readonly float time;public readonly int lap,car;public readonly string type,text;
         public Event(float time,int lap,int car,string type,string text){this.time=time;this.lap=lap;this.car=car;this.type=type;this.text=text;}
@@ -49,6 +49,7 @@ public sealed class RaceControl {
         if(victim==null)return;
         bool serious=random.nextFloat()<.35f+r.wetness*.35f;
         deploy(r,victim.id,serious);
+        if(serious&&victim.incident==4&&r.wetness>.65f)RedFlag(r,"Heavy rain and contact: race suspended for recovery");
         next+=Math.Max(2.3f,r.laps*(.25f+random.nextFloat()*.18f));
     }
     void Begin(RaceSim r,RaceSim.Car c,int kind,float target){
@@ -79,17 +80,27 @@ public sealed class RaceControl {
         float target=kind==1?r.track.ClampLane(a.d,a.lane+side*.6f):
             side*(r.track.HasKerbAtlas?r.track.width*.5f+1.6f:r.track.LaneLimit(a.d,side)-.2f);
         Begin(r,a,kind,target);
-        if(contact!=null)Begin(r,contact,4,r.track.ClampLane(contact.d,contact.lane-side*.55f));
+        if(contact!=null){Begin(r,contact,4,r.track.ClampLane(contact.d,contact.lane-side*.55f));a.penaltySeconds+=5;log(r,a.id,"PENALTY",r.driverName(a.id)+" / +5s causing contact");}
         flag=serious?VSC:YELLOW;until=r.time+(serious?32+random.nextFloat()*15:13+random.nextFloat()*8);
         log(r,car,serious?"VSC":"YELLOW",r.driverName(car)+(serious?" needs recovery; virtual safety car deployed":" incident; local yellow flags"));
     }
     public bool restricted(RaceSim r,RaceSim.Car a){
-        if(flag==VSC)return true;
+        if(flag==VSC||flag==SAFETY_CAR||flag==RED)return true;
         if(flag==GREEN)return false;
         float gap=r.track.wrap(zone-r.track.wrap(a.d));return gap<220||gap>r.track.length-55;
     }
+    public void MechanicalRecovery(RaceSim r,RaceSim.Car c){
+        if(flag!=GREEN)return;zone=r.track.wrap(c.d);
+        bool full=random.nextFloat()<.34f;
+        flag=full?SAFETY_CAR:VSC;until=r.time+(full?68:38);
+        log(r,c.id,full?"SC":"VSC",full?"Safety car neutralisation for stranded car":"Virtual safety car while car is recovered");
+    }
+    public void RedFlag(RaceSim r,string reason){
+        flag=RED;until=r.time+35;log(r,-1,"RED FLAG",reason);
+    }
+    public float SpeedCap(float ordinary)=>flag==RED?0:flag==SAFETY_CAR?Math.Min(35,ordinary*.64f):ordinary*(flag==VSC?.62f:.73f);
     public float remaining(RaceSim r){return Math.Max(0,until-r.time);}
-    public string label(){return flag==VSC?"VIRTUAL SAFETY CAR":flag==YELLOW?"LOCAL YELLOW":"GREEN FLAG";}
+    public string label(){return flag==RED?"RED FLAG":flag==SAFETY_CAR?"SAFETY CAR":flag==VSC?"VIRTUAL SAFETY CAR":flag==YELLOW?"LOCAL YELLOW":"GREEN FLAG";}
 }
 
 }

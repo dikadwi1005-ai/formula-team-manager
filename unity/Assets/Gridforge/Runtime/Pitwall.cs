@@ -209,6 +209,7 @@ public sealed partial class Pitwall : MonoBehaviour {
     }
     RaceSim CreateRaceSimulation(){
         var sim=new RaceSim(track,weekend.laps,weekend.drivers[0].compound[0],weekend.drivers[1].compound[0],rain,27+venue+(careerRace?career.year*31+career.round*11:0),roster);
+        sim.dynamics.DirtyAir=(DirtyAirLevel)Mathf.Clamp(PlayerPrefs.GetInt("dirtyAirPreset",1),0,2);sim.dynamics.Mechanical=(MechanicalLevel)Mathf.Clamp(PlayerPrefs.GetInt("mechanicalPreset",1),0,3);
         weekend.apply(sim);
         if(careerRace)foreach(var car in sim.cars){int source=roster.sourceTeamIndex(car.id/2);if(sim.isPlayer(car.id)){car.quality+=career.paceGain();car.coolingBonus=career.parts[3]*1.8f;car.pitCrewFactor=1-career.facilities[2]*.035f;}else car.quality+=career.rivalGain(source);}
         return sim;
@@ -411,10 +412,10 @@ public sealed partial class Pitwall : MonoBehaviour {
     void FinishAndRecordRace(){
         if(race==null||recorded)return;recorded=true;speed=0;
         if(world)world.FreezePresentation();cam.enabled=false;
-        if(careerRace&&!saveLocked){int[] order=race.order.Select(id=>roster.sourceDriverIndex(id)).ToArray();bool[] classified=new bool[roster.carCount()];foreach(var c in race.cars)classified[roster.sourceDriverIndex(c.id)]=c.finish>0;if(career.record(career.round,order,classified))Save();}
+        if(careerRace&&!saveLocked){int[] order=race.order.Select(id=>roster.sourceDriverIndex(id)).ToArray();bool[] classified=new bool[roster.carCount()];foreach(var c in race.cars)classified[roster.sourceDriverIndex(c.id)]=c.finish>0&&!c.retired;if(career.record(career.round,order,classified))Save();}
         Results();
     }
-    void Results(){NewPage("FINAL CLASSIFICATION",track.name+"  /  CHEQUERED FLAG");for(int i=0;i<race.order.Length;i++){var c=race.cars[race.order[i]];float x=24+i/12*786,y=106+i%12*54;Block(screen,x,y,766,49,race.isPlayer(c.id)?Panel2:Panel);Label(screen,(i+1).ToString("00")+"   "+race.driverName(c.id),x+12,y,465,49,23,White);Label(screen,c.stops+" stops  /  "+c.best.ToString("0.000")+" best",x+475,y,275,49,20,Muted,TextAnchor.MiddleRight);}Btn(screen,"RETURN TO HQ",960,790,616,82,()=>{EndWorld();HQ();},true);}
+    void Results(){NewPage("FINAL CLASSIFICATION",track.name+"  /  CHEQUERED FLAG");for(int i=0;i<race.order.Length;i++){var c=race.cars[race.order[i]];float x=24+i/12*786,y=106+i%12*54;Block(screen,x,y,766,49,race.isPlayer(c.id)?Panel2:Panel);Label(screen,(i+1).ToString("00")+"   "+race.driverName(c.id),x+12,y,465,49,23,White);Label(screen,c.retired?"DNF":c.stops+" stops  /  "+c.best.ToString("0.000")+" best",x+475,y,275,49,20,Muted,TextAnchor.MiddleRight);}Btn(screen,"RETURN TO HQ",960,790,616,82,()=>{EndWorld();HQ();},true);}
     void EndWorld(){DestroySessionWorld();race=null;formation=null;lightTime=-1;introTime=-1;if(world){world.FreezePresentation();world.gameObject.SetActive(false);Destroy(world.gameObject);}world=null;cam.enabled=false;}
     void Standings(){NewPage("CHAMPIONSHIP",career.year+"  /  "+career.round+" ROUNDS");var a=career.driverOrder();for(int i=0;i<a.Length;i++){int id=a[i];float x=24+i/12*786,y=106+i%12*54;Block(screen,x,y,766,49,id/2==team?Panel2:Panel);Label(screen,(i+1).ToString("00")+"   "+roster.sourceDriver(id).name,x+12,y,475,49,23,White);Label(screen,career.driverPoints[id]+" pts",x+485,y,265,49,22,Muted,TextAnchor.MiddleRight);}Btn(screen,"BACK",24,790,300,80,HQ);}
     void Development(){NewPage("DEVELOPMENT","Design and manufacturing");for(int i=0;i<Career.PARTS.Length;i++){int k=i;float y=120+i*135;Label(screen,Career.PARTS[i]+"    LEVEL "+career.parts[i]+"   /   "+career.cost(i).ToString("0.0")+" M",28,y,1030,90,31,White);Btn(screen,"COMMISSION",1090,y,480,90,()=>{if(career.design(k))Save();Development();});}Label(screen,career.news,28,690,1500,64,23,Muted);Btn(screen,"HQ",28,790,300,80,HQ);}
@@ -433,7 +434,9 @@ public sealed partial class Pitwall : MonoBehaviour {
         Block(screen,798,348,774,328,Panel);Label(screen,"GAME & RELEASE CHANNEL",820,360,730,48,26,White);
         Label(screen,"Version "+Application.version+"   /   "+(ChannelConnected()?"Private channel connected":"Private channel not connected"),820,417,730,53,23,Muted);
         Btn(screen,"ONLINE UPDATE   ›",820,486,730,70,UpdateSettings,true);
-        Btn(screen,"CREDITS   ›",820,572,730,63,TitleCredits);
+        Btn(screen,"SOUND PACK   ›",820,572,355,63,SoundPackSettings);
+        Btn(screen,"CREDITS   ›",1190,572,360,63,TitleCredits);
+        Btn(screen,"RACE REALISM   ›",820,690,730,65,RealismSettings);
         Btn(screen,"BACK",28,790,300,80,settingsReturn??(Action)HQ);
     }
 }

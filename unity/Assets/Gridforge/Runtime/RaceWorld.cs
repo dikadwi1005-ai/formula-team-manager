@@ -5,7 +5,7 @@ using Gridforge.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
 namespace Gridforge.UnityApp {
-public sealed class RaceWorld : MonoBehaviour {
+public sealed partial class RaceWorld : MonoBehaviour {
     RaceSim race;Track track;Camera cam;Light sun,carFill;Transform root;
     Transform[] cars;VehicleRig[] rigs;Point3[] lastVisualPosition;float[] visualRack;float[] lastVisualDistance;bool[] hasVisualPosition;readonly Vector3[] contacts=new Vector3[4];readonly float[] contactStations=new float[4],contactLanes=new float[4];float[] visualYaw,visualPitch,visualRoll,visualHeave,visualSlope,visualReference;VisualRoadMotion visualRoad;MotionSpring[] pitchMotion,rollMotion,heaveMotion,slopeMotion;MotionSpring[,] suspensionMotion;int lastPoseFrame=-1;Camera rearMirrorCamera;RenderTexture rearMirrorTexture;int mirrorFocus=-1;float nextMirror;float[,] visualSuspension;int shotIndex=int.MinValue;Vector3 shotPosition;float shotAge,visibilityCheck;
     Material road,grass,white,red,runoff,barrier;readonly List<Mesh> meshes=new List<Mesh>();readonly List<Material> materials=new List<Material>();
@@ -102,13 +102,16 @@ public sealed class RaceWorld : MonoBehaviour {
         for(int s=-1;s<=1;s+=2){
             Strip("Run-off",0,track.length,s*w,s*(w+3.3f),-.03f,runoff,false);
             Strip("Edge",0,track.length,s*(w-.20f),s*(w-.05f),.065f,white,false);
-            Strip("Kerb white",0,track.length,s*w,s*(w+.85f),.095f,white,false);
-            Strip("Kerb red",0,track.length,s*w,s*(w+.85f),.101f,red,false,true);
+            BuildCornerKerbs(s,w);
             Strip("Guard rail",0,track.length,s*(w+3.3f),s*(w+3.45f),.55f,barrier,false);yield return null;
         }
         Strip("Pit road",track.pitEntry,track.pitSpan,-3.2f,3.2f,.075f,road,true);
+        Strip("Pit entry boundary",track.pitEntry,Math.Min(90,track.pitSpan*.25f),-3.1f,-2.96f,.093f,white,true);
+        float exitMark=Math.Min(125,track.pitSpan*.35f);
+        Strip("Pit exit blend line",track.pitEntry+track.pitSpan-exitMark,exitMark,2.96f,3.10f,.093f,white,true);
         for(int i=0;i<r.cars.Length;i++){float d=track.GridDistance(r.roster.tuning,i),l=track.GridLane(r.roster.tuning,i);Strip("Grid mark",d-2.8f,.26f,l-1.15f,l+1.15f,.09f,white,false);}
         for(int i=0;i<r.roster.teamCount();i++){float d=track.pitEntry+track.PitBox(r.roster.tuning,i,r.roster.teamCount());Strip("Pit box",d-2,.25f,-1.18f,1.18f,.09f,white,true);}
+        BuildGeographicScenery();
         }
         yield return null;
         InitCars();
@@ -252,7 +255,7 @@ public sealed class RaceWorld : MonoBehaviour {
     void PoseCar(int id,float alpha,float dt){
         var c=race.cars[id];var rig=rigs[id];
         float DistanceAt(float a)=>VehicleMotion.Interpolate(c.prevD,c.d,c.prevSpeed,c.speed,snapshotDuration,a);
-        float targetWeight=track.HasKerbAtlas&&c.followReference&&c.pit<2?VisualRoadMotion.SteeringWeight(track,VehicleMotion.Lerp(c.prevLane,c.lane,alpha)):0;
+        float targetWeight=track.racingLine!=null&&c.followReference&&c.pit<2?VisualRoadMotion.SteeringWeight(track,VehicleMotion.Lerp(c.prevLane,c.lane,alpha)):0;
         visualReference[id]=hasVisualPosition[id]?Mathf.Lerp(visualReference[id],targetWeight,1-Mathf.Exp(-dt*12)):targetWeight;
         float weight=visualReference[id];
         float LaneAt(float a,float station){
@@ -465,8 +468,8 @@ public sealed class RaceWorld : MonoBehaviour {
         // Do not layer a second pre-recorded pass-by over the moving spatial engines.
         for(int i=0;i<cars.Length;i++){
             var state=race.cars[i];float proximity=Vector3.Distance(cam.transform.position,cars[i].position);
-            if(state.pit==3&&previousAudioPit[i]!=3)engineAudio.PitGun(proximity);
-            if(state.hazardUntil>race.time&&state.hazardUntil>previousHazard[i])engineAudio.TyreLock(proximity);
+            if(state.pit==4&&previousAudioPit[i]==3)engineAudio.Event(i,"tyre_rolling",proximity);
+            if(state.hazardUntil>race.time&&state.hazardUntil>previousHazard[i])engineAudio.Event(i,state.incident==4?"bodywork":(i==focus&&BroadcastHudLayout.IsOnboard(cameraMode)?"skid_int":"skid_ext"),proximity);
             previousAudioPit[i]=state.pit;previousHazard[i]=state.hazardUntil;
             int ix=Array.IndexOf(audioNearest,i);if(ix<0){engineAudio.MuteCar(i);continue;}
             var r=race.cars[i];Vector3 delta=cars[i].position-cam.transform.position;

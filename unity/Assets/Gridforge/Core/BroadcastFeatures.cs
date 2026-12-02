@@ -21,7 +21,7 @@ namespace Gridforge.Core {
         }
         public static string RaceTiming(RaceSim race,int rank,TowerMetric metric,bool formation){
             var c=race.cars[race.order[rank]];var leader=race.cars[race.order[0]];
-            if(formation)return RaceSim.TYRES[c.tyre].ToUpperInvariant();
+            if(formation)return RaceSim.TYRES[c.tyre].ToUpperInvariant();if(c.retired)return "DNF";
             if(metric==TowerMetric.GridDelta){int delta=c.gridPosition-rank-1;return delta>0?"+"+delta.ToString(CultureInfo.InvariantCulture):delta.ToString(CultureInfo.InvariantCulture);}
             if(metric==TowerMetric.TyreAge)return Math.Max(0,c.lap-c.stintLap[Math.Max(0,Math.Min(c.stints-1,c.stintLap.Length-1))])+" L";
             if(c.pit>=2)return "PIT";
@@ -70,7 +70,7 @@ namespace Gridforge.Core {
             RaceControl.Event priority=null;
             for(int i=begin;i<list.Count;i++){
                 var e=list[i];last=e;
-                if(e.type=="GREEN"||e.type=="VSC"||e.type=="YELLOW"||e.type=="WEATHER"||e.type=="LEAD"||e.type=="FAULT"||(e.type=="PIT STOP"&&e.car>=0))priority=e;
+                if(e.type=="GREEN"||e.type=="VSC"||e.type=="SC"||e.type=="RED FLAG"||e.type=="DNF"||e.type=="PENALTY"||e.type=="PIT ERROR"||e.type=="YELLOW"||e.type=="WEATHER"||e.type=="LEAD"||e.type=="FAULT"||(e.type=="PIT STOP"&&e.car>=0))priority=e;
             }
             if(race.complete&&!finished){finished=true;return race.driverName(race.order[0])+" takes the win.";}
             int fast=BroadcastHudLayout.FastestDriver(race);
