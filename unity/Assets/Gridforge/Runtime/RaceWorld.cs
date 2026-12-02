@@ -477,24 +477,28 @@ public sealed partial class RaceWorld : MonoBehaviour {
         UpdateEngineAudio(timeScale);
         UpdateMirror(dt);snap=false;
     }
-    readonly int[] audioNearest=new int[4];readonly float[] audioDistances=new float[4];
+    readonly int[] audioNearest={-1,-1,-1};readonly float[] audioDistances=new float[3],audioScores=new float[3];float nextAudioUpdate;
     public void SetLaunchAudio(bool value){launchAudio=value;if(engineAudio)engineAudio.SetLaunch(value);}
     void UpdateEngineAudio(float timeScale){
         if(!engineAudio)return;
         bool enabled=PlayerPrefs.GetInt("engineAudio",1)==1;
-        if(!enabled||timeScale<=0){engineAudio.Silence();return;}
+        if(!enabled||timeScale<=0||timeScale>2){engineAudio.Silence();return;}
+        if(Time.unscaledTime<nextAudioUpdate)return;nextAudioUpdate=Time.unscaledTime+1f/18f;
         if(previousAudioPit==null||previousAudioPit.Length!=cars.Length){previousAudioPit=new int[cars.Length];previousHazard=new float[cars.Length];previousAudioFault=new int[cars.Length];previousPuncture=new bool[cars.Length];previousStopTime=new float[cars.Length];}
         engineAudio.SetAmbience(cameraMode==0||cameraMode==3,launchAudio,timeScale);
-        for(int j=0;j<audioNearest.Length;j++){audioNearest[j]=-1;audioDistances[j]=float.PositiveInfinity;}
+        int lastNear1=audioNearest[1],lastNear2=audioNearest[2];
+        for(int j=0;j<audioNearest.Length;j++){audioNearest[j]=-1;audioDistances[j]=audioScores[j]=float.PositiveInfinity;}
         audioNearest[0]=focus;audioDistances[0]=Vector3.Distance(cam.transform.position,cars[focus].position);
         for(int i=0;i<cars.Length;i++){
             if(i==focus||!cars[i].gameObject.activeSelf)continue;
-            float d=Vector3.Distance(cam.transform.position,cars[i].position);if(d>160)continue;
-            for(int j=1;j<audioNearest.Length;j++)if(d<audioDistances[j]){for(int k=audioNearest.Length-1;k>j;k--){audioNearest[k]=audioNearest[k-1];audioDistances[k]=audioDistances[k-1];}audioNearest[j]=i;audioDistances[j]=d;break;}
+            float d=Vector3.Distance(cam.transform.position,cars[i].position);if(d>95)continue;
+            float score=d*((i==lastNear1||i==lastNear2)?.83f:1f);
+            for(int j=1;j<audioNearest.Length;j++)if(score<audioScores[j]){for(int k=audioNearest.Length-1;k>j;k--){audioNearest[k]=audioNearest[k-1];audioDistances[k]=audioDistances[k-1];audioScores[k]=audioScores[k-1];}audioNearest[j]=i;audioDistances[j]=d;audioScores[j]=score;break;}
         }
+        engineAudio.BeginFrame(audioNearest);
         // Do not layer a second pre-recorded pass-by over the moving spatial engines.
-        for(int i=0;i<cars.Length;i++){
-            var state=race.cars[i];float proximity=Vector3.Distance(cam.transform.position,cars[i].position);
+        for(int j=0;j<cars.Length;j++){
+            int i=(focus+j)%cars.Length;var state=race.cars[i];float proximity=Vector3.Distance(cam.transform.position,cars[i].position);
             if(state.pit==3&&(previousAudioPit[i]!=3||previousStopTime[i]>state.pitDuration*.48f&&state.stopTime<=state.pitDuration*.48f))engineAudio.PitGun(proximity);
             previousStopTime[i]=state.stopTime;
             int ix=Array.IndexOf(audioNearest,i);if(ix<0){engineAudio.MuteCar(i);previousAudioPit[i]=state.pit;previousHazard[i]=state.hazardUntil;previousAudioFault[i]=state.fault;previousPuncture[i]=state.punctured;continue;}
@@ -503,9 +507,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
             float radial=delta.sqrMagnitude>1?Vector3.Dot(cars[i].forward*r.speed-listenerVelocity,delta.normalized):0;
             float pan=delta.sqrMagnitude>1?Vector3.Dot(cam.transform.right,delta.normalized):0;
             bool formationRev=race.time==0&&FormationLap.DepartureRev(race.presentationTime,race.rank(i)-1,r.speed);
-            engineAudio.SetCar(i,race.roster.slotTeam(i/2).id,r.speed,r.prevSpeed,snapshotDuration,audioDistances[ix],pan,radial,i==focus,BroadcastHudLayout.IsOnboard(cameraMode),cameraMode==0,cars[i].gameObject.activeSelf&&!r.retired,enabled,timeScale,formationRev,r.pit>=2);
-            var surface=SoundPackRouting.Surface(track,state.d,state.lane,state.pit);
-            engineAudio.SetSurface(i,surface,state.speed,proximity);
+            engineAudio.SetCar(i,race.roster.slotTeam(i/2).id,r.redPresentation?r.redSpeed:r.speed,r.redPresentation?r.prevRedSpeed:r.prevSpeed,snapshotDuration,audioDistances[ix],pan,radial,i==focus,BroadcastHudLayout.IsOnboard(cameraMode),cameraMode==0,cars[i].gameObject.activeSelf&&!r.retired,enabled,timeScale,formationRev,r.pit>=2);
             if(state.pit==4&&previousAudioPit[i]==3)engineAudio.Event(i,"tyre_rolling",proximity);
             if(state.hazardUntil>race.time&&state.hazardUntil>previousHazard[i])engineAudio.Event(i,(state.incident==4||state.wallImpact)?"bodywork":(i==focus&&BroadcastHudLayout.IsOnboard(cameraMode)?"skid_int":"skid_ext"),proximity);
             if(state.punctured&&!previousPuncture[i])engineAudio.DamageEvent(i,"puncture",proximity);
@@ -514,6 +516,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
             if(state.fault!=previousAudioFault[i]&&fault!=null&&fault.system==FaultSystem.Gearbox)engineAudio.DamageEvent(i,"gear_grind",proximity);
             previousAudioPit[i]=state.pit;previousHazard[i]=state.hazardUntil;previousAudioFault[i]=state.fault;previousPuncture[i]=state.punctured;
         }
+        engineAudio.EndFrame();
     }
     void UpdateMirror(float dt){
         if(!Application.isPlaying||focus<0||focus>=rigs.Length)return;

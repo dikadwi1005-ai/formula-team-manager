@@ -37,7 +37,7 @@ public static class UnityBuild {
             if(!File.Exists(file))throw new FileNotFoundException("Missing prepared geographic scenery",file);
             File.Copy(file,ResourceRoot+"/Scenery/"+venue+".json",true);
         }
-        foreach(string n in new[]{"season-2026.json","grid-tuning.json","bahrain-look.json","soundpack-2026.json"})File.Copy(source+"/data/"+n,ResourceRoot+"/"+n,true);
+        foreach(string n in new[]{"season-2026.json","grid-tuning.json","bahrain-look.json","soundpack-2026.json","soundpack-mobile.json"})File.Copy(source+"/data/"+n,ResourceRoot+"/"+n,true);
         string authored=Path.Combine(source,"authored","bahrain");string rigged=Path.Combine(authored,"rigged");
         File.Copy(Path.Combine(rigged,"wheel-markings.json"),ResourceRoot+"/wheel-markings.json",true);
         File.Copy(Path.Combine(rigged,"number-placement.json"),ResourceRoot+"/number-placement.json",true);

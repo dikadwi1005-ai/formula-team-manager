@@ -419,6 +419,15 @@ static class Program {
     Check(RaceDynamics.Faults.Count(x=>x.terminal)==12&&RaceDynamics.Fault(0)==null,"recoverable and terminal mechanical classification");
     Check(RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.Low)<RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.Medium)&&RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.Medium)<RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.High)&&RaceDynamics.Wake(2,0,1,DirtyAirLevel.High)==0,"dirty air preset and gap response");
     var catalog=Data<SoundPackCatalog>(assets+"/data/soundpack-2026.json");catalog.Validate();
+    var mobile=Data<MobileSoundCatalog>(assets+"/data/soundpack-mobile.json");mobile.Validate();
+    Check(mobile.samples.Length==89&&mobile.samples.All(x=>x.channels==1&&x.seconds<=1.6f)&&mobile.samples.Sum(x=>x.bytes)<4500000,"bounded mobile PCM source recordings");
+    Check(mobile.samples.Where(x=>x.profile!="shared").All(x=>x.rpm>2600&&x.anchor>0)&&mobile.samples.Select(x=>x.path).Distinct().Count()==89,"measured source loop anchors and distinct paths");
+    Check(MobileEngineMix.Cars==3&&MobileEngineMix.MaxCache==24&&MobileEngineMix.MaxQueue==6,"fixed mobile audio voice/decode bounds");
+    Check(MobileEngineMix.Anchor(7950,30,false,false,"low")=="low"&&MobileEngineMix.Anchor(8200,30,false,false,"low")=="mid"&&MobileEngineMix.Anchor(7450,30,false,false,"mid")=="mid","RPM hysteresis prevents rapidly switching engine loops");
+    Check(MobileEngineMix.Anchor(11500,60,false,false,"mid")=="high"&&MobileEngineMix.Anchor(8500,60,false,true,"high")=="coast"&&MobileEngineMix.Anchor(4200,0,false,false,"coast")=="idle","idle, high and deceleration have separate recorded anchors");
+    Check(MobileEngineMix.Gain(0,true,true)+2*MobileEngineMix.Gain(0,false,false)+.26f<=1.10f&&MobileEngineMix.Gain(60,false,false)<.02f,"focus mix and distant field headroom");
+    Check(MobileEngineMix.Pitch(9500,9500,1)==1f&&MobileEngineMix.Pitch(12000,4000,1)<=1.38f,"measured pitch and bounded playback rate");
+
     Check(catalog.events.Length==36&&catalog.events.Any(e=>e.path=="common/screw"&&e.status=="recorded auxiliary")&&catalog.events.Any(e=>e.path=="surfaces/gravel"&&e.status=="shared recording"),"36 event routing catalogue with honest provenance");
     Check(catalog.samples.Length==685&&catalog.samples.Select(x=>x.profile).Distinct().Count()==8,"eight recorded profiles and all 685 indexed files");
     Check(catalog.samples.Count(x=>x.category=="unclassified")==12&&SoundPackRouting.Profile("team-red-bull-racing")!=SoundPackRouting.Profile("team-racing-bulls")&&SoundPackRouting.Profile("team-mclaren")=="mclaren","no invented classification of ambiguous samples; distinct team recordings");

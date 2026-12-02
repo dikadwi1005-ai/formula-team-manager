@@ -13,17 +13,17 @@ public sealed partial class Pitwall {
     void SoundPackSettings(){
         NewPage("RACE SOUND PACK","RECORDED 2026 SAMPLES");
         Block(screen,28,110,1544,535,Panel);
-        Label(screen,"8 VEHICLE AUDIO PROFILES  /  685 RECORDED CLIPS",55,134,1490,52,30,White);
-        soundPackStatus=Label(screen,SoundPackInstall.Ready?"SOUND PACK INSTALLED":"SOUND PACK NOT INSTALLED",55,201,1490,58,29,SoundPackInstall.Ready?Color.green:Muted);
-        Label(screen,"Choose GRIDFORGE-2026-Sound-Pack-OGG.zip from your downloaded files.\n\nEach sample is checked against the original converted recording.\nThe archive is installed once and works offline.",55,278,1490,180,24,White);
+        Label(screen,"8 ENGINE PROFILES  /  89 MOBILE RECORDINGS",55,134,1490,52,30,White);
+        soundPackStatus=Label(screen,SoundPackInstall.Ready?"MOBILE SOUND PACK INSTALLED":SoundPackInstall.LegacyReady?"LEGACY PACK PRESERVED — INSTALL MOBILE PACK":"MOBILE SOUND PACK NOT INSTALLED",55,201,1490,58,29,SoundPackInstall.Ready?Color.green:Muted);
+        Label(screen,"Choose GRIDFORGE-Mobile-Sound-Pack-v2.zip.\n\nShort measured PCM loops and trimmed recorded effects for mobile.\nThe original full archive is preserved and no longer decoded during races.",55,278,1490,180,24,White);
         Btn(screen,"IMPORT SOUND PACK ZIP",55,507,1490,88,()=>{if(!soundPackBusy)StartCoroutine(ImportSoundPack());},true);
-        Btn(screen,"BROWSE 685 RECORDINGS",55,615,1490,65,()=>{if(!soundPackBusy&&SoundPackInstall.Ready)SoundPackBrowser();});
+        Btn(screen,"BROWSE 89 MOBILE RECORDINGS",55,615,1490,65,()=>{if(!soundPackBusy&&SoundPackInstall.Ready)SoundPackBrowser();});
         Btn(screen,"EVENT ROUTING  /  36 EVENTS",55,690,1490,65,()=>{if(!soundPackBusy)SoundEvents();});
         Btn(screen,"BACK",28,790,300,80,()=>{if(!soundPackBusy)Settings();});
     }
     void SoundEvents(){
-        StopAudition();NewPage("SOUND EVENT ROUTING","36 SOURCE EVENT PATHS — STATUS & RECORDING PROVENANCE");
-        var events=SoundPackInstall.Catalog().events;const int pageSize=8;int pages=(events.Length+pageSize-1)/pageSize;
+        StopAudition();NewPage("SOUND EVENT ROUTING","36 ORIGINAL EVENT PATHS — AUDIT, NOT LIVE MOBILE ROUTING");
+        var events=SoundPackInstall.OriginalCatalog().events;const int pageSize=8;int pages=(events.Length+pageSize-1)/pageSize;
         eventPage=Mathf.Clamp(eventPage,0,pages-1);
         for(int j=0;j<pageSize;j++){
             int i=eventPage*pageSize+j;if(i>=events.Length)break;
@@ -43,15 +43,15 @@ public sealed partial class Pitwall {
         if(auditionClip){Destroy(auditionClip);auditionClip=null;}
     }
     void SoundPackBrowser(){
-        StopAudition();NewPage("SAMPLE LIBRARY","ACTUAL CONVERTED RECORDINGS");
-        var catalog=SoundPackInstall.Catalog();string profile=SoundPackCatalog.Profiles[audioProfile];var clips=catalog.samples.Where(x=>x.profile==profile).ToArray();
-        int pages=Mathf.CeilToInt(clips.Length/9f);audioPage=Mathf.Clamp(audioPage,0,pages-1);
+        StopAudition();NewPage("SAMPLE LIBRARY","SHORT SOURCE-DERIVED RECORDINGS");
+        var catalog=SoundPackInstall.Catalog();string profile=audioProfile==SoundPackCatalog.Profiles.Length?"shared":SoundPackCatalog.Profiles[audioProfile];var clips=catalog.samples.Where(x=>x.profile==profile).ToArray();
+        int pages=Mathf.Max(1,Mathf.CeilToInt(clips.Length/9f));audioPage=Mathf.Clamp(audioPage,0,pages-1);
         Label(screen,profile.ToUpperInvariant()+"  /  "+clips.Length+" SAMPLES",40,100,1100,60,32,White);
-        Btn(screen,"PROFILE  ›",1200,100,362,65,()=>{audioProfile=(audioProfile+1)%SoundPackCatalog.Profiles.Length;audioPage=0;SoundPackBrowser();});
+        Btn(screen,"PROFILE  ›",1200,100,362,65,()=>{audioProfile=(audioProfile+1)%(SoundPackCatalog.Profiles.Length+1);audioPage=0;SoundPackBrowser();});
         for(int k=0;k<9&&audioPage*9+k<clips.Length;k++){
             var item=clips[audioPage*9+k];float y=179+k*63;
             Block(screen,28,y,1544,56,Panel);Label(screen,item.name,45,y,420,56,21,White);
-            Label(screen,item.category+"  /  "+item.view,475,y,625,56,18,Muted);
+            Label(screen,item.category+"  /  "+item.view+(item.rpm>0?" / "+item.anchor+" RPM band":""),475,y,625,56,18,Muted);
             Label(screen,item.seconds.ToString("0.0")+"s",1110,y,200,56,21,White);
             Btn(screen,"PLAY",1320,y+3,240,50,()=>{StopAudition();auditionLoad=StartCoroutine(Audition(item));});
         }
@@ -62,7 +62,7 @@ public sealed partial class Pitwall {
     }
     IEnumerator Audition(SoundSample item){
         if(!auditionSource){auditionSource=gameObject.AddComponent<AudioSource>();auditionSource.playOnAwake=false;auditionSource.spatialBlend=0;}
-        using(var req=UnityWebRequestMultimedia.GetAudioClip(new Uri(Path.Combine(SoundPackInstall.Root,item.path)).AbsoluteUri,AudioType.OGGVORBIS)){
+        using(var req=UnityWebRequestMultimedia.GetAudioClip(new Uri(Path.Combine(SoundPackInstall.Root,item.path)).AbsoluteUri,AudioType.WAV)){
             yield return req.SendWebRequest();
             if(req.result==UnityWebRequest.Result.Success){auditionClip=DownloadHandlerAudioClip.GetContent(req);auditionSource.clip=auditionClip;auditionSource.pitch=1;auditionSource.volume=.85f;auditionSource.Play();}
         }
@@ -99,13 +99,13 @@ public sealed partial class Pitwall {
         selected=SoundPackInstall.Inbox;
         #endif
         if(string.IsNullOrEmpty(selected)||!File.Exists(selected)){soundPackBusy=false;yield break;}
-        if(soundPackStatus)soundPackStatus.text="VERIFYING ALL 685 RECORDINGS…";
+        if(soundPackStatus)soundPackStatus.text="VERIFYING MOBILE RECORDINGS…";
         System.Threading.Tasks.Task task=null;
         try{task=SoundPackInstall.Install(selected);}catch(Exception ex){if(soundPackStatus)soundPackStatus.text="IMPORT FAILED: "+ex.Message;}
         if(task==null){soundPackBusy=false;yield break;}
-        while(!task.IsCompleted)yield return null;
+        while(!task.IsCompleted){if(soundPackStatus)soundPackStatus.text="INSTALLING "+SoundPackInstall.InstalledCount+" / "+MobileSoundCatalog.ExpectedSamples+" RECORDINGS";yield return new WaitForSecondsRealtime(.12f);}
         if(task.IsFaulted){if(soundPackStatus)soundPackStatus.text="IMPORT FAILED: "+task.Exception.GetBaseException().Message;}
-        else {if(soundPackStatus){soundPackStatus.text="INSTALLED / ALL 685 RECORDINGS VERIFIED";soundPackStatus.color=Color.green;}if(selected==SoundPackInstall.Inbox){try{File.Delete(selected);}catch(IOException){}}}
+        else {if(soundPackStatus){soundPackStatus.text="MOBILE SOUND PACK INSTALLED / 89 VERIFIED";soundPackStatus.color=Color.green;}if(selected==SoundPackInstall.Inbox){try{File.Delete(selected);}catch(IOException){}}}
         soundPackBusy=false;
     }
 }
