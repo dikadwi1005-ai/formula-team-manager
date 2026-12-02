@@ -66,7 +66,8 @@ public static class TrafficClearance {
         if(c.pit>=2||c.incident!=0)return c.prevLane;
         // Re-evaluate the reference at the reserved station instead of clipping
         // its lateral component a second time. Independent yielding remains bounded.
-        return t.ClampLane(d,c.prevLane+t.preferredLane(d)-t.preferredLane(c.prevD));
+        float aim=t.ClampLane(d,c.prevLane+t.preferredLane(d)-t.preferredLane(c.prevD));
+        return t.AuthoredSurface?aim:c.prevLane+RaceSim.clamp(aim-c.prevLane,-dt*5f,dt*5f);
     }
     static void Set(RaceSim.Car c,float d,float l,float dt){
         c.d=d;c.lane=l;c.speed=Math.Min(c.speed,Math.Max(0,(d-c.prevD)/dt));c.laneVelocity=(l-c.prevLane)/dt;
