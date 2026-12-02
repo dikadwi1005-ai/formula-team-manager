@@ -21,7 +21,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
     public void PreviewCamera(string team,int mode,CameraCalibration c){cameraCalibration.Preview(team,mode,c);if(team==FocusedTeam&&mode==CameraMode)snap=true;}
     public void SaveCameraCalibration(string team,int mode)=>cameraCalibration.Save(team,mode);
     readonly OrbitView orbit=new OrbitView();const int CameraObstacleLayer=29;
-    PitServiceVisual pitService;EngineAudio engineAudio;bool launchAudio;int[] previousAudioPit;float[] previousHazard;int focus,cameraMode;bool snap=true,daylight;float snapshotDuration=.05f;
+    PitServiceVisual pitService;EngineAudio engineAudio;bool launchAudio;int[] previousAudioPit,previousAudioFault;bool[] previousPuncture;float[] previousHazard;int focus,cameraMode;bool snap=true,daylight;float snapshotDuration=.05f;
     public int SpawnedCars { get; private set; }
     public int VisibleCars { get { int n=0;if(cars!=null)foreach(var c in cars)if(c&&c.gameObject.activeSelf)n++;return n; } }
     public bool Ready { get; private set; }
@@ -135,7 +135,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
     public void SetCarVisible(int id,bool visible){if(cars!=null&&id>=0&&id<cars.Length&&cars[id]&&cars[id].gameObject.activeSelf!=visible){cars[id].gameObject.SetActive(visible);hasVisualPosition[id]=false;}}
     public void BindSimulation(RaceSim replacement,float snapshotSeconds=.05f){
         if(!Ready||replacement.track!=track||replacement.cars.Length!=cars.Length||replacement.roster!=race.roster)throw new InvalidOperationException("Cannot reuse incompatible world");
-        race=replacement;previousAudioPit=null;previousHazard=null;snapshotDuration=snapshotSeconds;focus=replacement.roster.playerSlot(0);snap=true;shotIndex=int.MinValue;SetDaylight(false);Array.Clear(hasVisualPosition,0,hasVisualPosition.Length);
+        race=replacement;previousAudioPit=null;previousHazard=null;previousAudioFault=null;previousPuncture=null;snapshotDuration=snapshotSeconds;focus=replacement.roster.playerSlot(0);snap=true;shotIndex=int.MinValue;SetDaylight(false);Array.Clear(hasVisualPosition,0,hasVisualPosition.Length);
         for(int i=0;i<cars.Length;i++)SetCarVisible(i,true);
         UpdateWorld(1);
     }
@@ -456,7 +456,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
         if(!engineAudio)return;
         bool enabled=PlayerPrefs.GetInt("engineAudio",1)==1;
         if(!enabled||timeScale<=0){engineAudio.Silence();return;}
-        if(previousAudioPit==null||previousAudioPit.Length!=cars.Length){previousAudioPit=new int[cars.Length];previousHazard=new float[cars.Length];}
+        if(previousAudioPit==null||previousAudioPit.Length!=cars.Length){previousAudioPit=new int[cars.Length];previousHazard=new float[cars.Length];previousAudioFault=new int[cars.Length];previousPuncture=new bool[cars.Length];}
         engineAudio.SetAmbience(cameraMode==0||cameraMode==3,launchAudio,timeScale);
         for(int j=0;j<audioNearest.Length;j++){audioNearest[j]=-1;audioDistances[j]=float.PositiveInfinity;}
         audioNearest[0]=focus;audioDistances[0]=Vector3.Distance(cam.transform.position,cars[focus].position);
@@ -468,16 +468,20 @@ public sealed partial class RaceWorld : MonoBehaviour {
         // Do not layer a second pre-recorded pass-by over the moving spatial engines.
         for(int i=0;i<cars.Length;i++){
             var state=race.cars[i];float proximity=Vector3.Distance(cam.transform.position,cars[i].position);
-            if(state.pit==4&&previousAudioPit[i]==3)engineAudio.Event(i,"tyre_rolling",proximity);
-            if(state.hazardUntil>race.time&&state.hazardUntil>previousHazard[i])engineAudio.Event(i,state.incident==4?"bodywork":(i==focus&&BroadcastHudLayout.IsOnboard(cameraMode)?"skid_int":"skid_ext"),proximity);
-            previousAudioPit[i]=state.pit;previousHazard[i]=state.hazardUntil;
-            int ix=Array.IndexOf(audioNearest,i);if(ix<0){engineAudio.MuteCar(i);continue;}
+            int ix=Array.IndexOf(audioNearest,i);if(ix<0){engineAudio.MuteCar(i);previousAudioPit[i]=state.pit;previousHazard[i]=state.hazardUntil;previousAudioFault[i]=state.fault;previousPuncture[i]=state.punctured;continue;}
             var r=race.cars[i];Vector3 delta=cars[i].position-cam.transform.position;
             Vector3 listenerVelocity=cameraMode==0?Vector3.zero:cars[focus].forward*race.cars[focus].speed;
             float radial=delta.sqrMagnitude>1?Vector3.Dot(cars[i].forward*r.speed-listenerVelocity,delta.normalized):0;
             float pan=delta.sqrMagnitude>1?Vector3.Dot(cam.transform.right,delta.normalized):0;
             bool formationRev=race.time==0&&FormationLap.DepartureRev(race.presentationTime,race.rank(i)-1,r.speed);
-            engineAudio.SetCar(i,race.roster.slotTeam(i/2).id,r.speed,r.prevSpeed,snapshotDuration,audioDistances[ix],pan,radial,i==focus,BroadcastHudLayout.IsOnboard(cameraMode),cameraMode==0,cars[i].gameObject.activeSelf,enabled,timeScale,formationRev);
+            engineAudio.SetCar(i,race.roster.slotTeam(i/2).id,r.speed,r.prevSpeed,snapshotDuration,audioDistances[ix],pan,radial,i==focus,BroadcastHudLayout.IsOnboard(cameraMode),cameraMode==0,cars[i].gameObject.activeSelf&&!r.retired,enabled,timeScale,formationRev);
+            if(state.pit==4&&previousAudioPit[i]==3)engineAudio.Event(i,"tyre_rolling",proximity);
+            if(state.hazardUntil>race.time&&state.hazardUntil>previousHazard[i])engineAudio.Event(i,state.incident==4?"bodywork":(i==focus&&BroadcastHudLayout.IsOnboard(cameraMode)?"skid_int":"skid_ext"),proximity);
+            if(state.punctured&&!previousPuncture[i])engineAudio.DamageEvent(i,"puncture",proximity);
+            else if(state.punctured&&state.speed>3)engineAudio.DamageEvent(i,"flat_tyre",proximity,true);
+            var fault=RaceDynamics.Fault(state.fault);
+            if(state.fault!=previousAudioFault[i]&&fault!=null&&fault.system==FaultSystem.Gearbox)engineAudio.DamageEvent(i,"gear_grind",proximity);
+            previousAudioPit[i]=state.pit;previousHazard[i]=state.hazardUntil;previousAudioFault[i]=state.fault;previousPuncture[i]=state.punctured;
         }
     }
     void UpdateMirror(float dt){

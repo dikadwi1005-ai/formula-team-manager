@@ -19,7 +19,7 @@ public sealed class RaceSim {
         public bool straight,boost,battle,followReference=true;
         public int incident; // 1 lockup, 2 run wide, 3 spin, 4 contact
         public float incidentStart,incidentDuration,incidentLane,incidentTarget,lockup,prevLockup,incidentYaw,prevIncidentYaw,damage;
-        public float hazardUntil;public bool cooldownDone,retired;public float graining,blistering,flatSpot;public float dirtyAir,penaltySeconds,pitSpeedTime,pitErrorSeconds;public int trackLimits,lastLimitLap=-1;public bool pitSpeedPenalized,blueFlag;public int blueFor=-1;public float lapVariation,development;public TeamRaceProfile teamProfile;
+        public float hazardUntil;public bool cooldownDone,retired;public float graining,blistering,flatSpot;public float dirtyAir,penaltySeconds,pitSpeedTime,pitErrorSeconds;public int trackLimits,lastLimitLap=-1;public bool pitSpeedPenalized,blueFlag,punctured;public int blueFor=-1;public float lapVariation,development;public TeamRaceProfile teamProfile;
         public int gridPosition;public int tyre,nextTyre,pace=2,fuelMode=1,energyMode=1,pit,stops,lap,sector;
         public readonly float[] sectors=new float[3],sectorBest=new float[3];
         public readonly bool[] sectorImproved=new bool[3];
@@ -161,7 +161,7 @@ public sealed class RaceSim {
                     bool mandatory=wetness<.10f&&c.stintTyres[0]<3&&!newCompound&&remaining<2.8f;
                     if(mandatory&&bestTyre==c.tyre)bestTyre=c.tyre==2?1:2;
                     bool worthwhile=predicted-rate(c.tyre)*remaining<24&&Math.Max(0,48-predicted)*remaining*.48f>pitLoss()+best*.35f;
-                    if(c.fault>0||c.damage>.12f||mismatch||predicted<29||worthwhile||undercut||mandatory||((control.flag==RaceControl.VSC||control.flag==RaceControl.SAFETY_CAR)&&predicted<62&&remaining>3)){if(c.tyreStock[bestTyre]==0){for(int k=0;k<5;k++)if(c.tyreStock[k]>0&&(wetness>.19?k>=3:k<3)){bestTyre=k;break;}}if(c.tyreStock[bestTyre]>0){c.pit=1;c.nextTyre=bestTyre;}}
+                    if(c.fault>0||c.punctured||c.damage>.12f||mismatch||predicted<29||worthwhile||undercut||mandatory||((control.flag==RaceControl.VSC||control.flag==RaceControl.SAFETY_CAR)&&predicted<62&&remaining>3)){if(c.tyreStock[bestTyre]==0){for(int k=0;k<5;k++)if(c.tyreStock[k]>0&&(wetness>.19?k>=3:k<3)){bestTyre=k;break;}}if(c.tyreStock[bestTyre]>0){c.pit=1;c.nextTyre=bestTyre;}}
                 }
             }
             if(c.pit==1&&c.d>0&&pp<Math.Max(12,c.speed*dt+1)){c.pit=2;c.pitSpeedTime=0;c.pitSpeedPenalized=false;control.log(this,i,"PIT IN",driverName(i)+" enters pit lane");if(isPlayer(i))message(driverName(i)+" / entering pit lane");}
@@ -195,6 +195,7 @@ public sealed class RaceSim {
             target*=1-c.damage*.18f;
             if(restricted)target=Math.Min(target,control.SpeedCap(curve));
             if(c.fuel<.03f)target*=.48f;
+            if(c.punctured&&c.pit<2)target=Math.Min(target,24f);
             float maxLane=line!=null?line.laneLimit:track.width*.5f-1.3f;
             bool packed=false;
             if(track.racingLine!=null&&c.pit<2)foreach(var other in cars){
@@ -282,7 +283,7 @@ public sealed class RaceSim {
                     }
                 }
                 if(c.pit==3){target=0;c.speed=0;if(Math.Abs(c.lane-desired)<.4f)c.stopTime-=dt;if(c.stopTime<=0){
-                    c.pit=4;if(c.damage>.01f){c.damage=0;control.log(this,i,"REPAIR",driverName(i)+" repaired contact damage");}if(c.fault>0){var fault=RaceDynamics.Fault(c.fault);c.fault=0;control.log(this,i,"REPAIR",driverName(i)+" serviced "+(fault?.name??"component"));}c.tyre=c.nextTyre;if(c.tyreStock[c.tyre]>0)c.tyreStock[c.tyre]--;c.wear=100;c.temp=77;c.graining=c.blistering=c.flatSpot=0;c.stops++;
+                    c.pit=4;if(c.damage>.01f){c.damage=0;control.log(this,i,"REPAIR",driverName(i)+" repaired contact damage");}if(c.fault>0){var fault=RaceDynamics.Fault(c.fault);c.fault=0;control.log(this,i,"REPAIR",driverName(i)+" serviced "+(fault?.name??"component"));}c.tyre=c.nextTyre;if(c.tyreStock[c.tyre]>0)c.tyreStock[c.tyre]--;c.wear=100;c.temp=77;c.graining=c.blistering=c.flatSpot=0;c.punctured=false;c.stops++;
                     if(c.stints<16){c.stintLap[c.stints]=c.lap;c.stintTyres[c.stints++]=c.tyre;}
                     control.log(this,i,"PIT STOP",driverName(i)+" fitted "+TYRES[c.tyre]+" in "+c.pitDuration.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)+"s");
                     if(isPlayer(i))message(driverName(i)+" / "+TYRES[c.tyre]+" fitted - "+c.pitDuration.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)+"s");
@@ -357,6 +358,11 @@ public sealed class RaceSim {
             c.wear=Math.Max(0,c.wear-rate(c.tyre)*fraction*(1+(c.pace-2)*.16f+(c.attackMode-1)*.06f-(c.avoidKerbs?.045f:0)+Math.Max(0,c.temp-100)*.012f+(wetness>.23&&c.tyre<3?.6f:0)));
             c.temp=move(c.temp,82+c.pace*4+trackTemp*.15f-c.coolingBonus+(c.cleanAir?-4:0)-(c.tyre>=3?5:0)-(c.pit>=2?22:0),dt*.42f);
             dynamics.UpdateTyres(c,dt,fraction,wetness,c.dirtyAir,trackTemp);
+            if(!c.punctured&&c.pit<2&&RaceDynamics.TyreFailure(c.wear,c.flatSpot,c.damage)){
+                c.punctured=true;c.wear=Math.Min(5,c.wear);
+                control.log(this,i,"PUNCTURE",driverName(i)+" / tyre failure");
+                if(isPlayer(i))message(driverName(i)+" / puncture - box for replacement tyres");
+            }
             c.condition=Math.Max(65,c.condition-fraction*(.17f+Math.Max(0,c.pace-2)*.16f+Math.Max(0,c.temp-104)*.025f));
             float charge=boost?-2.45f:c.energyMode==0?.79f:curve<55?.42f:.12f;var energyFault=RaceDynamics.Fault(c.fault);if(charge>0&&energyFault!=null)charge*=1-energyFault.energyLoss;c.energy=clamp(c.energy+dt*charge,0,100);
             transponders.Record(c.id,c.prevD,c.d,time,dt);

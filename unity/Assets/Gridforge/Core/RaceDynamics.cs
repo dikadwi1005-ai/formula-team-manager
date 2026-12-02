@@ -65,6 +65,9 @@ public sealed class RaceDynamics {
     public static bool Impeding(float gap,float lateral,float flyingSpeed,float slowSpeed){
         return gap>0&&gap<34&&Math.Abs(lateral)<2.25f&&flyingSpeed>slowSpeed+5;
     }
+    public static bool TyreFailure(float wear,float flatSpot,float damage){
+        return wear<=3.5f||(wear<14&&flatSpot>.80f)||(wear<21&&damage>.38f);
+    }
     public float Grip(RaceSim.Car c,float wetness){
         float surface=1+Rubber*.022f*(1-wetness);
         float defect=1-c.graining*.045f-c.blistering*.065f-c.flatSpot*.035f;

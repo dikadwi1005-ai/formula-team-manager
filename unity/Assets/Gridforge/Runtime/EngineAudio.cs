@@ -12,7 +12,7 @@ public sealed class EngineAudio : MonoBehaviour {
     const int MaxVoices=24,CacheLimit=48;
     sealed class Voice {
         public AudioSource a,b,fx,aux;public string key="",profile="";public int gear=1,sequence,active;
-        public float gain,pan,rate=1,lastEvent,lastAux,loadSince,fxUntil,auxUntil;public bool audible,external;
+        public float gain,pan,rate=1,lastEvent,lastAux,loadSince,fxUntil,auxUntil,lastDamage=-10;public bool audible,external,started;
         public AudioSource Current=>active==0?a:b;
         public AudioSource Other=>active==0?b:a;
     }
@@ -107,6 +107,11 @@ public sealed class EngineAudio : MonoBehaviour {
         v.lastEvent=Time.unscaledTime;OneShot(v,category,proximity,.65f);
     }
     
+    public void DamageEvent(int index,string category,float proximity,bool repeating=false){
+        if(!ready||index<0||index>=voices.Length)return;
+        var v=voices[index];if(v==null||!v.audible||Time.unscaledTime-v.lastDamage<(repeating?3.8f:.28f))return;
+        v.lastDamage=Time.unscaledTime;OneShot(v,category,proximity,repeating?.36f:.82f,true);
+    }
     public void SetCar(int index,string team,float speed,float previous,float dt,float distance,float pan,float radial,bool focused,bool onboard,bool stationary,bool running,bool allowed,float timeScale,bool formationRev=false){
         if(!ready||index<0||index>=MaxVoices)return;
         var v=GetVoice(index);v.profile=SoundPackRouting.Profile(team);v.external=!(onboard&&focused);
@@ -121,6 +126,7 @@ public sealed class EngineAudio : MonoBehaviour {
             OneShot(v,gear>v.gear?"upshift":"downshift",distance,.46f);
             if(gear<v.gear)OneShot(v,v.external?"backfire_ext":"backfire_int",distance,.40f,true);
         }
+        if(!v.started){v.started=true;if(speed<1.2f)OneShot(v,"start",distance,.45f,true);}
         v.gear=gear;v.pan=v.external?Mathf.Clamp(pan,-.82f,.82f):0;
         float att=focused&&onboard?1:1/(1+Mathf.Pow(distance/31f,1.6f));
         v.gain=att*(focused?.85f:.29f);
@@ -135,7 +141,7 @@ public sealed class EngineAudio : MonoBehaviour {
                 var next=v.Other;next.Stop();next.clip=loop;next.time=0;next.loop=true;next.pitch=v.rate;next.panStereo=v.pan;next.volume=0;next.Play();
                 v.active^=1;v.key=key;v.loadSince=now+.30f;
                 // Warm the corresponding event clips for asynchronous local decode.
-                foreach(var name in new[]{"upshift","downshift","skid_ext","skid_int",v.external?"backfire_ext":"backfire_int","bodywork","puncture","tyre_rolling","turbo","transmission","gear_grind","traction_control","wind"})
+                foreach(var name in new[]{"upshift","downshift","skid_ext","skid_int",v.external?"backfire_ext":"backfire_int","bodywork","puncture","flat_tyre","tyre_rolling","turbo","transmission","gear_grind","traction_control","wind"})
                     Request(Select(v.profile,name,v.external,index));
             }
         }

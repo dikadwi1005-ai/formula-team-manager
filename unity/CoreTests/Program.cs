@@ -409,6 +409,7 @@ static class Program {
     }
  }
  static void RracingChecks(string assets,GridTuning tuning,SeasonRoster roster){
+    Check(RaceDynamics.TyreFailure(3,0,0)&&RaceDynamics.TyreFailure(10,.9f,0)&&!RaceDynamics.TyreFailure(80,0,0),"tyre failure from actual wear and damage");
     Check(RaceDynamics.BlueFlag(120,5145,25,5000)&&!RaceDynamics.BlueFlag(120,85,35,5000),"blue flag progress and approach");
     Check(RaceDynamics.Impeding(19,.4f,70,25)&&!RaceDynamics.Impeding(19,4,70,25),"qualifying impeding uses actual traffic");
     Check(TeamRaceProfile.For(1).SpeedFactor(1,0,0)!=TeamRaceProfile.For(2).SpeedFactor(1,0,0),"independent team aerodynamic differences");

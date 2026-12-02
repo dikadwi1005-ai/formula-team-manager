@@ -71,6 +71,7 @@ public sealed partial class Pitwall {
             FillTower(row,i,id,gap,c.tyre,race.isPlayer(id),fastest==id);
             if(formation==null){
                 if(c.pit==3||c.pit==2||c.pit==4){row.fast.text=c.pit==3?"BOX":c.pit==2?"IN":"OUT";row.fast.color=new Color(1f,.72f,.26f);}
+                else if(c.punctured){row.fast.text="PUNC";row.fast.color=new Color(1f,.35f,.28f);}
                 else if(c.blueFlag){row.fast.text="BLUE";row.fast.color=new Color(.28f,.63f,1f);}
                 else{row.fast.color=FastPurple;}
                 if(towerMetric==TowerMetric.Sector&&c.pit<2){
