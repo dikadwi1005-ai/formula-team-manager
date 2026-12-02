@@ -4,11 +4,13 @@ using UnityEngine.Rendering;
 namespace Gridforge.UnityApp {
 public sealed partial class RaceWorld {
     Transform safetyVisual;
+    public bool SafetyVehicleVisible=>safetyVisual&&safetyVisual.gameObject.activeSelf;
+    public Vector3 SafetyVehiclePosition=>safetyVisual?safetyVisual.position:Vector3.zero;
     readonly Transform[] safetyWheels=new Transform[4];
     readonly Renderer[] safetyBeacons=new Renderer[2];
     Material safetyAmber,safetyDim;
     Transform SafetyPart(string name,PrimitiveType primitive,Vector3 pos,Vector3 size,Material material,Quaternion rotation){
-        var go=GameObject.CreatePrimitive(primitive);go.name=name;go.transform.SetParent(safetyVisual,false);
+        var go=GameObject.CreatePrimitive(primitive);go.name=name;go.layer=CarLayer;go.transform.SetParent(safetyVisual,false);
         go.transform.localPosition=pos;go.transform.localRotation=rotation;go.transform.localScale=size;
         var collider=go.GetComponent<Collider>();if(collider){if(Application.isPlaying)Destroy(collider);else DestroyImmediate(collider);}
         var render=go.GetComponent<Renderer>();render.sharedMaterial=material;render.shadowCastingMode=ShadowCastingMode.On;return go.transform;

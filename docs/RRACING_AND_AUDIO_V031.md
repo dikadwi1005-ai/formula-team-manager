@@ -33,3 +33,11 @@ This branch is source-only; the existing signed APK and main branch are unchange
 - Geographical processing: nine scenery files; 911 buildings / 4,580 trees / 13,446 water tiles (derived, simplified).
 - CoreTests includes 33 diagnostic catalogue, sound catalogue, ten venue trajectories, tyre and retirement tests. Separate branch source QA workflow runs targeted and existing C# tests without building an APK.
 - No Unity Editor or Android-device validation in local workspace. Visuals are data inspection and offline geometry previews; not Unity runtime screenshots.
+
+## v0.6.32 continued verification
+- Actual simulated safety vehicle joins from pit exit (or safely ahead), gathers leader, paces the field, returns to pit, rolling restart at timing line. Visible model, flashing beacons, wheels, map marker, timing and control messages. Red-flag stop and stationary suspension freezes race clock, progress, wear, fuel and energy; restart behind safety vehicle. This is a game procedure, not a reproduction of every real-life pit lane/standing restart regulation.
+- Qualifying sustained obstruction produces a three-grid-position drop (raw qualifying classification preserved and actual race grid adjusted). Per-session sanctions, visible timing marker.
+- All 36 source event paths have explicit routing/provenance status. Existing CC0 wheelgun and crowd field recordings supplement the user's 685-sample pack, no generated engine audio; surface material response reuses actual tyre rolling (not distinct material recordings). Doors/horns/traction-control remain audition-only rather than playing inappropriate sounds in a single-seater.
+- Unity editor importer no longer refers to removed EngineAudio.Families/Layers. Existing field recordings validated at import, installed pack remains external.
+- Nine version-2 geographic scenery profiles with 72 independently designed spectator stands, 198 safe service/marshal structures, bounded procedural fence posts, spatial material batches, no tree/fence shadow duplication, camera obstruction proxies and fixed TV camera cuts. Sparse Melbourne and Suzuka datasets are procedural and not surveyed buildings.
+- Scene smoke tests added for the safety vehicle and additional Melbourne/Suzuka worlds. Separate branch Unity APK build is an isolated verification artifact; main and online update release remain untouched.

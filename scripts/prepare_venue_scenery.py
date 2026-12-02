@@ -68,7 +68,65 @@ def build(v):
             q=origin+np.array([ix+.5,iy+.5])*step
             if nearest(q)>v["width"]*.5+step*1.45:
                 water.extend([round(q[0],2),round(raw[0],2),round(-q[1],2),step])
-    return {"version":1,"key":v["key"],"buildings":builds,"trees":trees,"water":water,"generatedTrees":generated}
+    # Original, explicitly procedural race infrastructure, not surveyed buildings.
+    # Oriented footprint validation against the full track, pit corridor, mapped
+    # buildings/water and other accepted structures prevents objects on asphalt.
+    stands=[];services=[];occupied=[]
+    obs=np.asarray(builds,dtype=float).reshape(-1,8)
+    wet=np.asarray(water,dtype=float).reshape(-1,4)
+    npoints=len(xy);length=float(v["length"]);half=v["width"]*.5
+    pit_side,entry,exit=v["pit"];pit_span=(exit-entry)%length
+    def placement(d,side,depth,long,offset,height,kind):
+        i=int((d%length)/length*npoints)%npoints
+        tangent=xy[(i+3)%npoints]-xy[(i-3)%npoints]
+        tangent=tangent/max(.01,np.linalg.norm(tangent))
+        normal=np.array([-tangent[1],tangent[0]])
+        # Avoid the pit-side corridor at entry/exit and along the pit lane.
+        if side==pit_side and ((d-entry+90)%length)<pit_span+180:return None
+        q=xy[i]+normal*side*offset
+        frame=np.stack((normal,tangent),axis=1)
+        local=(xy-q)@frame
+        clearance=float(np.sqrt(np.sum(np.maximum(0,np.abs(local)-np.array([depth,long])*.5)**2,axis=1)).min())
+        if clearance<half+5.5:return None
+        if len(obs):
+            diff=(obs[:,[0,2]]*np.array([1,-1])-q)@frame
+            # Conservative bounding circle for existing mapped structures.
+            radius=np.sqrt(obs[:,3]**2+obs[:,5]**2)*.5
+            sep=np.sqrt(np.sum(np.maximum(0,np.abs(diff)-np.array([depth,long])*.5)**2,axis=1))
+            if np.any(sep<radius+2):return None
+        if len(wet):
+            diff=(wet[:,[0,2]]*np.array([1,-1])-q)@frame
+            if np.any(np.all(np.abs(diff)<np.array([depth,long])*.5+wet[:,3,None]*.72,axis=1)):return None
+        for prev,r in occupied:
+            if np.linalg.norm(q-prev)<r+math.hypot(depth,long)*.5+3:return None
+        occupied.append((q,math.hypot(depth,long)*.5))
+        yaw=math.degrees(math.atan2(tangent[0],-tangent[1]))
+        return [round(q[0],2),round(ground(*q),2),round(-q[1],2),round(depth,2),round(long,2),round(height,2),round(yaw,2),int(side if kind=="stand" else kind)]
+    # Prioritise the main straight and scattered braking areas, keeping density bounded.
+    for d in np.linspace(60,length-60,20):
+        if len(stands)//8>=8:break
+        found=None
+        for depth,long,offset,height in [(14,50,half+22,6.2),(10,30,half+18,4.6),(8,19,half+15,3.8)]:
+            for side in (-pit_side,pit_side):
+                found=placement(d,side,depth,long,offset,height,"stand")
+                if found:break
+            if found:break
+        if found:stands.extend(found)
+    for j,d in enumerate(np.linspace(135,length-125,36)):
+        if len(services)//8>=22:break
+        for side in (-1,1):
+            size=(5.5,8.5,half+24,3.7) if j%3==0 else (3.5,4.6,half+13.5,2.8)
+            found=placement(d,side,*size,1 if j%3==0 else 0)
+            if found:services.extend(found);break
+    # Remove procedural/surveyed tree renderers that would visibly intersect
+    # accepted event structures; original geographic points remain unmodified.
+    tree_array=np.asarray(trees,dtype=float).reshape(-1,4)
+    if len(tree_array) and occupied:
+        keep=np.ones(len(tree_array),dtype=bool)
+        for centre,radius in occupied:
+            keep &= np.linalg.norm(tree_array[:,[0,2]]*np.array([1,-1])-centre,axis=1)>radius+2.6
+        trees=tree_array[keep].reshape(-1).tolist()
+    return {"version":2,"key":v["key"],"buildings":builds,"trees":trees,"water":water,"generatedTrees":generated,"stands":stands,"services":services}
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--tracks",type=Path,default=Path("assets/tracks"));p.add_argument("--out",type=Path,default=Path("authored/scenery"));a=p.parse_args()
@@ -77,7 +135,8 @@ def main():
         with gzip.open(a.tracks/(key+".venue.track"),"rt") as f:v=json.load(f)
         r=build(v)
         assert len(r["buildings"])%8==0 and len(r["trees"])%4==0
-        assert all(math.isfinite(x) for x in r["buildings"]+r["trees"])
+        assert len(r["stands"])%8==0 and len(r["services"])%8==0
+        assert all(math.isfinite(x) for x in r["buildings"]+r["trees"]+r["stands"]+r["services"])
         (a.out/(key+".json")).write_text(json.dumps(r,separators=(",",":"))+"\n")
-        print(f'{key:14} {len(r["buildings"])//8:4} buildings {len(r["trees"])//4:4} trees')
+        print(f'{key:14} {len(r["buildings"])//8:4} buildings {len(r["trees"])//4:4} trees {len(r["stands"])//8:2} stands {len(r["services"])//8:2} service structures')
 if __name__=="__main__":main()

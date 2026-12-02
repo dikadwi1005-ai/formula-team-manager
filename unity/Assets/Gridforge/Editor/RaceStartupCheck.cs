@@ -72,9 +72,17 @@ public static class RaceStartupCheck {
         Require(Mathf.Abs(bahrain.PitLimiterLength-421)<.01f&&bahrain.pitLimitEnd<bahrain.pitSpan,"Bahrain distinct pit limiter gates missing");
         Run(bahrain,standard,circuit,chassis,false);
         Run(bahrain,custom,circuit,chassis,true);
-        var other=Directory.GetFiles(resourceRoot+"/Tracks","*.json").First(p=>Path.GetFileNameWithoutExtension(p)!="bahrain");
+        foreach(string venue in TrackRaceProfile.ExpandedVenues.Where(v=>v!="bahrain")){
+            var scene=Resources.Load<TextAsset>("Gridforge/Scenery/"+venue);
+            Require(scene&&scene.text.Contains("\"version\":2")&&scene.text.Contains("\"stands\"")&&scene.text.Contains("\"services\""),"prepared venue scenery "+venue);
+        }
+        var other=resourceRoot+"/Tracks/monza.json";
         var track=new Track(Path.GetFileNameWithoutExtension(other),Read<VenueData>(other),tuning.bahrainLine);
         Run(track,standard,null,chassis,false);
+        foreach(string venue in new[]{"melbourne","suzuka"}){
+            var sparse=new Track(venue,Read<VenueData>(resourceRoot+"/Tracks/"+venue+".json"),tuning.bahrainLine);
+            Run(sparse,standard,null,chassis,false);
+        }
         RunFailure(bahrain,standard,circuit,chassis);
         var preview=new GameObject("Setup garage QA").AddComponent<GaragePreview>();
         try{preview.Build(standard,new Weekend(bahrain,12,false,standard),false);Require(preview.View(0)&&preview.View(1)&&preview.View(0)!=preview.View(1),"distinct setup driver garage render targets unavailable");}
@@ -241,6 +249,14 @@ public static class RaceStartupCheck {
             wk.update(race);race.tick(.1f);world.UpdateWorld(1f);
             var p=camera.transform.position;
             Require(!float.IsNaN(p.x)&&!float.IsNaN(p.y)&&!float.IsNaN(p.z)&&!float.IsInfinity(p.x)&&!float.IsInfinity(p.y)&&!float.IsInfinity(p.z)&&race.time>.0f,"camera or first tick invalid");
+            if(track.key!="bahrain"&&TrackRaceProfile.ExpandedVenues.Contains(track.key))
+                Require(world.GeographicGrandstands>0&&world.GeographicServiceStructures>0,"visible trackside infrastructure not instantiated");
+            race.control.DeploySafetyCar(race,"Editor smoke safety vehicle");world.UpdateWorld(1);
+            Require(world.SafetyVehicleVisible,"safety vehicle renderer not instantiated");var safetyPosition=world.SafetyVehiclePosition;
+            for(int k=0;k<20;k++)race.tick(.1f);
+            world.UpdateWorld(1);Require(world.SafetyVehicleVisible&&Vector3.Distance(safetyPosition,world.SafetyVehiclePosition)>1,"safety vehicle not moving");
+            race.control.RedFlag(race,"Editor smoke suspension");world.UpdateWorld(1);Require(!world.SafetyVehicleVisible,"safety car renderer remained after red flag");
+            Debug.Log("PASS safety vehicle geometry, motion and red flag visibility "+track.key);
             Debug.Log("PASS race startup "+track.key+" "+roster.carCount()+" cars, "+yields+" staged yields");
         }finally{UnityEngine.Object.DestroyImmediate(root);UnityEngine.Object.DestroyImmediate(cameraObj);}
     }

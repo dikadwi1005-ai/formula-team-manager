@@ -34,7 +34,8 @@ public static class UnityBuild {
         Directory.CreateDirectory(ResourceRoot+"/Scenery");
         foreach(string venue in TrackRaceProfile.ExpandedVenues.Where(k=>k!="bahrain")){
             string file=Path.Combine(scenery,venue+".json");
-            if(File.Exists(file))File.Copy(file,ResourceRoot+"/Scenery/"+venue+".json",true);
+            if(!File.Exists(file))throw new FileNotFoundException("Missing prepared geographic scenery",file);
+            File.Copy(file,ResourceRoot+"/Scenery/"+venue+".json",true);
         }
         foreach(string n in new[]{"season-2026.json","grid-tuning.json","bahrain-look.json","soundpack-2026.json"})File.Copy(source+"/data/"+n,ResourceRoot+"/"+n,true);
         string authored=Path.Combine(source,"authored","bahrain");string rigged=Path.Combine(authored,"rigged");
@@ -135,12 +136,12 @@ public static class UnityBuild {
         go.AddComponent<Gridforge.UnityApp.Pitwall>();
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
-        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.31";
+        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.32";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.gridforge.pitwall.unity");
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;PlayerSettings.allowedAutorotateToLandscapeLeft=true;PlayerSettings.allowedAutorotateToLandscapeRight=true;PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=91;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
+        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=92;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3,GraphicsDeviceType.Vulkan});
         var smokeShader=Shader.Find("Sprites/Default");if(!smokeShader)throw new InvalidOperationException("Incident smoke shader missing");
         string smokePath=ResourceRoot+"/IncidentSmoke.mat";if(!AssetDatabase.LoadAssetAtPath<Material>(smokePath))AssetDatabase.CreateAsset(new Material(smokeShader),smokePath);
@@ -162,7 +163,7 @@ public static class UnityBuild {
     }
     public static void BuildAndroid(){
         Prepare();EditorUserBuildSettings.buildAppBundle=false;
-        string path="build/Android/Gridforge-Pitwall-Unity-0.6.31.apk";
+        string path="build/Android/Gridforge-Pitwall-Unity-0.6.32.apk";
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         try{
             // GameCI decodes androidKeystoreBase64 into the Unity project root before starting the Editor.

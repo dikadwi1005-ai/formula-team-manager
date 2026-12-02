@@ -103,7 +103,8 @@ public sealed partial class RaceWorld : MonoBehaviour {
             Strip("Run-off",0,track.length,s*w,s*(w+3.3f),-.03f,runoff,false);
             Strip("Edge",0,track.length,s*(w-.20f),s*(w-.05f),.065f,white,false);
             BuildCornerKerbs(s,w);
-            Strip("Guard rail",0,track.length,s*(w+3.3f),s*(w+3.45f),.55f,barrier,false);yield return null;
+            if(s==track.pitSide){float start=track.pitExit+45,span=track.wrap(track.pitEntry-45-start);if(span>0)Strip("Guard rail",start,span,s*(w+3.3f),s*(w+3.45f),.55f,barrier,false);}
+            else Strip("Guard rail",0,track.length,s*(w+3.3f),s*(w+3.45f),.55f,barrier,false);yield return null;
         }
         Strip("Pit road",track.pitEntry,track.pitSpan,-3.2f,3.2f,.075f,road,true);
         Strip("Pit entry boundary",track.pitEntry,Math.Min(90,track.pitSpan*.25f),-3.1f,-2.96f,.093f,white,true);
@@ -429,7 +430,16 @@ public sealed partial class RaceWorld : MonoBehaviour {
                     float telephoto=Mathf.Clamp(2*Mathf.Atan(12f/Mathf.Max(12,Vector3.Distance(p,target)))*Mathf.Rad2Deg,18,54);
                     cam.fieldOfView=cut?telephoto:Mathf.Lerp(cam.fieldOfView,telephoto,1-Mathf.Exp(-dt*7));break;
             }
-        }else switch(cameraMode){case 7:p=target+forward*8.4f+Vector3.up*1.85f;target+=Vector3.up*.72f;cam.fieldOfView=52;break;case 5:p=target+V(orbit.Offset());target+=Vector3.up*.69f;cam.fieldOfView=49;break;case 1:p=target-forward*10+Vector3.up*3.4f;target+=forward*2+Vector3.up*.65f;cam.fieldOfView=49;break;case 4:p=target-forward*7.8f+Vector3.up*1.72f;target+=forward*.2f+Vector3.up*.75f;cam.fieldOfView=49;break;case 3:p=target+Vector3.up*42-forward*15;cam.fieldOfView=52;break;default:p=target-forward*18+right*(track.width*.5f+10)+Vector3.up*5;target+=forward*2;cam.fieldOfView=48;break;}
+        }else switch(cameraMode){case 7:p=target+forward*8.4f+Vector3.up*1.85f;target+=Vector3.up*.72f;cam.fieldOfView=52;break;case 5:p=target+V(orbit.Offset());target+=Vector3.up*.69f;cam.fieldOfView=49;break;case 1:p=target-forward*10+Vector3.up*3.4f;target+=forward*2+Vector3.up*.65f;cam.fieldOfView=49;break;case 4:p=target-forward*7.8f+Vector3.up*1.72f;target+=forward*.2f+Vector3.up*.75f;cam.fieldOfView=49;break;case 3:p=target+Vector3.up*42-forward*15;cam.fieldOfView=52;break;default:
+                float station=track.wrap(lastVisualDistance[focus]);int segment=(int)Mathf.Floor(station/220f);
+                visibilityCheck-=dt;bool blocked=visibilityCheck<=0&&!ClearShot(shotPosition,target+Vector3.up*.85f);
+                if(visibilityCheck<=0)visibilityCheck=.12f;
+                if(shotIndex==int.MinValue||blocked||(segment!=shotIndex&&shotAge>=2.35f)||Vector3.Distance(shotPosition,target)>210){
+                    shotIndex=segment;shotAge=0;shotPosition=ChooseBroadcastShot(station,target);cut=true;
+                }
+                p=shotPosition;target+=Vector3.up*.65f+forward*.8f;
+                float fov=Mathf.Clamp(2*Mathf.Atan(12f/Mathf.Max(12,Vector3.Distance(p,target)))*Mathf.Rad2Deg,18,54);
+                cam.fieldOfView=cut?fov:Mathf.Lerp(cam.fieldOfView,fov,1-Mathf.Exp(-dt*7));break;}
         if(cameraMode!=0&&!onboard&&cameraMode!=3)p=SafeCameraPosition(p,target);
         // Attached views must follow the exact car-local boom every frame.
         // World-position interpolation accumulates metres of lag at high speed.
