@@ -30,6 +30,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Verify required Unity runtime modules before asset preparation
+        run: |
+          python - <<'PYCODE'
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path('unity/Packages/manifest.json').read_text())
+          deps = manifest['dependencies']
+          required = {'com.unity.modules.particlesystem': '1.0.0'}
+          for module, version in required.items():
+              assert deps.get(module) == version, f'Missing Unity built-in runtime module: {module}'
+          print('Unity particle module declared; incident smoke can compile.')
+          PYCODE
       - run: python -m pip install 'numpy==2.2.6' 'Pillow==11.3.0' 'scipy==1.15.3'
       - name: Verify packaged race audio provenance and integrity
         run: python scripts/check_audio_assets.py assets/audio
@@ -187,6 +199,6 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.29' || 'gridforge-unity-android-test-0.6.29' }}
-          path: '**/Gridforge-Pitwall-Unity-0.6.29.apk'
+          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.30' || 'gridforge-unity-android-test-0.6.30' }}
+          path: '**/Gridforge-Pitwall-Unity-0.6.30.apk'
           if-no-files-found: error

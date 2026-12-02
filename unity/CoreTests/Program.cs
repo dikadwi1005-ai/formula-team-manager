@@ -232,6 +232,19 @@ static class Program {
         insideError=Math.Max(insideError,VehicleMotion.HorizontalDistance(target,t.lanePoint(station,offset)));
     }
     Check(insideError<.09f,"actual road projection on independent inside/outside lines "+insideError.ToString("F4")+"m");
+    // Include the independent inside radius, not only the optimized racing line.
+    // Before the fix, station increases could push a car backwards at T1/T10.
+    float minForward=float.PositiveInfinity,atForward=0,atLane=0;
+    for(float d=0;d<t.length;d+=.25f){
+        t.HorizontalFrame(d,out _,out float rx,out float rz);
+        foreach(float l in new[]{-6.8f,-5f,-3f,0,3f,5f,6.8f}){
+            var a=t.lanePoint(d,l);var b=t.lanePoint(d+.25f,l);
+            float forward=((b.x-a.x)*-rz+(b.z-a.z)*rx)/.25f;
+            if(forward<minForward){minForward=forward;atForward=d;atLane=l;}
+        }
+    }
+    Check(minForward>.30f,"all independent inside/outside paths remain forward through T1/T10 and every other corner; min ratio "+minForward.ToString("F3")+" at "+atForward.ToString("F2")+"m lane "+atLane.ToString("F1"));
+
     var impactRace=new RaceSim(t,12,1,1,false,123,roster);impactRace.time=20;impactRace.control.enabled=false;
     var impact=impactRace.cars[0];var rival=impactRace.cars[1];
     impact.d=impact.prevD=500;impact.lane=impact.prevLane=0;impact.speed=35;

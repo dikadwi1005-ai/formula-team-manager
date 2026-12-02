@@ -10,6 +10,7 @@ namespace Gridforge.Core {
 // Race distance remains the nominal centreline distance used for timing and pit gates.
 public sealed class RacingLine {
     readonly Point3[] center, normal;
+    readonly bool authoredNormals;
     readonly float[] offset, cap, bend, banks,leftBound,rightBound;
     readonly float length, step;
     public readonly float laneLimit;
@@ -41,6 +42,7 @@ public sealed class RacingLine {
            t.passSeparation<=t.laneClearance||t.passMinSpeed<=0||t.passHorizon<=0||t.clearanceFront<=0||t.clearanceRear<=0||
            t.carGap<=0||t.laneClearance<=0||t.maxHeadingSlope<=0)throw new ArgumentException("Racing line tuning");
         int count=(int)Math.Ceiling(length/t.sampleMeters);step=length/count;
+        authoredNormals=track.AuthoredSurface&&count==track.n;
         if(count<=Math.Max(t.optimizerRadius,t.curvatureRadius)*2)throw new ArgumentException("Racing line sample count");
         center=new Point3[count];normal=new Point3[count];offset=new float[count];cap=new float[count];bend=new float[count];banks=new float[count];leftBound=new float[count];rightBound=new float[count];
         // Densify the source with a periodic cubic, then resample by accumulated horizontal arc length.
@@ -121,11 +123,23 @@ public sealed class RacingLine {
         float f=Index(d);int i=(int)f,n=center.Length;float u=f-i;var a=center[Wrap(i-1,n)];var b=center[i];var c=center[(i+1)%n];var e=center[(i+2)%n];
         return new Point3(Derivative(a.x,b.x,c.x,e.x,u),Derivative(a.y,b.y,c.y,e.y,u),Derivative(a.z,b.z,c.z,e.z,u));
     }
-    public float Yaw(float d){var t=Tangent(d);return (float)Math.Atan2(t.x,t.z)*57.2957795f;}
-    public void HorizontalFrame(float d,out Point3 p,out float rx,out float rz){p=Point(d);var t=Tangent(d);float m=Math.Max(.0001f,(float)Math.Sqrt(t.x*t.x+t.z*t.z));rx=t.z/m;rz=-t.x/m;}
+    // On the authored atlas, source normals at every 2m knot are also the
+    // normals used to generate the lane/height samples. Interpolate these
+    // normals, not the noisy derivative of the centre spline between knots.
+    // A raw derivative made offset curves locally reverse at T1 and T10.
+    void HorizontalRight(float d,out float rx,out float rz){
+        if(authoredNormals){
+            float f=Index(d);int i=(int)f,n=normal.Length;
+            var v=Cat(normal[Wrap(i-1,n)],normal[i],normal[(i+1)%n],normal[(i+2)%n],f-i);
+            float m=Math.Max(.0001f,(float)Math.Sqrt(v.x*v.x+v.z*v.z));rx=v.x/m;rz=v.z/m;return;
+        }
+        var t=Tangent(d);float len=Math.Max(.0001f,(float)Math.Sqrt(t.x*t.x+t.z*t.z));rx=t.z/len;rz=-t.x/len;
+    }
+    public float Yaw(float d){HorizontalRight(d,out float rx,out float rz);return (float)Math.Atan2(-rz,rx)*57.2957795f;}
+    public void HorizontalFrame(float d,out Point3 p,out float rx,out float rz){p=Point(d);HorizontalRight(d,out rx,out rz);}
     public Point3 LanePoint(float d,float lane){
-        var p=Point(d);var t=Tangent(d);float m=Math.Max(.0001f,(float)Math.Sqrt(t.x*t.x+t.z*t.z));float b=Sample(banks,d)*.0174532925f;
-        return new Point3(p.x+t.z/m*lane,p.y+(float)Math.Tan(b)*lane,p.z-t.x/m*lane);
+        HorizontalFrame(d,out var p,out float rx,out float rz);float b=Sample(banks,d)*.0174532925f;
+        return new Point3(p.x+rx*lane,p.y+(float)Math.Tan(b)*lane,p.z+rz*lane);
     }
     public float MotionYaw(float d,float lane,float slope){
         float u=Clamp(slope,-tuning.maxHeadingSlope,tuning.maxHeadingSlope);
