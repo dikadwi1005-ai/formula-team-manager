@@ -155,7 +155,7 @@ public sealed partial class Pitwall {
             var e=events[events.Count-1];
             if(e!=lastControlEvent){
                 lastControlEvent=e;
-                bool control=e.type=="YELLOW"||e.type=="VSC"||e.type=="GREEN"||e.type=="WEATHER";
+                bool control=e.type=="YELLOW"||e.type=="VSC"||e.type=="GREEN"||e.type=="WEATHER"||e.type.StartsWith("SC")||e.type=="RED FLAG"||e.type=="SUSPENDED"||e.type=="RESTART";
                 if(control)CompactRadio(e.text,"RACE CONTROL",true);
                 else if(e.type=="PIT STOP"&&e.car>=0&&race.isPlayer(e.car))CompactRadio(e.text,"PIT WALL",true);
             }

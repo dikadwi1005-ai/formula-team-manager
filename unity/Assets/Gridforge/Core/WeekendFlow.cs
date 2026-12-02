@@ -47,6 +47,7 @@ public sealed class WeekendFlow {
             }
             if(index==2)weekend.practiceDone=true;
         }else{
+            foreach(var c in Active.cars)weekend.gridPenalties[c.id]+=c.gridPenalty;
             int keep=index==3?16:index==4?10:0;
             var ranked=Active.Ranked();
             for(int p=keep;p<ranked.Length;p++){
@@ -55,18 +56,30 @@ public sealed class WeekendFlow {
         }
         Active=null;Completed++;
         if(Completed==6){
-            Array.Copy(finalOrder,weekend.grid,finalOrder.Length);
+            Array.Copy(finalOrder,weekend.qualifyingOrder,finalOrder.Length);
+            Array.Copy(ApplyGridPenalties(finalOrder,weekend.gridPenalties),weekend.grid,finalOrder.Length);
             Array.Copy(finalBest,weekend.qualifying,finalBest.Length);
             weekend.practiceDone=true;weekend.qualified=true;
         }
         return true;
+    }
+    // Move each sanctioned driver back from the unpenalized qualifying order.
+    // Process from the back so equal penalties preserve relative order.
+    public static int[] ApplyGridPenalties(int[] raw,int[] penalties){
+        if(raw.Length!=penalties.Length||raw.Distinct().Count()!=raw.Length)throw new ArgumentException("Invalid grid");
+        var result=raw.ToList();
+        for(int i=raw.Length-1;i>=0;i--){
+            int id=raw[i],drop=Math.Max(0,penalties[id]);if(drop==0)continue;
+            int pos=result.IndexOf(id);result.RemoveAt(pos);result.Insert(Math.Min(result.Count,pos+drop),id);
+        }
+        return result.ToArray();
     }
     public enum Phase { Eliminated, Garage, PitOut, OutLap, FlyingLap, InLap, PitIn, Complete }
     public sealed class Car {
         public readonly int id;public readonly bool player;
         public Phase phase;
         public int tyre=0,program=1,pace=1,laps,runLaps,runs;
-        public int impedingWarnings;public float impedingSeconds,impedingCooldown,blockedSeconds;public bool yielding,blocked;
+        public int impedingWarnings,gridPenalty;public float impedingSeconds,impedingCooldown,blockedSeconds;public bool yielding,blocked;
         public float SetupWork {get;internal set;}
         public float best=float.PositiveInfinity,last=float.PositiveInfinity,distance,wear=100;
         internal float hold,phaseElapsed,phaseTime,target,lapActual,pitBox;
@@ -276,16 +289,22 @@ public sealed class WeekendFlow {
             if(IsQualifying){
                 foreach(var slow in cars){
                     if(previousPhase[slow.id]!=Phase.OutLap&&previousPhase[slow.id]!=Phase.InLap){slow.impedingSeconds=0;continue;}
+                    bool obstructing=false;
                     foreach(var fast in cars){
                         if(previousPhase[fast.id]!=Phase.FlyingLap)continue;
                         float gap=weekend.track.wrap(previousDistance[slow.id]-previousDistance[fast.id]);
-                        if(gap>0&&gap<75&&fast.previousRenderSpeed>slow.previousRenderSpeed+3)slow.yielding=true;
-                        if(!RaceDynamics.Impeding(gap,slow.previousRenderLane-fast.previousRenderLane,fast.previousRenderSpeed,slow.previousRenderSpeed))continue;
+                        float intended=Math.Max(fast.previousRenderSpeed,weekend.track.speed(fast.distance)*.80f);
+                        if(gap>0&&gap<75&&intended>slow.previousRenderSpeed+3)slow.yielding=true;
+                        if(!RaceDynamics.Impeding(gap,slow.previousRenderLane-fast.previousRenderLane,intended,slow.previousRenderSpeed))continue;
+                        obstructing=true;
                         fast.blocked=true;fast.blockedSeconds+=Step;slow.impedingSeconds+=Step;
                         if(slow.impedingSeconds>=1.2f&&slow.impedingCooldown==0){slow.impedingWarnings++;slow.impedingCooldown=12;}
+                        // Only sustained obstruction, not a passing car's one-frame proximity,
+                        // triggers the in-game three-place steward penalty.
+                        if(slow.impedingSeconds>=2.4f&&slow.gridPenalty==0)slow.gridPenalty=3;
                         break;
                     }
-                    if(!slow.yielding)slow.impedingSeconds=0;
+                    if(!obstructing)slow.impedingSeconds=0;
                 }
             }
             foreach(var c in cars){

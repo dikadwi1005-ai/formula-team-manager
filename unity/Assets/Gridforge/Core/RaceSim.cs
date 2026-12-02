@@ -117,11 +117,15 @@ public sealed class RaceSim {
     }
     public void tick(float dt){
         if(complete)return;
+        if(control.SuspensionTick(this,dt)){
+            foreach(var c in cars){c.prevD=c.d;c.prevLane=c.lane;c.prevSpin=c.spin;c.prevSpeed=c.speed=0;c.prevSteer=c.steer;c.prevWing=c.wing=0;c.prevLaneVelocity=c.laneVelocity=0;c.routeLaneVelocity=0;c.boost=false;}
+            return;
+        }
         time+=dt;
         if(time-dt<3&&time>=3)control.log(this,-1,"START","Race started - green flag");
         float ll=leaderLap();
         float wetTarget=changingWeather?clamp((ll-weatherETA)*.55f,0,.85f)*clamp((laps*.8f-ll)*.7f,0,1):0;
-        wetness=move(wetness,wetTarget,dt*.0018f*(wetness>wetTarget?dynamics.Profile.drainage:1));dynamics.AdvanceSurface(dt,cars.Length-finished,wetness);trackTemp=34-wetness*12;control.update(this);
+        wetness=move(wetness,wetTarget,dt*.0018f*(wetness>wetTarget?dynamics.Profile.drainage:1));dynamics.AdvanceSurface(dt,cars.Length-finished,wetness);trackTemp=34-wetness*12;control.update(this,dt);
         int prevLeader=order[0];
         var line=track.racingLine;var cfg=line?.tuning;
         foreach(Car c in cars){priorPit[c.id]=c.pit;pitQueue[c.id]=0;referenceLane[c.id]=track.racingLine!=null?track.preferredLane(c.d):0;pos[c.id]=c.prevD=c.d;lane[c.id]=c.prevLane=c.lane;vel[c.id]=c.prevSpeed=c.speed;c.prevLaneVelocity=c.laneVelocity;c.prevSpin=c.spin;c.prevWing=c.wing;c.prevSteer=c.steer;c.prevLockup=c.lockup;c.prevIncidentYaw=c.incidentYaw;}
@@ -324,8 +328,18 @@ public sealed class RaceSim {
                 }
             }
             if(restricted&&ahead>=0&&gap<25)target=Math.Min(target,Math.Max(0,vel[ahead]+(gap-7)*.28f));
+            if(control.flag==RaceControl.SAFETY_CAR&&c.pit<2){
+                target=control.Safety.HeadwayLimit(this,c,target);
+                if(ahead>=0&&gap<60&&cars[ahead].incident==0)target=Math.Min(target,Math.Max(0,vel[ahead]+(gap-11)*.50f));
+            }
+            if(control.flag==RaceControl.RED)target=0;
             c.speed=move(c.speed,target,dt*(target>c.speed?(time<6?9:(cfg!=null?cfg.acceleration:7.8f)):(cfg!=null?cfg.braking:19)));
             float deltaD=c.speed*dt;
+            if(control.flag==RaceControl.SAFETY_CAR&&c.pit<2){
+                deltaD=control.Safety.AdvanceLimit(c,deltaD);
+                if(ahead>=0&&gap<60&&cars[ahead].incident==0)deltaD=Math.Min(deltaD,Math.Max(0,gap-7+vel[ahead]*dt));
+                c.speed=deltaD/dt;
+            }
             if(c.pit==2){float box=track.PitBox(roster.tuning,i/2,roster.teamCount());float rem=box-track.wrap(c.d-track.pitEntry);
                 float queue=pitQueue[i];deltaD=Math.Min(deltaD,Math.Max(0,rem-queue));c.speed=deltaD/dt;}
             if(c.pit==3)deltaD=0;

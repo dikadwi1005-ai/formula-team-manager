@@ -13,6 +13,8 @@ public sealed class RaceControl {
     public readonly List<Event> events=new List<Event>();
     private readonly JavaRandom random;
     private float next,until,zone;
+    public readonly SafetyCarProcedure Safety=new SafetyCarProcedure();
+    float redStarted,redHold;public bool Suspended {get;private set;}
     private int weatherBand=0,leadCandidate=-1,lastReportedLeader=-1;
     private float leadSince=0,lastLeadNotice=-60;
     public int flag=GREEN,incidents=0;
@@ -29,8 +31,10 @@ public sealed class RaceControl {
             lastLeadNotice=r.time;lastReportedLeader=leader;log(r,leader,"LEAD",r.driverName(leader)+" has established the lead");
         }
     }
-    public void update(RaceSim r){
-        if(flag!=GREEN&&r.time>=until){flag=GREEN;log(r,-1,"GREEN","Track clear. Racing resumes.");}
+    public void update(RaceSim r,float dt){
+        if(flag==SAFETY_CAR){
+            if(Safety.Tick(r,dt)){flag=GREEN;log(r,-1,"GREEN","Safety car restart — green flag");}
+        }else if(flag!=GREEN&&flag!=RED&&r.time>=until){flag=GREEN;log(r,-1,"GREEN","Track clear. Racing resumes.");}
         int wet=r.wetness>.68f?2:r.wetness>.21f?1:0;
         if(wet!=weatherBand){weatherBand=wet;log(r,-1,"WEATHER",wet==2?"Standing water - full wets advised":wet==1?"Crossover reached - evaluate intermediates":"Surface drying - evaluate slicks");}
         if(!enabled||flag!=GREEN||r.leaderLap()<next||r.leaderLap()>r.laps-2)return;
@@ -78,7 +82,7 @@ public sealed class RaceControl {
         // Do not invent barriers or collide with scenery that is not in the
         // verified track mesh. Runoff excursions are limited to the adjacent apron.
         float target=kind==1?r.track.ClampLane(a.d,a.lane+side*.6f):
-            side*(r.track.HasKerbAtlas?r.track.width*.5f+1.6f:r.track.LaneLimit(a.d,side)-.2f);
+            side*(r.track.width*.5f+(r.track.HasKerbAtlas?1.6f:1.25f));
         Begin(r,a,kind,target);
         if(contact!=null){Begin(r,contact,4,r.track.ClampLane(contact.d,contact.lane-side*.55f));a.penaltySeconds+=5;log(r,a.id,"PENALTY",r.driverName(a.id)+" / +5s causing contact");}
         flag=serious?VSC:YELLOW;until=r.time+(serious?32+random.nextFloat()*15:13+random.nextFloat()*8);
@@ -92,15 +96,34 @@ public sealed class RaceControl {
     public void MechanicalRecovery(RaceSim r,RaceSim.Car c){
         if(flag!=GREEN)return;zone=r.track.wrap(c.d);
         bool full=random.nextFloat()<.34f;
-        flag=full?SAFETY_CAR:VSC;until=r.time+(full?68:38);
-        log(r,c.id,full?"SC":"VSC",full?"Safety car neutralisation for stranded car":"Virtual safety car while car is recovered");
+        if(full)DeploySafetyCar(r,"Safety car deployed for stranded car");
+        else{flag=VSC;until=r.time+38;log(r,c.id,"VSC","Virtual safety car while car is recovered");}
+    }
+    public void DeploySafetyCar(RaceSim r,string reason){
+        if(r.complete||Safety.Active||flag==RED)return;
+        Safety.Start(r);if(!Safety.Active)return;
+        flag=SAFETY_CAR;log(r,-1,"SC",reason);
     }
     public void RedFlag(RaceSim r,string reason){
-        flag=RED;until=r.time+35;log(r,-1,"RED FLAG",reason);
+        if(flag==RED||r.complete)return;
+        Safety.Cancel();flag=RED;redStarted=r.time;redHold=35;Suspended=false;log(r,-1,"RED FLAG",reason);
+    }
+    // During the stationary suspension, wall-clock simulation ticks continue but
+    // the race clock, tyres, fuel, ERS, distances and lap timing are not scored.
+    public bool SuspensionTick(RaceSim r,float dt){
+        if(flag!=RED)return false;
+        if(r.time-redStarted<4f&&!Suspended)return false;
+        if(!Suspended){Suspended=true;log(r,-1,"SUSPENDED","Race clock and classification frozen");}
+        redHold=Math.Max(0,redHold-dt);
+        if(redHold<=0){
+            Suspended=false;Safety.Start(r,true);flag=Safety.Active?SAFETY_CAR:GREEN;
+            log(r,-1,"RESTART","Suspension lifted — rolling restart behind safety car");
+        }
+        return true;
     }
     public float SpeedCap(float ordinary)=>flag==RED?0:flag==SAFETY_CAR?Math.Min(35,ordinary*.64f):ordinary*(flag==VSC?.62f:.73f);
-    public float remaining(RaceSim r){return Math.Max(0,until-r.time);}
-    public string label(){return flag==RED?"RED FLAG":flag==SAFETY_CAR?"SAFETY CAR":flag==VSC?"VIRTUAL SAFETY CAR":flag==YELLOW?"LOCAL YELLOW":"GREEN FLAG";}
+    public float remaining(RaceSim r){return flag==RED?redHold:flag==SAFETY_CAR?0:Math.Max(0,until-r.time);}
+    public string label(){return flag==RED?(Suspended?"RACE SUSPENDED":"RED FLAG — SLOW"):flag==SAFETY_CAR?Safety.Label:flag==VSC?"VIRTUAL SAFETY CAR":flag==YELLOW?"LOCAL YELLOW":"GREEN FLAG";}
 }
 
 }

@@ -60,24 +60,23 @@ public static class UnityBuild {
         File.Copy(Path.GetFullPath(source+"/../ASSETS.md"),ResourceRoot+"/credits.txt",true);
         File.AppendAllText(ResourceRoot+"/credits.txt","\n"+File.ReadAllText(Path.Combine(authored,"ATTRIBUTION.txt")));
         string audioRoot=ResourceRoot+"/Audio";Directory.CreateDirectory(audioRoot);
-        var motors=Gridforge.UnityApp.EngineAudio.Families.SelectMany(f=>Gridforge.UnityApp.EngineAudio.Layers.Select(l=>f+"_"+l)).ToArray();
-        foreach(var old in new[]{"engine_low.wav","engine_mid.wav","engine_high.wav","f1_pass_a.ogg","f1_pass_b.ogg"}){
-            var obsolete=audioRoot+"/"+old;if(File.Exists(obsolete))File.Delete(obsolete);if(File.Exists(obsolete+".meta"))File.Delete(obsolete+".meta");
+        // Engine samples come from the user-imported OGG pack, not generated RPM approximations.
+        foreach(var old in Directory.GetFiles(audioRoot,"*.wav").Concat(new[]{audioRoot+"/f1_pass_a.ogg",audioRoot+"/f1_pass_b.ogg"})){
+            if(File.Exists(old))File.Delete(old);if(File.Exists(old+".meta"))File.Delete(old+".meta");
         }
-        foreach(string n in motors.Select(n=>n+".wav").Concat(new[]{"grandstand.ogg","tyre_lock.ogg","wheelgun.ogg"}))
+        foreach(string n in new[]{"grandstand.ogg","tyre_lock.ogg","wheelgun.ogg"})
             File.Copy(Path.Combine(source,"audio",n),Path.Combine(audioRoot,n),true);
         File.AppendAllText(ResourceRoot+"/credits.txt","\n"+File.ReadAllText(Path.Combine(source,"audio","ATTRIBUTION.txt")));
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-        foreach(string n in motors){
-            string path=audioRoot+"/"+n+".wav";var importer=AssetImporter.GetAtPath(path) as AudioImporter;
-            if(!importer)throw new InvalidOperationException("Engine waveform import failed "+n);
-            var settings=importer.defaultSampleSettings;settings.loadType=AudioClipLoadType.DecompressOnLoad;settings.compressionFormat=AudioCompressionFormat.PCM;settings.sampleRateSetting=AudioSampleRateSetting.PreserveSampleRate;importer.defaultSampleSettings=settings;importer.SaveAndReimport();
+        foreach(string n in new[]{"grandstand","tyre_lock","wheelgun"}){
+            string path=audioRoot+"/"+n+".ogg";var importer=AssetImporter.GetAtPath(path) as AudioImporter;
+            if(!importer)throw new InvalidOperationException("Recorded ancillary audio import failed "+n);
+            var settings=importer.defaultSampleSettings;settings.loadType=AudioClipLoadType.CompressedInMemory;settings.compressionFormat=AudioCompressionFormat.Vorbis;importer.defaultSampleSettings=settings;importer.SaveAndReimport();
             var wave=Resources.Load<AudioClip>("Gridforge/Audio/"+n);
-            if(!wave||wave.samples<17640||wave.channels!=1||wave.frequency!=44100)throw new InvalidOperationException("Recorded motor audio failed validation "+n);
-            if(!wave.GetData(new float[64],0))throw new InvalidOperationException("Recorded motor PCM cannot be read "+n);
+            if(!wave||wave.length<=0)throw new InvalidOperationException("Recorded ancillary audio missing "+n);
         }
         var packaged=Resources.Load<TextAsset>("Gridforge/calendar");
-        if(!packaged)throw new InvalidOperationException("Active calendar missing");
+        if(!packaged)throw new InvalidOperationException("Packaged calendar missing");
         var actual=JsonUtility.FromJson<CalendarData>(packaged.text).venues;
         if(actual.Length!=ActiveCalendar.RoundCount||actual.Any(v=>v.key==ActiveCalendar.ExcludedVenue)||
            Resources.Load<TextAsset>("Gridforge/Tracks/"+ActiveCalendar.ExcludedVenue)!=null||

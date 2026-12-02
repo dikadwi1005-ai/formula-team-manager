@@ -47,6 +47,10 @@ public sealed class SessionTrackGraphic : Graphic {
                 bool player=race.isPlayer(i);if(player)Dot(vh,pos,7,Color.white);
                 Dot(vh,pos,player?5:4,raceTeamColors[i/2]);
             }
+            if(race.control.Safety.Visible){
+                var s=race.control.Safety;var p=race.track.lanePoint(s.Distance,s.Lane);
+                var q=Project(new Vector2(p.x,p.z));Dot(vh,q,8,Color.white);Dot(vh,q,6,new Color32(255,180,30,255));
+            }
             return;
         }
         foreach(var c in session.cars){

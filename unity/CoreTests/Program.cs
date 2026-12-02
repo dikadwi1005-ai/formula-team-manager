@@ -370,7 +370,7 @@ static class Program {
         var classification=live.Ranked();Check(classification.Select(id=>live.cars[id].best).SequenceEqual(classification.Select(id=>live.cars[id].best).OrderBy(x=>x)),"session timing sorted "+WeekendFlow.Names[session]+" "+field.carCount());
         Check(flow.CloseSession()&&flow.RaceReady==(session==5),"only Q3 commits race grid "+WeekendFlow.Names[session]+" "+field.carCount());
       }
-      Check(managed.grid.Distinct().Count()==field.carCount()&&managed.grid.Take(10).SequenceEqual(flow.sessions[5].Ranked())&&managed.grid.Skip(10).Take(6).SequenceEqual(flow.sessions[4].Ranked().Skip(10))&&managed.grid.Skip(16).SequenceEqual(flow.sessions[3].Ranked().Skip(16)),"knockout grid grouping "+field.carCount());
+      Check(managed.grid.Distinct().Count()==field.carCount()&&managed.qualifyingOrder.Take(10).SequenceEqual(flow.sessions[5].Ranked())&&managed.qualifyingOrder.Skip(10).Take(6).SequenceEqual(flow.sessions[4].Ranked().Skip(10))&&managed.qualifyingOrder.Skip(16).SequenceEqual(flow.sessions[3].Ranked().Skip(16))&&managed.grid.SequenceEqual(WeekendFlow.ApplyGridPenalties(managed.qualifyingOrder,managed.gridPenalties)),"knockout grid grouping "+field.carCount());
       Check(managed.practiceDone&&managed.qualified&&managed.qualifying.Any(float.IsFinite),"session grid finalized "+field.carCount());
       var managedRace=new RaceSim(bh,57,1,1,false,2026,field);managed.apply(managedRace);
       Check(managedRace.order.SequenceEqual(managed.grid),"managed qualifying grid carried to race "+field.carCount());
@@ -419,6 +419,7 @@ static class Program {
     Check(RaceDynamics.Faults.Count(x=>x.terminal)==12&&RaceDynamics.Fault(0)==null,"recoverable and terminal mechanical classification");
     Check(RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.Low)<RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.Medium)&&RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.Medium)<RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.High)&&RaceDynamics.Wake(2,0,1,DirtyAirLevel.High)==0,"dirty air preset and gap response");
     var catalog=Data<SoundPackCatalog>(assets+"/data/soundpack-2026.json");catalog.Validate();
+    Check(catalog.events.Length==36&&catalog.events.Any(e=>e.path=="common/screw"&&e.status=="recorded auxiliary")&&catalog.events.Any(e=>e.path=="surfaces/gravel"&&e.status=="shared recording"),"36 event routing catalogue with honest provenance");
     Check(catalog.samples.Length==685&&catalog.samples.Select(x=>x.profile).Distinct().Count()==8,"eight recorded profiles and all 685 indexed files");
     Check(catalog.samples.Count(x=>x.category=="unclassified")==12&&SoundPackRouting.Profile("team-red-bull-racing")!=SoundPackRouting.Profile("team-racing-bulls")&&SoundPackRouting.Profile("team-mclaren")=="mclaren","no invented classification of ambiguous samples; distinct team recordings");
     foreach(var name in TrackRaceProfile.ExpandedVenues){
@@ -448,6 +449,25 @@ static class Program {
     Check(c.retired&&race.finished==1&&c.finish>0&&!TrafficClearance.Active(c),"terminal fault DNF counted once and removed from traffic");
     race.Retire(c,"second call");Check(race.finished==1,"duplicate retirement prevented");
     race.control.RedFlag(race,"test suspension");Check(race.control.flag==RaceControl.RED&&race.control.SpeedCap(80)==0,"race control red flag speed hold");
+    var raw=new[]{0,1,2,3,4,5};var penalty=new[]{3,0,0,0,0,0};
+    Check(WeekendFlow.ApplyGridPenalties(raw,penalty).SequenceEqual(new[]{1,2,3,0,4,5}),"qualifying grid penalty applied after classification");
+    var neutral=new RaceSim(t,12,1,1,false,21,roster);neutral.control.enabled=false;neutral.time=50;
+    for(int i=0;i<neutral.cars.Length;i++){var x=neutral.cars[i];x.d=x.prevD=t.length+150-i*14;x.lap=1;x.lane=x.prevLane=t.preferredLane(x.d);x.speed=24;}
+    neutral.control.DeploySafetyCar(neutral,"Test safety vehicle deployment");
+    float scStart=neutral.control.Safety.Distance;bool travelled=false,pacing=false,returning=false,finite=true;
+    for(int n=0;n<18000&&neutral.control.flag==RaceControl.SAFETY_CAR;n++){
+        neutral.tick(.1f);var sc=neutral.control.Safety;
+        if(sc.Visible){travelled|=sc.Distance>scStart+20;finite&=float.IsFinite(sc.Distance)&&float.IsFinite(sc.Lane)&&sc.Distance>=sc.PreviousDistance;}
+        pacing|=sc.Phase==SafetyCarPhase.Pacing;returning|=sc.Phase==SafetyCarPhase.PitReturn||sc.Phase==SafetyCarPhase.Restart;
+    }
+    Check(travelled&&pacing&&returning&&finite&&neutral.control.flag==RaceControl.GREEN,"moving safety car gathers field, returns to pits and restarts");
+    neutral.control.RedFlag(neutral,"Test suspension");for(int n=0;n<60&&!neutral.control.Suspended;n++)neutral.tick(.1f);
+    Check(neutral.control.Suspended,"red flag enters stationary suspension");float clock=neutral.time,distance=neutral.cars[0].d,wear=neutral.cars[0].wear,fuel=neutral.cars[0].fuel;
+    for(int n=0;n<100;n++)neutral.tick(.1f);
+    Check(neutral.time==clock&&neutral.cars[0].d==distance&&neutral.cars[0].wear==wear&&neutral.cars[0].fuel==fuel,"red flag freezes clock, progress, tyres and fuel");
+    for(int n=0;n<350&&neutral.control.flag==RaceControl.RED;n++)neutral.tick(.1f);
+    Check(neutral.control.flag==RaceControl.SAFETY_CAR&&neutral.control.Safety.Active&&!neutral.control.Suspended,"red flag restarts behind a safety car");
+
  }
  static void Main(string[] args){
     string assets=Path.GetFullPath(args.Length>0?args[0]:"assets");

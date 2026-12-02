@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace Gridforge.UnityApp {
 public sealed partial class Pitwall {
     bool soundPackBusy;
-    Text soundPackStatus;AudioSource auditionSource;AudioClip auditionClip;Coroutine auditionLoad;int audioProfile,audioPage;
+    Text soundPackStatus;AudioSource auditionSource;AudioClip auditionClip;Coroutine auditionLoad;int audioProfile,audioPage,eventPage;
     void SoundPackSettings(){
         NewPage("RACE SOUND PACK","RECORDED 2026 SAMPLES");
         Block(screen,28,110,1544,535,Panel);
@@ -18,7 +18,24 @@ public sealed partial class Pitwall {
         Label(screen,"Choose GRIDFORGE-2026-Sound-Pack-OGG.zip from your downloaded files.\n\nEach sample is checked against the original converted recording.\nThe archive is installed once and works offline.",55,278,1490,180,24,White);
         Btn(screen,"IMPORT SOUND PACK ZIP",55,507,1490,88,()=>{if(!soundPackBusy)StartCoroutine(ImportSoundPack());},true);
         Btn(screen,"BROWSE 685 RECORDINGS",55,615,1490,65,()=>{if(!soundPackBusy&&SoundPackInstall.Ready)SoundPackBrowser();});
+        Btn(screen,"EVENT ROUTING  /  36 EVENTS",55,690,1490,65,()=>{if(!soundPackBusy)SoundEvents();});
         Btn(screen,"BACK",28,790,300,80,()=>{if(!soundPackBusy)Settings();});
+    }
+    void SoundEvents(){
+        StopAudition();NewPage("SOUND EVENT ROUTING","36 SOURCE EVENT PATHS — STATUS & RECORDING PROVENANCE");
+        var events=SoundPackInstall.Catalog().events;const int pageSize=8;int pages=(events.Length+pageSize-1)/pageSize;
+        eventPage=Mathf.Clamp(eventPage,0,pages-1);
+        for(int j=0;j<pageSize;j++){
+            int i=eventPage*pageSize+j;if(i>=events.Length)break;
+            var e=events[i];float y=115+j*78;Block(screen,35,y,1530,70,Panel);
+            Label(screen,e.path,48,y+3,890,30,20,White);
+            Label(screen,e.mapping,48,y+35,1180,29,16,Muted);
+            Label(screen,e.status.ToUpperInvariant(),1230,y+7,315,54,17,e.status=="direct"?Color.green:e.status=="not identified"?new Color(1,.55f,.32f):White,TextAnchor.MiddleRight);
+        }
+        Btn(screen,"PREV",40,785,280,75,()=>{eventPage=(eventPage+pages-1)%pages;SoundEvents();});
+        Label(screen,(eventPage+1)+"/"+pages,620,785,360,75,24,White,TextAnchor.MiddleCenter);
+        Btn(screen,"NEXT",1050,785,240,75,()=>{eventPage=(eventPage+1)%pages;SoundEvents();});
+        Btn(screen,"BACK",1301,785,270,75,SoundPackSettings);
     }
     void StopAudition(){
         if(auditionLoad!=null){StopCoroutine(auditionLoad);auditionLoad=null;}

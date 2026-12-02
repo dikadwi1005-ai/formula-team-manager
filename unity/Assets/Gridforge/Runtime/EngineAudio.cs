@@ -11,21 +11,23 @@ namespace Gridforge.UnityApp {
 public sealed class EngineAudio : MonoBehaviour {
     const int MaxVoices=24,CacheLimit=48;
     sealed class Voice {
-        public AudioSource a,b,fx,aux;public string key="",profile="";public int gear=1,sequence,active;
-        public float gain,pan,rate=1,lastEvent,lastAux,loadSince,fxUntil,auxUntil,lastDamage=-10;public bool audible,external,started;
+        public AudioSource a,b,fx,aux,surface;public string key="",profile="";public int gear=1,sequence,active;
+        public float gain,pan,rate=1,surfaceGain,surfacePitch=1,lastEvent,lastAux,loadSince,fxUntil,auxUntil,lastDamage=-10;public bool audible,external,started;
         public AudioSource Current=>active==0?a:b;
         public AudioSource Other=>active==0?b:a;
     }
     sealed class Entry{public AudioClip clip;public float used;public bool loading,failed;}
     readonly Voice[] voices=new Voice[MaxVoices];
     readonly Dictionary<string,Entry> cache=new Dictionary<string,Entry>();
-    SoundPackCatalog catalog;string root;bool launch,ready;AudioSource environment;
+    SoundPackCatalog catalog;string root;bool launch,ready;AudioSource environment,crowd,wheelgun;float lastGun=-10;
     float nextAmbience;
     AudioSource Source(string label,bool loop){
         var node=new GameObject(label);node.transform.SetParent(transform,false);
         var a=node.AddComponent<AudioSource>();a.loop=loop;a.playOnAwake=false;a.spatialBlend=0;a.volume=0;a.dopplerLevel=0;return a;
     }
     public void Build(){
+        crowd=Source("Recorded spectator field ambience",true);crowd.clip=Resources.Load<AudioClip>("Gridforge/Audio/grandstand");
+        wheelgun=Source("Recorded impact wrench",false);wheelgun.clip=Resources.Load<AudioClip>("Gridforge/Audio/wheelgun");
         // No fallback oscillator, pitch table or synthetic engine. Missing pack is silent.
         if(!SoundPackInstall.Ready)return;
         try{catalog=SoundPackInstall.Catalog();root=SoundPackInstall.Root;ready=true;}
@@ -34,7 +36,7 @@ public sealed class EngineAudio : MonoBehaviour {
     }
     Voice GetVoice(int i){
         if(voices[i]!=null)return voices[i];
-        return voices[i]=new Voice{a=Source("Recorded engine "+i+" A",true),b=Source("Recorded engine "+i+" B",true),fx=Source("Recorded event "+i,false),aux=Source("Recorded mechanical "+i,false)};
+        return voices[i]=new Voice{a=Source("Recorded engine "+i+" A",true),b=Source("Recorded engine "+i+" B",true),fx=Source("Recorded event "+i,false),aux=Source("Recorded mechanical "+i,false),surface=Source("Recorded surface rolling "+i,true)};
     }
     AudioClip Request(SoundSample sample){
         if(sample==null||!ready)return null;
@@ -56,7 +58,7 @@ public sealed class EngineAudio : MonoBehaviour {
     void Trim(){
         if(cache.Count<=CacheLimit)return;
         var usingClips=new HashSet<AudioClip>();
-        foreach(var v in voices)if(v!=null)foreach(var a in new[]{v.a,v.b,v.fx,v.aux})if(a.clip)usingClips.Add(a.clip);
+        foreach(var v in voices)if(v!=null)foreach(var a in new[]{v.a,v.b,v.fx,v.aux,v.surface})if(a.clip)usingClips.Add(a.clip);
         if(environment&&environment.clip)usingClips.Add(environment.clip);
         foreach(var key in cache.Where(k=>!k.Value.loading&&!usingClips.Contains(k.Value.clip)).OrderBy(k=>k.Value.used).Select(k=>k.Key).ToArray()){
             if(cache.Count<=CacheLimit)break;var e=cache[key];if(e.clip)Destroy(e.clip);cache.Remove(key);
@@ -71,11 +73,18 @@ public sealed class EngineAudio : MonoBehaviour {
     }
     public void SetLaunch(bool value){launch=value;}
     public void Silence(){
-        foreach(var v in voices)if(v!=null){v.audible=false;v.gain=0;foreach(var a in new[]{v.a,v.b,v.fx,v.aux}){a.volume=0;a.Stop();}v.key="";}
+        foreach(var v in voices)if(v!=null){v.audible=false;v.gain=0;v.surfaceGain=0;foreach(var a in new[]{v.a,v.b,v.fx,v.aux,v.surface}){a.volume=0;a.Stop();}v.key="";}
         if(environment){environment.volume=0;environment.Stop();}
+        if(crowd){crowd.volume=0;crowd.Stop();}if(wheelgun){wheelgun.volume=0;wheelgun.Stop();}
     }
     public void SetAmbience(bool exterior,bool grid,float timeScale){
         // Wind/rolling recordings are only available where their source definition fits.
+        if(crowd&&crowd.clip){
+            float target=exterior&&timeScale>0?(grid?.085f:.105f):0;
+            if(target>0&&!crowd.isPlaying)crowd.Play();
+            crowd.volume=Mathf.MoveTowards(crowd.volume,target,Time.unscaledDeltaTime*.25f);
+            if(target==0&&crowd.volume<.001f)crowd.Stop();
+        }
         if(!ready||!environment)return;
         if(timeScale<=0||!exterior){environment.volume=0;return;}
         if(!environment.clip&&Time.unscaledTime>=nextAmbience){
@@ -107,18 +116,31 @@ public sealed class EngineAudio : MonoBehaviour {
         v.lastEvent=Time.unscaledTime;OneShot(v,category,proximity,.65f);
     }
     
+    public void PitGun(float proximity){
+        if(!wheelgun||!wheelgun.clip||proximity>65||Time.unscaledTime-lastGun<.55f)return;
+        lastGun=Time.unscaledTime;wheelgun.volume=.7f/(1+proximity*.065f);wheelgun.pitch=1;wheelgun.Play();
+    }
+    public void SetSurface(int index,ContactSurface surface,float speed,float proximity){
+        if(!ready||index<0||index>=voices.Length)return;var v=voices[index];if(v==null)return;
+        v.surfaceGain=v.audible?SoundPackRouting.SurfaceGain(surface,speed)/(1+proximity*.045f):0;
+        v.surfacePitch=Mathf.Clamp(.75f+speed/105,.75f,1.35f);
+        if(v.surfaceGain>0&&!v.surface.isPlaying){
+            var clip=Request(Select(v.profile,"tyre_rolling",v.external,index));
+            if(clip){v.surface.clip=clip;v.surface.loop=true;v.surface.Play();}
+        }
+    }
     public void DamageEvent(int index,string category,float proximity,bool repeating=false){
         if(!ready||index<0||index>=voices.Length)return;
         var v=voices[index];if(v==null||!v.audible||Time.unscaledTime-v.lastDamage<(repeating?3.8f:.28f))return;
         v.lastDamage=Time.unscaledTime;OneShot(v,category,proximity,repeating?.36f:.82f,true);
     }
-    public void SetCar(int index,string team,float speed,float previous,float dt,float distance,float pan,float radial,bool focused,bool onboard,bool stationary,bool running,bool allowed,float timeScale,bool formationRev=false){
+    public void SetCar(int index,string team,float speed,float previous,float dt,float distance,float pan,float radial,bool focused,bool onboard,bool stationary,bool running,bool allowed,float timeScale,bool formationRev=false,bool limiter=false){
         if(!ready||index<0||index>=MaxVoices)return;
         var v=GetVoice(index);v.profile=SoundPackRouting.Profile(team);v.external=!(onboard&&focused);
         v.audible=running&&allowed&&timeScale>0;if(!v.audible){MuteCar(index);return;}
         float acceleration=(speed-previous)/Mathf.Max(.04f,dt);
         int gear=EngineTone.GearWithHysteresis(speed,v.gear);
-        string category=SoundPackRouting.EngineCategory(speed,acceleration,gear,launch||formationRev);
+        string category=limiter?(speed<2?"idle":"low"):SoundPackRouting.EngineCategory(speed,acceleration,gear,launch||formationRev);
         float now=Time.unscaledTime;
         // Shift samples are actual recordings; do not try to layer a full RPM sweep over a loop.
         if(gear!=v.gear&&now-v.lastEvent>.6f){
@@ -150,7 +172,7 @@ public sealed class EngineAudio : MonoBehaviour {
             OneShot(v,acceleration>2?"turbo":v.external?"tyre_rolling":"transmission",distance,.10f,true);
         }
     }
-    public void MuteCar(int i){if(i>=0&&i<voices.Length&&voices[i]!=null){voices[i].audible=false;voices[i].gain=0;}}
+    public void MuteCar(int i){if(i>=0&&i<voices.Length&&voices[i]!=null){voices[i].audible=false;voices[i].gain=0;voices[i].surfaceGain=0;}}
     void Update(){
         if(!ready)return;float dt=Time.unscaledDeltaTime;
         foreach(var v in voices)if(v!=null){
@@ -159,7 +181,10 @@ public sealed class EngineAudio : MonoBehaviour {
             a.pitch=Mathf.MoveTowards(a.pitch,v.rate,dt*2);a.panStereo=v.pan;b.panStereo=v.pan;
             if(b.volume<=.001f){b.Stop();b.clip=null;}
             if(!v.audible&&a.volume<=.001f){a.Stop();a.clip=null;v.key="";}
-            if(!v.audible){v.fx.Stop();v.aux.Stop();}
+            v.surface.volume=Mathf.MoveTowards(v.surface.volume,v.audible?v.surfaceGain:0,dt*2.2f);
+            v.surface.pitch=Mathf.MoveTowards(v.surface.pitch,v.surfacePitch,dt*2);v.surface.panStereo=v.pan;
+            if(v.surface.volume<.001f&&v.surfaceGain<=0){v.surface.Stop();v.surface.clip=null;}
+            if(!v.audible){v.fx.Stop();v.aux.Stop();v.surfaceGain=0;}
             if(Time.unscaledTime>v.fxUntil)v.fx.Stop();if(Time.unscaledTime>v.auxUntil)v.aux.Stop();
             if(!v.fx.isPlaying)v.fx.clip=null;if(!v.aux.isPlaying)v.aux.clip=null;
         }
