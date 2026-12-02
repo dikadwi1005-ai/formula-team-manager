@@ -68,6 +68,47 @@ def build(v):
             q=origin+np.array([ix+.5,iy+.5])*step
             if nearest(q)>v["width"]*.5+step*1.45:
                 water.extend([round(q[0],2),round(raw[0],2),round(-q[1],2),step])
+    # The source Melbourne route is an unsurveyed approximation and omitted
+    # Albert Park Lake entirely. The event venue is around a central lake:
+    # https://www.australia.gp/en/albert-park-circuit
+    # Fit a conservative illustrative water body inside the route; not a shoreline survey.
+    approximate_lake=False
+    if v["key"]=="melbourne" and not water:
+        centre=xy.mean(axis=0);off=xy-centre
+        _,axes=np.linalg.eigh(off.T@off);coords=off@axes
+        radius=np.ptp(coords,axis=0)*np.array([.27,.34])
+        mask=Image.new("1",tuple(size.tolist()),0)
+        ImageDraw.Draw(mask).polygon([tuple(q) for q in (xy-origin)/step],fill=1)
+        for iy,ix in zip(*np.where(np.asarray(mask))):
+            q=origin+np.array([ix+.5,iy+.5])*step
+            c=(q-centre)@axes
+            # Asymmetric outline, trimmed well inside the actual road corridor.
+            ellipse=float(np.sum((c/np.maximum(1,radius))**2))
+            if ellipse<1+.12*math.sin(c[1]/85) and nearest(q)>68:
+                water.extend([round(q[0],2),round(ground(*q)+.16,2),round(-q[1],2),step])
+        approximate_lake=bool(water)
+    # Sparse landscapes: bounded clusters in park/forest, keep all trees away from
+    # mapped or illustrative water and the existing race/pit corridor.
+    if v["key"] in ("melbourne","suzuka"):
+        rng=np.random.default_rng(32026+len(v["key"]))
+        wet_pts=np.asarray(water,dtype=float).reshape(-1,4)
+        tree_pts=[np.array([x,-z]) for x,y,z,t in np.asarray(trees).reshape(-1,4)]
+        def clear_water(q):
+            return not len(wet_pts) or not np.any(np.sum((wet_pts[:,[0,2]]*np.array([1,-1])-q)**2,axis=1)<18**2)
+        tree_pts=[q for q in tree_pts if clear_water(q)]
+        trees=[]
+        for q in tree_pts:trees.extend([round(q[0],2),round(ground(*q),2),round(-q[1],2),1])
+        for i in range(0,len(xy),4):
+            tangent=xy[(i+2)%len(xy)]-xy[(i-2)%len(xy)]
+            normal=np.array([-tangent[1],tangent[0]])/max(.01,np.linalg.norm(tangent))
+            for side in (-1,1):
+                for off in (31,63,102):
+                    if len(trees)//4>=1100:break
+                    q=xy[i]+normal*side*(off+rng.uniform(-9,9))+tangent/max(1,np.linalg.norm(tangent))*rng.uniform(-9,9)
+                    if nearest(q)<v["width"]*.5+17 or not clear_water(q):continue
+                    if tree_pts and np.min(np.sum((np.asarray(tree_pts)-q)**2,axis=1))<12**2:continue
+                    tree_pts.append(q);trees.extend([round(q[0],2),round(ground(*q),2),round(-q[1],2),int(rng.integers(0,2))])
+                    generated+=1
     # Original, explicitly procedural race infrastructure, not surveyed buildings.
     # Oriented footprint validation against the full track, pit corridor, mapped
     # buildings/water and other accepted structures prevents objects on asphalt.
@@ -126,7 +167,7 @@ def build(v):
         for centre,radius in occupied:
             keep &= np.linalg.norm(tree_array[:,[0,2]]*np.array([1,-1])-centre,axis=1)>radius+2.6
         trees=tree_array[keep].reshape(-1).tolist()
-    return {"version":2,"key":v["key"],"buildings":builds,"trees":trees,"water":water,"generatedTrees":generated,"stands":stands,"services":services}
+    return {"version":2,"key":v["key"],"buildings":builds,"trees":trees,"water":water,"generatedTrees":generated,"approximateLake":approximate_lake,"stands":stands,"services":services}
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--tracks",type=Path,default=Path("assets/tracks"));p.add_argument("--out",type=Path,default=Path("authored/scenery"));a=p.parse_args()

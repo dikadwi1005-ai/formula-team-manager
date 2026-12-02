@@ -100,7 +100,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
         white=Mat("White markings",new Color(.86f,.87f,.82f));red=Mat("Kerb red",new Color(.71f,.13f,.13f));barrier=Mat("Barrier",new Color(.48f,.52f,.55f));runoff=Mat("Runoff",new Color(.38f,.39f,.37f));
         BuildTerrain();yield return null;float w=track.width*.5f;Strip("Track asphalt",0,track.length,-w,w,.04f,road,false);yield return null;
         for(int s=-1;s<=1;s+=2){
-            Strip("Run-off",0,track.length,s*w,s*(w+3.3f),-.03f,runoff,false);
+            BuildRunoffSurfaces(s,w);
             Strip("Edge",0,track.length,s*(w-.20f),s*(w-.05f),.065f,white,false);
             BuildCornerKerbs(s,w);
             if(s==track.pitSide){float start=track.pitExit+45,span=track.wrap(track.pitEntry-45-start);if(span>0)Strip("Guard rail",start,span,s*(w+3.3f),s*(w+3.45f),.55f,barrier,false);}

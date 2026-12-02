@@ -17,12 +17,13 @@ public sealed partial class RaceWorld {
             Face(e,h,g,f);Face(a,e,f,b);Face(b,f,g,c);Face(c,g,h,d);Face(d,h,e,a);Face(a,b,c,d);
         }
         public void Canopy(Vector3 p,float radius,float height){
-            int n=8;for(int i=0;i<n;i++){
+            int n=7;float[] r={.48f,1f,.77f,.31f},y={-.43f,-.04f,.45f,.90f};
+            for(int layer=0;layer<r.Length-1;layer++)for(int i=0;i<n;i++){
                 float a=2*Mathf.PI*i/n,b=2*Mathf.PI*(i+1)/n;
-                Vector3 v=p+new Vector3(Mathf.Cos(a)*radius,0,Mathf.Sin(a)*radius),w=p+new Vector3(Mathf.Cos(b)*radius,0,Mathf.Sin(b)*radius);
-                Vector3 top=p+Vector3.up*height,bot=p-Vector3.up*height*.4f;
-                Face(v,top,w,w);Face(w,bot,v,v);
+                Vector3 P(int j,float t)=>p+new Vector3(Mathf.Cos(t)*radius*r[j],height*y[j],Mathf.Sin(t)*radius*r[j]);
+                Face(P(layer,a),P(layer+1,a),P(layer+1,b),P(layer,b));
             }
+            for(int i=0;i<n;i++){float a=2*Mathf.PI*i/n,b=2*Mathf.PI*(i+1)/n;var v=p+new Vector3(Mathf.Cos(a)*radius*r[3],height*y[3],Mathf.Sin(a)*radius*r[3]);var w=p+new Vector3(Mathf.Cos(b)*radius*r[3],height*y[3],Mathf.Sin(b)*radius*r[3]);Face(v,p+Vector3.up*height,w,w);}
         }
         public void Water(float x,float y,float z,float side){float h=side*.5f;Face(new Vector3(x-h,y,z-h),new Vector3(x-h,y,z+h),new Vector3(x+h,y,z+h),new Vector3(x+h,y,z-h));}
         public void Emit(RaceWorld w,string name,Material material,bool shadows=true){
@@ -49,6 +50,18 @@ public sealed partial class RaceWorld {
     void CameraObstacle(Vector3 center,Vector3 size,float yaw){
         var obj=new GameObject("Camera obstruction proxy");obj.transform.SetParent(root,false);obj.layer=CameraObstacleLayer;
         obj.transform.position=center;obj.transform.rotation=Quaternion.Euler(0,yaw,0);var box=obj.AddComponent<BoxCollider>();box.size=size;
+    }
+    void BuildRunoffSurfaces(int side,float half){
+        var sandy=Mat("Sand runoff",new Color(.67f,.53f,.34f));var gravel=Mat("Gravel runoff",new Color(.49f,.48f,.40f));var turf=Mat("Artificial turf",new Color(.17f,.36f,.32f));var grassMargin=Mat("Grass runoff",new Color(.26f,.39f,.23f));
+        float start=0;ContactSurface old=SoundPackRouting.Surface(track,0,side*(half+1.35f),0);
+        Material M(ContactSurface a)=>a==ContactSurface.Gravel?gravel:a==ContactSurface.Sand?sandy:a==ContactSurface.ArtificialTurf?turf:grassMargin;
+        for(float d=30;d<track.length;d+=30){
+            var material=SoundPackRouting.Surface(track,d,side*(half+1.35f),0);
+            if(material==old)continue;
+            Strip("Physical runoff "+old,start,d-start,side*(half+.12f),side*(half+3.25f),.008f,M(old),false);
+            start=d;old=material;
+        }
+        if(track.length-start>0)Strip("Physical runoff "+old,start,track.length-start,side*(half+.12f),side*(half+3.25f),.008f,M(old),false);
     }
     void BuildCornerKerbs(int side,float half){
         const float sample=8;int n=Mathf.CeilToInt(track.length/sample);

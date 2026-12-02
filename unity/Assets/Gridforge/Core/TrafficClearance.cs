@@ -64,7 +64,9 @@ public static class TrafficClearance {
     public static bool BodiesOverlap(Track t,RaceSim.Car a,RaceSim.Car b)=>Intersects(t,a,b);
     static float FollowLane(Track t,RaceSim.Car c,float d,float dt){
         if(c.pit>=2||c.incident!=0)return c.prevLane;
-        return c.prevLane+RaceSim.clamp(t.ClampLane(d,c.prevLane+t.preferredLane(d)-t.preferredLane(c.prevD))-c.prevLane,-dt*5f,dt*5f);
+        // Re-evaluate the reference at the reserved station instead of clipping
+        // its lateral component a second time. Independent yielding remains bounded.
+        return t.ClampLane(d,c.prevLane+t.preferredLane(d)-t.preferredLane(c.prevD));
     }
     static void Set(RaceSim.Car c,float d,float l,float dt){
         c.d=d;c.lane=l;c.speed=Math.Min(c.speed,Math.Max(0,(d-c.prevD)/dt));c.laneVelocity=(l-c.prevLane)/dt;

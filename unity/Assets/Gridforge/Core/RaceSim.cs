@@ -354,9 +354,10 @@ public sealed class RaceSim {
                 nextLane=track.ClampLane(c.d+deltaD,nextLane);
                 if(c.avoidKerbs)nextLane=clamp(nextLane,-maxLane*.75f,maxLane*.75f);
             }
-            // The reference, incident and pit transition can all shift together.
-            // Apply a physical lateral velocity budget to their combined displacement.
-            nextLane=move(oldLane,nextLane,5f*dt);
+            // Reference motion is inherent in the selected geometric trajectory,
+            // not an independent lane change. Bound only the residual servo motion.
+            // Otherwise the old 5 m/s total budget clipped the apex on fast entries.
+            nextLane=oldLane+refShift+clamp(nextLane-oldLane-refShift,-5f*dt,5f*dt);
             c.lane=nextLane;c.laneVelocity=(nextLane-oldLane)/dt;
             c.d+=deltaD;
             motionCurve[i]=curve;
