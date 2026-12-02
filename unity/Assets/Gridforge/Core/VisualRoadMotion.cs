@@ -72,18 +72,35 @@ public sealed class VisualRoadMotion {
         float travel=VehicleMotion.HorizontalDistance(Along(d,lane,slope,axleZ-h,referenceWeight),Along(d,lane,slope,axleZ+h,referenceWeight));
         return VehicleMotion.SignedAngle(b-a)/VehicleMotion.RadToDeg/Math.Max(.2f,travel);
     }
-    // Solve wheel-ground station and lane from the actual rigid hub position.
-    // Two local Newton steps prevent crude centreline offsets at hairpins from
-    // sampling the wrong kerb or road height.
+    // Solve only the longitudinal residual; lateral distance is an exact
+    // projection on the road normal, even at the inside radius of a hairpin.
+    float Residual(float x,float z,float d,out float lane){
+        track.HorizontalFrame(d,out var p,out float rx,out float rz);
+        float dx=x-p.x,dz=z-p.z;lane=dx*rx+dz*rz;return -dx*rz+dz*rx;
+    }
     public void GroundCoordinates(float targetX,float targetZ,ref float d,ref float lane){
-        for(int i=0;i<2;i++){
-            var p=track.lanePoint(d,lane);if(Math.Abs(targetX-p.x)+Math.Abs(targetZ-p.z)<.003f)break;var a=track.lanePoint(d-.65f,lane);var b=track.lanePoint(d+.65f,lane);
-            var l=track.lanePoint(d,lane+1);float ax=(b.x-a.x)/1.3f,az=(b.z-a.z)/1.3f,bx=l.x-p.x,bz=l.z-p.z;
-            float det=ax*bz-az*bx;if(Math.Abs(det)<.08f)break;
-            float ex=targetX-p.x,ez=targetZ-p.z;
-            d+=RaceSim.clamp((ex*bz-ez*bx)/det,-1.2f,1.2f);
-            lane+=RaceSim.clamp((ax*ez-az*ex)/det,-.8f,.8f);
+        float seed=d,best=d,error=Residual(targetX,targetZ,d,out lane),bestError=Math.Abs(error),bestLane=lane;
+        for(int i=0;i<5&&bestError>.002f;i++){
+            float derivative=(Residual(targetX,targetZ,d+.10f,out _)-Residual(targetX,targetZ,d-.10f,out _))/.20f;
+            if(Math.Abs(derivative)<.025f)break;
+            float next=RaceSim.clamp(d-RaceSim.clamp(error/derivative,-1.6f,1.6f),seed-5,seed+5);
+            float e=Residual(targetX,targetZ,next,out float l);
+            if(Math.Abs(e)>=Math.Abs(error))break;
+            d=best=next;error=e;bestError=Math.Abs(e);bestLane=l;
         }
+        // A normal can become nearly tangent to the target near the inside
+        // of a tight turn. Bracket locally rather than invert a singular matrix.
+        if(bestError>.008f){
+            float last=seed-5,previous=Residual(targetX,targetZ,last,out float ll);
+            if(Math.Abs(previous)<bestError){best=last;bestError=Math.Abs(previous);bestLane=ll;}
+            for(int i=1;i<=40;i++){
+                float at=seed-5+i*.25f,e=Residual(targetX,targetZ,at,out float l);
+                if(Math.Abs(e)<bestError){best=at;bestError=Math.Abs(e);bestLane=l;}
+                if(e*previous<0){float lo=last,hi=at,f=previous;for(int k=0;k<13;k++){float mid=(lo+hi)*.5f,m=Residual(targetX,targetZ,mid,out float ml);if(Math.Abs(m)<bestError){best=mid;bestError=Math.Abs(m);bestLane=ml;}if(m*f>0){lo=mid;f=m;}else hi=mid;}}
+                if(bestError<.002f)break;last=at;previous=e;
+            }
+        }
+        d=best;lane=bestLane;
     }
     public static float SteeringWeight(Track t,float lane)=>t.HasKerbAtlas?1-Track.Smooth01((Math.Abs(lane)-t.width*.5f)/3.5f):0;
     public static float SuspensionTarget(float residual,bool kerb){

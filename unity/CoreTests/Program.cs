@@ -225,6 +225,14 @@ static class Program {
             CarVisualRules.AeroDemand(t,d,20,0,false,false)==0;
     }
     Check(maxGroundError<.09f,"actual hub road projection error "+maxGroundError.ToString("F4")+"m");
+    float insideError=0;
+    for(float d=0;d<t.length;d+=2)foreach(float lane in new[]{-6.8f,-5.4f,-3.2f,0,3.2f,5.4f,6.8f}){
+        var target=t.lanePoint(d+.45f,lane+.32f);float station=d,offset=lane;
+        visual.GroundCoordinates(target.x,target.z,ref station,ref offset);
+        insideError=Math.Max(insideError,VehicleMotion.HorizontalDistance(target,t.lanePoint(station,offset)));
+    }
+    Check(insideError<.09f,"actual road projection on independent inside/outside lines "+insideError.ToString("F4")+"m");
+
     Check(aeroSafe&&maxAero>.8f,"geometry-derived straight mode opens on real straights and locks out wet/pit/restrictions/hairpins");
     var seamA=visual.Point(-.001f,t.preferredLane(-.001f));var seamB=visual.Point(t.length-.001f,t.preferredLane(t.length-.001f));
     Check(VehicleMotion.HorizontalDistance(seamA,seamB)<.003f,"render road frame periodic across lap");

@@ -34,17 +34,54 @@ public sealed class RaceControl {
         int wet=r.wetness>.68f?2:r.wetness>.21f?1:0;
         if(wet!=weatherBand){weatherBand=wet;log(r,-1,"WEATHER",wet==2?"Standing water - full wets advised":wet==1?"Crossover reached - evaluate intermediates":"Surface drying - evaluate slicks");}
         if(!enabled||flag!=GREEN||r.leaderLap()<next||r.leaderLap()>r.laps-2)return;
-        RaceSim.Car victim=r.cars[r.order[5+random.nextInt(r.cars.Length-6)]];
-        if(victim.finish>0||victim.pit>=2||r.isPlayer(victim.id)){next+=.3f;return;}
-        bool serious=random.nextFloat()<.43f||r.wetness>.24f;
+        // Risk is evaluated where braking/turning actually happens, not assigned
+        // to a random car on the middle of a straight.
+        RaceSim.Car victim=null;float risk=0;
+        foreach(var c in r.cars){
+            if(c.finish>0||c.pit>=2||c.incident!=0||r.isPlayer(c.id)||c.speed<14)continue;
+            float braking=Math.Max(0,r.track.speed(c.d)-r.track.speed(c.d+35));
+            float bend=Math.Abs(r.track.routeCurvature(c.d));
+            if(braking<4&&bend<.009f)continue;
+            float score=(.45f+braking*.06f+bend*23)*(1+r.wetness*1.7f+Math.Max(0,55-c.wear)*.018f)*(.8f+c.aggression*.45f+(1-c.skill)*2);
+            score*=.85f+random.nextFloat()*.3f;
+            if(score>risk){risk=score;victim=c;}
+        }
+        if(victim==null)return;
+        bool serious=random.nextFloat()<.35f+r.wetness*.35f;
         deploy(r,victim.id,serious);
         next+=Math.Max(2.3f,r.laps*(.25f+random.nextFloat()*.18f));
     }
+    void Begin(RaceSim r,RaceSim.Car c,int kind,float target){
+        c.incident=kind;c.incidentStart=r.time;c.incidentDuration=kind==1?2.6f:kind==2?5.5f:kind==3?8:5;
+        c.incidentLane=c.lane;c.incidentTarget=target;c.hazardUntil=r.time+c.incidentDuration;
+        c.wear=Math.Max(0,c.wear-(kind==1?3.7f:2.5f));c.condition=Math.Max(71,c.condition-(kind>=3?5:1));
+        if(kind>=3)c.damage=Math.Min(.5f,c.damage+(kind==4?.22f:.10f));
+        string[] names={"","LOCKUP","RUN WIDE","SPIN","CONTACT"};
+        log(r,c.id,names[kind],r.driverName(c.id)+(kind==1?" locks a front tyre under braking":kind==2?" loses grip and runs wide":kind==3?" spins and recovers from the runoff":" suffers contact damage"));
+    }
     public void deploy(RaceSim r,int car,bool serious){
         if(flag!=GREEN||r.complete)return;
-        RaceSim.Car a=r.cars[car];zone=r.track.wrap(a.d);flag=serious?VSC:YELLOW;until=r.time+(serious?42+random.nextFloat()*19:19+random.nextFloat()*11);incidents++;
-        a.hazardUntil=r.time+(serious?6f:2f);a.speed*=.44f;a.condition=Math.Max(71,a.condition-(serious?7:3));a.wear=Math.Max(0,a.wear-2.5f);
-        log(r,car,serious?"VSC":"YELLOW",r.driverName(car)+(serious?" stopped briefly; virtual safety car deployed":" ran wide; local yellow flags"));
+        RaceSim.Car a=r.cars[car];if(a.pit>=2||a.finish>0||a.incident!=0)return;
+        zone=r.track.wrap(a.d);incidents++;
+        float side=Math.Sign(r.track.routeCurvature(a.d));if(side==0)side=a.lane>=0?1:-1;
+        int kind=serious?3:random.nextFloat()<.55f?1:2;
+        // Resolve a contact only for a genuinely adjacent closing pair, before
+        // the conservative collision envelope would otherwise interpenetrate.
+        RaceSim.Car contact=null;
+        if(serious)foreach(var b in r.cars){
+            if(b==a||b.pit>=2||b.finish>0||b.incident!=0)continue;
+            float gap=TrafficClearance.SignedGap(r.track,a.d,b.d);
+            float lateral=Math.Abs(a.lane-b.lane);
+            if(gap>0&&gap<TrafficClearance.StationGap(r.track,a.d,a.lane)+1.4f&&lateral<1.25f&&a.speed>b.speed+2.2f){contact=b;kind=4;break;}
+        }
+        // Do not invent barriers or collide with scenery that is not in the
+        // verified track mesh. Runoff excursions are limited to the adjacent apron.
+        float target=kind==1?r.track.ClampLane(a.d,a.lane+side*.6f):
+            side*(r.track.HasKerbAtlas?r.track.width*.5f+1.6f:r.track.LaneLimit(a.d,side)-.2f);
+        Begin(r,a,kind,target);
+        if(contact!=null)Begin(r,contact,4,r.track.ClampLane(contact.d,contact.lane-side*.55f));
+        flag=serious?VSC:YELLOW;until=r.time+(serious?32+random.nextFloat()*15:13+random.nextFloat()*8);
+        log(r,car,serious?"VSC":"YELLOW",r.driverName(car)+(serious?" needs recovery; virtual safety car deployed":" incident; local yellow flags"));
     }
     public bool restricted(RaceSim r,RaceSim.Car a){
         if(flag==VSC)return true;

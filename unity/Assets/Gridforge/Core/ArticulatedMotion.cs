@@ -22,7 +22,7 @@ public readonly struct ArticulatedMotion {
         plannedCurvature=VehicleMotion.BoundRackCurvature(plannedCurvature,wheelbase,halfTrack,speed);
         if(fresh)return new ArticulatedMotion(VehicleMotion.WrapAngle(targetYaw),speed>.15f?plannedCurvature:0,0,0);
         if(stationTravel<=.00001f)return new ArticulatedMotion(priorYaw,priorCurvature,0,0);
-        float center=RaceSim.clamp(VehicleMotion.HorizontalDistance(previous,current),stationTravel*.70f,stationTravel*1.35f);
+        float center=RaceSim.clamp(VehicleMotion.HorizontalDistance(previous,current),stationTravel*.08f,stationTravel*1.75f);
         float bound=Math.Abs(VehicleMotion.BoundRackCurvature(1,wheelbase,halfTrack,speed));
         // A stopped car cannot rotate on the spot. Limit direction change by
         // actual distance travelled and mechanical steering lock, not frame time.
@@ -32,7 +32,7 @@ public readonly struct ArticulatedMotion {
         Point3 rearBefore=Hub(previous,priorYaw,0,rearAxle),rearAfter=Hub(current,heading,0,rearAxle);
         float middle=Radians(priorYaw+delta*.5f);
         float rearForward=(rearAfter.x-rearBefore.x)*Sin(middle)+(rearAfter.z-rearBefore.z)*Cos(middle);
-        rearForward=RaceSim.clamp(rearForward*ArcCorrection(radians),stationTravel*.65f,stationTravel*1.4f);
+        rearForward=RaceSim.clamp(rearForward*ArcCorrection(radians),stationTravel*.08f,stationTravel*1.75f);
         float measured=radians/Math.Max(.00001f,rearForward);
         // At extremely small sub-frame distances, use the analytic road derivative
         // to avoid float quantization. At ordinary motion, follow the applied yaw.

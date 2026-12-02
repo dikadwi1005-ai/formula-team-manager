@@ -6,8 +6,8 @@ Shader "Gridforge/Season Livery" {
   _SecondaryColor("Secondary paint", Color)=(0.08,0.09,0.1,1)
   _AccentColor("Accent paint", Color)=(0.9,0.9,0.9,1)
   _NumberColor("Race number", Color)=(1,1,1,1)
-  _Metallic("Metallic", Range(0,1))=0.38
-  _Glossiness("Coat smoothness", Range(0,1))=0.64
+  _Metallic("Metallic", Range(0,1))=0.11
+  _Glossiness("Coat smoothness", Range(0,1))=0.60
   _RaceNumber("Race number", Float)=0
   _RaceNumberAtlas("Number glyphs",2D)="black"{}
   _NumberTop("Fitted nose x/z and size",Vector)=(0,0,0,0)
@@ -58,6 +58,7 @@ Shader "Gridforge/Season Livery" {
     paint=lerp(paint,outline,glyph.g);
     o.Albedo=lerp(paint,_NumberColor.rgb,glyph.r);
     o.Metallic=lerp(_Metallic,.03,glyph.g);
+    o.Emission=paint*.035;
     o.Smoothness=lerp(_Glossiness,.48,glyph.g);
     o.Alpha=1;
   }

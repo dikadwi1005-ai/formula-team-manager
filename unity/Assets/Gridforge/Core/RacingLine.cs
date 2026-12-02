@@ -122,6 +122,7 @@ public sealed class RacingLine {
         return new Point3(Derivative(a.x,b.x,c.x,e.x,u),Derivative(a.y,b.y,c.y,e.y,u),Derivative(a.z,b.z,c.z,e.z,u));
     }
     public float Yaw(float d){var t=Tangent(d);return (float)Math.Atan2(t.x,t.z)*57.2957795f;}
+    public void HorizontalFrame(float d,out Point3 p,out float rx,out float rz){p=Point(d);var t=Tangent(d);float m=Math.Max(.0001f,(float)Math.Sqrt(t.x*t.x+t.z*t.z));rx=t.z/m;rz=-t.x/m;}
     public Point3 LanePoint(float d,float lane){
         var p=Point(d);var t=Tangent(d);float m=Math.Max(.0001f,(float)Math.Sqrt(t.x*t.x+t.z*t.z));float b=Sample(banks,d)*.0174532925f;
         return new Point3(p.x+t.z/m*lane,p.y+(float)Math.Tan(b)*lane,p.z-t.x/m*lane);

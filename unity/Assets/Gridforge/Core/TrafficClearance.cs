@@ -63,7 +63,7 @@ public static class TrafficClearance {
     }
     public static bool BodiesOverlap(Track t,RaceSim.Car a,RaceSim.Car b)=>Intersects(t,a,b);
     static float FollowLane(Track t,RaceSim.Car c,float d){
-        if(c.pit>=2)return c.prevLane;
+        if(c.pit>=2||c.incident!=0)return c.prevLane;
         return t.ClampLane(d,c.prevLane+t.preferredLane(d)-t.preferredLane(c.prevD));
     }
     static void Set(RaceSim.Car c,float d,float l,float dt){

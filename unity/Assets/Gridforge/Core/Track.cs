@@ -13,14 +13,11 @@ public sealed class Track {
     public readonly Point3[] path;public readonly float[] bank,speedProfile,curvature;public readonly VenueData data;public readonly RacingLine racingLine;readonly short[] surface;public bool AuthoredSurface=>surface!=null;
     public bool HasKerbAtlas=>data.kerbLeft!=null&&data.kerbRight!=null&&data.kerbLeft.Length==n&&data.kerbRight.Length==n;
     // Taper at longitudinal ends of a real kerb. Remaining two tyres stay on asphalt.
+    readonly float[] smoothLeft,smoothRight;
+    static float[] SmoothKerbs(float[] source){var result=new float[source.Length];int n=source.Length;for(int i=0;i<n;i++){float sum=0;for(int k=-5;k<=5;k++)if(source[(i+k+n)%n]>=7.4f)sum+=6-Math.Abs(k);result[i]=sum/36f;}return result;}
     public float KerbAllowance(float d,float side){
-        if(!HasKerbAtlas)return 0;var a=side<0?data.kerbLeft:data.kerbRight;
-        float f=index(d);int i=(int)f;float u=f-i;
-        float Value(int k)=>a[(k+n)%n]>=7.4f?1f:0f;
-        // 12m easing at the ends so driving line never jumps at a source mesh seam.
-        float sum=0,weights=0;
-        for(int k=-5;k<=5;k++){float w=6-Math.Abs(k);sum+=w*(Value(i+k)*(1-u)+Value(i+k+1)*u);weights+=w;}
-        return sum/weights;
+        if(!HasKerbAtlas)return 0;var a=side<0?smoothLeft:smoothRight;
+        float f=index(d);int i=Math.Min(n-1,(int)f);return VehicleMotion.Lerp(a[i],a[(i+1)%n],f-i);
     }
     public float LaneLimit(float d,float side)=>racingLine!=null?racingLine.Bound(d,side):width*.5f-1.3f;
     public float ClampLane(float d,float lane)=>RaceSim.clamp(lane,-LaneLimit(d,-1),LaneLimit(d,1));
@@ -28,6 +25,7 @@ public sealed class Track {
     public Track(string key,VenueData v,RacingLineTuning lineTuning=null){
         data=v;this.key=key;name=v.name;location=v.location;country=v.country;style=v.style;length=v.length;width=v.width;laps=v.laps;surveyed=v.survey;
         n=v.path.Length/3;if(n<5||v.banks.Length!=n||length<=0||width<=0||v.pit.Length<3)throw new ArgumentException("Venue data");
+        if(HasKerbAtlas){smoothLeft=SmoothKerbs(v.kerbLeft);smoothRight=SmoothKerbs(v.kerbRight);}
         path=new Point3[n];for(int i=0;i<n;i++)path[i]=new Point3(v.path[3*i],v.path[3*i+2],-v.path[3*i+1]);bank=v.banks;pitSide=v.pit[0];pitEntry=v.pit[1];pitExit=v.pit[2];pitSpan=wrap(pitExit-pitEntry);
         pitLimitStart=v.pitLimiter!=null&&v.pitLimiter.Length==2?v.pitLimiter[0]:0;
         pitLimitEnd=v.pitLimiter!=null&&v.pitLimiter.Length==2?v.pitLimiter[1]:pitSpan;
@@ -48,6 +46,10 @@ public sealed class Track {
     private float index(float d)=>wrap(d)/length*n;
     public Point3 point(float d){if(racingLine!=null)return racingLine.Point(d);float f=index(d);int i=Math.Min(n-1,(int)f);float u=f-i;var a=path[i];var b=path[(i+1)%n];return new Point3(a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u,a.z+(b.z-a.z)*u);}
     public float yaw(float d){if(racingLine!=null)return racingLine.Yaw(d);int i=Math.Min(n-1,(int)index(d));var a=path[(i+n-1)%n];var b=path[(i+2)%n];return (float)Math.Atan2(b.x-a.x,b.z-a.z)*57.2957795f;}
+    public void HorizontalFrame(float d,out Point3 p,out float rx,out float rz){
+        if(racingLine!=null){racingLine.HorizontalFrame(d,out p,out rx,out rz);return;}
+        p=point(d);float a=yaw(d)*.0174532925f;rx=(float)Math.Cos(a);rz=-(float)Math.Sin(a);
+    }
     public Point3 lanePoint(float d,float lane){if(racingLine!=null)return racingLine.LanePoint(d,lane);var p=point(d);float angle=yaw(d)*.0174532925f;float b=bank[Math.Min(n-1,(int)index(d))];return new Point3(p.x+(float)Math.Cos(angle)*lane,p.y+(float)Math.Tan(b*.0174532925f)*lane,p.z-(float)Math.Sin(angle)*lane);}
     public float speed(float d)=>racingLine!=null?racingLine.Speed(d):speedProfile[Math.Min(n-1,(int)index(d))];
     public float routeCurvature(float d)=>racingLine!=null?racingLine.Curvature(d):curvature[Math.Min(n-1,(int)index(d))];
@@ -117,7 +119,7 @@ public sealed class Track {
         var p=lanePoint(d,lane);
         if(surface==null)return p;
         float f=index(d),q=(lane-data.surfaceMinLane)/data.surfaceLaneStep;
-        int i=(int)f,j=(int)Math.Floor(q),count=data.surfaceLaneCount;
+        int i=Math.Min(n-1,(int)f),j=(int)Math.Floor(q),count=data.surfaceLaneCount;
         if(j<0||j>=count-1)return p;
         int i2=(i+1)%n;float u=f-i,v=q-j;
         short a=surface[i*count+j],b=surface[i2*count+j],c=surface[i*count+j+1],e=surface[i2*count+j+1];

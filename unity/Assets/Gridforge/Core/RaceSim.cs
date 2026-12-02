@@ -16,7 +16,9 @@ public sealed class RaceSim {
         public int attackMode=1,defendMode=1;public bool avoidKerbs=false,cleanAir=false;
         public readonly int[] tyreStock={4,3,2,4,3};
         public readonly float[] lapTimes=new float[100],lapWear=new float[100],lapFuel=new float[100];
-        public bool straight,boost,battle;
+        public bool straight,boost,battle,followReference=true;
+        public int incident; // 1 lockup, 2 run wide, 3 spin, 4 contact
+        public float incidentStart,incidentDuration,incidentLane,incidentTarget,lockup,prevLockup,incidentYaw,prevIncidentYaw,damage;
         public float hazardUntil;public bool cooldownDone;
         public int gridPosition;public int tyre,nextTyre,pace=2,fuelMode=1,energyMode=1,pit,stops,lap,sector;
         public readonly float[] sectors=new float[3],sectorBest=new float[3];
@@ -121,7 +123,7 @@ public sealed class RaceSim {
         wetness=move(wetness,wetTarget,dt*.0018f);trackTemp=34-wetness*12;control.update(this);
         int prevLeader=order[0];
         var line=track.racingLine;var cfg=line?.tuning;
-        foreach(Car c in cars){priorPit[c.id]=c.pit;pitQueue[c.id]=0;referenceLane[c.id]=track.HasKerbAtlas?track.preferredLane(c.d):0;pos[c.id]=c.prevD=c.d;lane[c.id]=c.prevLane=c.lane;vel[c.id]=c.prevSpeed=c.speed;c.prevLaneVelocity=c.laneVelocity;c.prevSpin=c.spin;c.prevWing=c.wing;c.prevSteer=c.steer;}
+        foreach(Car c in cars){priorPit[c.id]=c.pit;pitQueue[c.id]=0;referenceLane[c.id]=track.HasKerbAtlas?track.preferredLane(c.d):0;pos[c.id]=c.prevD=c.d;lane[c.id]=c.prevLane=c.lane;vel[c.id]=c.prevSpeed=c.speed;c.prevLaneVelocity=c.laneVelocity;c.prevSpin=c.spin;c.prevWing=c.wing;c.prevSteer=c.steer;c.prevLockup=c.lockup;c.prevIncidentYaw=c.incidentYaw;}
         foreach(Car c in cars){
             if(c.finish>0){
                 if(c.lap>=laps&&!c.cooldownDone){
@@ -153,7 +155,7 @@ public sealed class RaceSim {
                     bool mandatory=wetness<.10f&&c.stintTyres[0]<3&&!newCompound&&remaining<2.8f;
                     if(mandatory&&bestTyre==c.tyre)bestTyre=c.tyre==2?1:2;
                     bool worthwhile=predicted-rate(c.tyre)*remaining<24&&Math.Max(0,48-predicted)*remaining*.48f>pitLoss()+best*.35f;
-                    if(c.fault>0||mismatch||predicted<29||worthwhile||undercut||mandatory||(control.flag==RaceControl.VSC&&predicted<62&&remaining>3)){if(c.tyreStock[bestTyre]==0){for(int k=0;k<5;k++)if(c.tyreStock[k]>0&&(wetness>.19?k>=3:k<3)){bestTyre=k;break;}}if(c.tyreStock[bestTyre]>0){c.pit=1;c.nextTyre=bestTyre;}}
+                    if(c.fault>0||c.damage>.12f||mismatch||predicted<29||worthwhile||undercut||mandatory||(control.flag==RaceControl.VSC&&predicted<62&&remaining>3)){if(c.tyreStock[bestTyre]==0){for(int k=0;k<5;k++)if(c.tyreStock[k]>0&&(wetness>.19?k>=3:k<3)){bestTyre=k;break;}}if(c.tyreStock[bestTyre]>0){c.pit=1;c.nextTyre=bestTyre;}}
                 }
             }
             if(c.pit==1&&c.d>0&&pp<Math.Max(12,c.speed*dt+1)){c.pit=2;control.log(this,i,"PIT IN",driverName(i)+" enters pit lane");if(isPlayer(i))message(driverName(i)+" / entering pit lane");}
@@ -179,6 +181,9 @@ public sealed class RaceSim {
             target*=1+Math.Min(c.wing,demand)*.031f+(boost?.032f:0)+(gap<60?(1-gap/60)*.028f:0);
             target*=1+(c.attackMode-1)*.007f+(c.defendMode-1)*.003f-(c.avoidKerbs?.006f:0)-(c.cleanAir&&gap<18?.016f:0);
             target*=(.995f+.005f*c.confidence)*(.9f+.1f*c.condition/100);if(c.fault>0)target*=c.pace<=1?.95f:.88f;
+            target*=1+(c.skill-1)*.11f;
+            target*=1-Math.Min(.026f,c.fuel*.00022f)*Math.Min(1,Math.Abs(track.routeCurvature(c.d))/.015f);
+            target*=1-c.damage*.18f;
             if(restricted)target=Math.Min(target,curve*(control.flag==RaceControl.VSC?.62f:.73f));
             if(c.fuel<.03f)target*=.48f;
             float maxLane=line!=null?line.laneLimit:track.width*.5f-1.3f;
@@ -212,7 +217,23 @@ public sealed class RaceSim {
                 if(cfg==null||corridorClear(c,cover,cfg)){desired=cover;c.targetLane=cover;c.laneLock=2.4f;}
             }
             desired=track.ClampLane(c.d,desired);
-            if(time<3||restricted){desired=c.lane;c.laneLock=0;c.laneVelocity=c.routeLaneVelocity=0;}
+            if(time<3||restricted){desired=c.lane;c.laneLock=0;if(c.incident==0)c.laneVelocity=c.routeLaneVelocity=0;}
+            // A scored incident drives the same bounded car state as normal racing.
+            bool incidentActive=c.incident!=0&&c.pit<2;
+            if(incidentActive){
+                float age=time-c.incidentStart,u=clamp(age/Math.Max(.1f,c.incidentDuration),0,1);
+                bool severe=c.incident>=3;
+                float enter=Track.Smooth01(u*3.4f),recover=Track.Smooth01((u-.50f)*2);
+                float aim=VehicleMotion.Lerp(c.incidentLane,c.incidentTarget,enter);
+                desired=VehicleMotion.Lerp(aim,track.preferredLane(c.d),recover);
+                c.lockup=c.incident==1||c.incident==2?Track.Smooth01(u*14)*(1-Track.Smooth01((u-.22f)*4)):0;
+                c.incidentYaw=(c.incident==3?42:c.incident==4?15:4)*Math.Sign(c.incidentTarget-c.incidentLane)*enter*(1-recover);
+                float low=severe?5.5f:c.incident==2?13:18;
+                float recoverSpeed=VehicleMotion.Lerp(low,Math.Min(curve,42),recover);
+                target=Math.Min(target,recoverSpeed);feedForward=false;c.laneLock=0;c.boost=false;c.wing=move(c.wing,0,dt*5);
+                if(u>=1&&Math.Abs(c.lane)<=track.LaneLimit(c.d,c.lane)+.2f){c.incident=0;c.lockup=0;c.incidentYaw=0;}
+            }else{c.lockup=0;c.incidentYaw=0;}
+            c.followReference=feedForward;
             if(c.pit==1)target=Math.Min(target,track.PitApproachSpeed(c.d));
             if(c.pit>=2){
                 desired=track.pitOffset(c.d);target=Math.Min(target,track.PitSpeedAtOffset(pp));
@@ -233,11 +254,11 @@ public sealed class RaceSim {
                     }
                     if(pp>=garage-.12f&&!owner&&Math.Abs(c.lane-desired)<.35f){
                         c.d+=garage-pp;c.pit=3;c.speed=0;
-                        c.stopTime=(2.35f+random.nextFloat()*.86f)*c.pitCrewFactor+(c.fault>0?6:0);c.pitDuration=c.stopTime;
+                        c.stopTime=(2.35f+random.nextFloat()*.86f)*c.pitCrewFactor+(c.fault>0?6:0)+c.damage*12;c.pitDuration=c.stopTime;
                     }
                 }
                 if(c.pit==3){target=0;c.speed=0;if(Math.Abs(c.lane-desired)<.4f)c.stopTime-=dt;if(c.stopTime<=0){
-                    c.pit=4;if(c.fault>0){c.fault=0;control.log(this,i,"REPAIR",driverName(i)+" power unit connection repaired");}c.tyre=c.nextTyre;if(c.tyreStock[c.tyre]>0)c.tyreStock[c.tyre]--;c.wear=100;c.temp=77;c.stops++;
+                    c.pit=4;if(c.damage>.01f){c.damage=0;control.log(this,i,"REPAIR",driverName(i)+" repaired contact damage");}if(c.fault>0){c.fault=0;control.log(this,i,"REPAIR",driverName(i)+" power unit connection repaired");}c.tyre=c.nextTyre;if(c.tyreStock[c.tyre]>0)c.tyreStock[c.tyre]--;c.wear=100;c.temp=77;c.stops++;
                     if(c.stints<16){c.stintLap[c.stints]=c.lap;c.stintTyres[c.stints++]=c.tyre;}
                     control.log(this,i,"PIT STOP",driverName(i)+" fitted "+TYRES[c.tyre]+" in "+c.pitDuration.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)+"s");
                     if(isPlayer(i))message(driverName(i)+" / "+TYRES[c.tyre]+" fitted - "+c.pitDuration.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)+"s");
@@ -258,7 +279,7 @@ public sealed class RaceSim {
                 if(feedForward)c.laneVelocity=clamp(c.laneVelocity-c.routeLaneVelocity,-cfg.laneRate,cfg.laneRate);
                 nextLane=advanceLane(c,desired,dt,cfg);
                 if(c.pit<2){
-                    if(Math.Abs(c.lane)<=track.LaneLimit(c.d,c.lane)+.001f){nextLane=track.ClampLane(c.d,nextLane);}
+                    if(!incidentActive&&Math.Abs(c.lane)<=track.LaneLimit(c.d,c.lane)+.001f){nextLane=track.ClampLane(c.d,nextLane);}
                     foreach(Car o in cars){
                         if(o.id==i||o.pit>=2||o.finish>0)continue;
                         float f=track.wrap(pos[o.id]-pos[i]);float rel=f>track.length*.5f?f-track.length:f;

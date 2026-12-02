@@ -6,6 +6,8 @@ import argparse,json,struct,math
 from pathlib import Path
 import numpy as np
 from scipy.spatial import ConvexHull,QhullError
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 
 def read_glb(path):
     raw=path.read_bytes();size=struct.unpack_from('<I',raw,12)[0];doc=json.loads(raw[20:20+size]);base=28+size
@@ -163,10 +165,16 @@ def fit(path):
         fup,flp,fang,fla,fphase,flip_error=fit_rear(flip_angle,True)
     else:fup,flp,fang,fla,fphase,flip_error=up,lp,ua,la2,phase,rear_error
     # The rim/hand grips determine the tilted steering rotation axis.
-    cw=np.unique(np.round(ts['cockpit_wheel'].reshape(-1,3)-origin['cockpit_wheel'],5),axis=0)
-    grips=cw[np.abs(cw[:,0])>.68*np.max(abs(cw[:,0]))]
-    vals,vec=np.linalg.eigh(np.cov(grips.T));axis=vec[:,0];axis=np.array([0.,axis[1],axis[2]]);axis*=1 if axis[2]>=0 else -1;axis/=np.linalg.norm(axis)
-    cp=np.array([0.,np.median(grips[:,1]),np.median(grips[:,2])])
+    node=next(n for n in d['nodes'] if n['name']=='cockpit_wheel')
+    rim=next(p for p in d['meshes'][node['mesh']]['primitives'] if d['materials'][p['material']]['name']=='carbon')
+    v=read(rim['attributes']['POSITION']);f=read(rim['indices']).reshape(-1,3)
+    vv,ii=np.unique(np.round(v,4),axis=0,return_inverse=True);af=ii[f]
+    links=np.concatenate([af[:,0],af[:,1],af[:,2]]);ends=np.concatenate([af[:,1],af[:,2],af[:,0]])
+    _,labels=connected_components(coo_matrix((np.ones(len(links)),(links,ends)),shape=(len(vv),len(vv))),directed=False)
+    rimLabel=np.argmax(np.bincount(labels[af[:,0]]));cw=vv[labels==rimLabel]
+    vals,vec=np.linalg.eigh(np.cov(cw.T));axis=vec[:,0];axis=np.array([0.,axis[1],axis[2]]);axis*=1 if axis[2]>=0 else -1;axis/=np.linalg.norm(axis)
+    assert abs(axis[2])>.75,(path,axis)
+    cp=np.zeros(3)
     def local(p,name):return [0.,float(p[0]-origin[name][1]),float(p[1]-origin[name][2])]
     # Independent hinge positions for the conventional and inversion secondary
     # geometries. Runtime chooses before the command, never translates a moving flap.
