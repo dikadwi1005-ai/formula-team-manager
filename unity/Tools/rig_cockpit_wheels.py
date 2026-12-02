@@ -45,16 +45,31 @@ def convert(src,dst):
         selected.append((name,p,v,f,parts))
     assert rim is not None,(src,'missing carbon rim')
     pivot=(rim[1].min(0)+rim[1].max(0))*.5
-    # Keep fixed switches and side mirrors on the car. Small hardware belongs
-    # to the steering assembly only if it is next to its cockpit/rim geometry.
-    moving=np.concatenate([q for name,p,v,f,parts in selected if name in ('carbon','cockpit') for _,q in parts])
-    tree=cKDTree(moving);wheels=[];counts={}
+    # Only actual wheel-envelope components may rotate. In particular the
+    # central upper instrument/visor assembly is attached to the chassis,
+    # 10-17cm ahead of the measured rim. Never move it with the rack.
+    rlo,rhi=rim[1].min(0),rim[1].max(0)
+    def wheel_part(q):
+        lo,hi=q.min(0),q.max(0)
+        return lo[0]>=rlo[0]-.025 and hi[0]<=rhi[0]+.025 and lo[1]>=rlo[1]-.045 and hi[1]<=rhi[1]+.025 and lo[2]>=rlo[2]-.035 and hi[2]<=rhi[2]+.095
+    moving=np.concatenate([q for name,p,v,f,parts in selected if name in ('carbon','cockpit') for _,q in parts if wheel_part(q)])
+    tree=cKDTree(moving);wheels=[];fixedPanels=[];counts={}
     for name,p,v,f,parts in selected:
-        pick=np.zeros(len(f),bool)
+        pick=np.zeros(len(f),bool);fixed=np.zeros(len(f),bool)
         for mask,q in parts:
-            if name in ('mirror','metal_details'):
-                if np.min(tree.query(q,k=1)[0])>.025:continue
+            if name=='mirror':
+                # Internal fixed instrument panel must not be a rotating
+                # rim, or a side-view mirror receiving the rear-camera feed.
+                fixed|=mask
+                continue
+            if not wheel_part(q):continue
+            if name=='metal_details' and np.min(tree.query(q,k=1)[0])>.025:continue
             pick|=mask
+        if fixed.any():
+            mat=len(j['materials']);clone=json.loads(json.dumps(j['materials'][p['material']]))
+            clone['name']='cockpit_display';j['materials'].append(clone)
+            fixedPanels.append(dict(attributes=dict(p['attributes']),indices=put(f[fixed].astype('<u4').ravel(),'SCALAR',5125,34963),material=mat,mode=4))
+            p['indices']=put(f[~fixed].astype('<u4').ravel(),'SCALAR',5125,34963)
         if not pick.any():continue
         ids,inv=np.unique(f[pick].ravel(),return_inverse=True)
         p['indices']=put(f[~pick].astype('<u4').ravel(),'SCALAR',5125,34963)
@@ -63,12 +78,9 @@ def convert(src,dst):
         for key,index in p['attributes'].items():
             access=j['accessors'][index];a=local if key=='POSITION' else read(index)[ids]
             attrs[key]=put(a,access['type'],access['componentType'],34962)
-        mat=p['material']
-        if name=='mirror':
-            mat=len(j['materials']);clone=json.loads(json.dumps(j['materials'][p['material']]))
-            clone['name']='cockpit_display';j['materials'].append(clone)
-        wheels.append({'attributes':attrs,'indices':put(inv.astype('<u4'),'SCALAR',5125,34963),'material':mat,'mode':4})
+        wheels.append({'attributes':attrs,'indices':put(inv.astype('<u4'),'SCALAR',5125,34963),'material':p['material'],'mode':4})
         counts[name]=int(pick.sum())
+    mesh['primitives'].extend(fixedPanels)
     assert counts.get('cockpit',0)>3000 and counts.get('carbon',0)>1000,(src,counts)
     j['meshes'].append({'name':'cockpit_wheel','primitives':wheels})
     node={'name':'cockpit_wheel','mesh':len(j['meshes'])-1,'translation':(pivot+np.array(body.get('translation',[0,0,0]))).tolist()}

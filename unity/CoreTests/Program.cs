@@ -232,6 +232,21 @@ static class Program {
         insideError=Math.Max(insideError,VehicleMotion.HorizontalDistance(target,t.lanePoint(station,offset)));
     }
     Check(insideError<.09f,"actual road projection on independent inside/outside lines "+insideError.ToString("F4")+"m");
+    var impactRace=new RaceSim(t,12,1,1,false,123,roster);impactRace.time=20;impactRace.control.enabled=false;
+    var impact=impactRace.cars[0];var rival=impactRace.cars[1];
+    impact.d=impact.prevD=500;impact.lane=impact.prevLane=0;impact.speed=35;
+    rival.d=rival.prevD=impact.d+TrafficClearance.StationGap(t,impact.d,0)+.2f;rival.lane=rival.prevLane=0;rival.speed=20;
+    impactRace.control.deploy(impactRace,impact.id,true);
+    Check(impact.incident==4&&rival.incident==4&&impact.damage>.1f&&rival.damage>.1f&&impactRace.control.flag==RaceControl.VSC,"adjacent closing cars receive actual contact state and damage");
+    impactRace.tick(.05f);
+    Check(impact.speed<35&&impact.incident!=0&&impact.hazardUntil>impactRace.time,"contact changes live physics rather than just race-control text");
+    var spinRace=new RaceSim(t,12,1,1,false,246,roster);spinRace.time=20;spinRace.control.enabled=false;
+    var spinner=spinRace.cars[0];spinner.d=spinner.prevD=800;spinner.lane=spinner.prevLane=0;spinner.speed=36;
+    spinRace.control.deploy(spinRace,spinner.id,true);
+    Check(spinner.incident==3&&Math.Abs(spinner.incidentTarget)>t.width*.5f,"unobstructed severe incident targets measured adjacent runoff");
+    for(int tick=0;tick<40;tick++)spinRace.tick(.05f);
+    Check(spinner.speed<36&&Math.Abs(spinner.incidentYaw)>3&&Math.Abs(spinner.lane)>.05f,"spin state produces braking, yaw and lateral movement");
+
 
     Check(aeroSafe&&maxAero>.8f,"geometry-derived straight mode opens on real straights and locks out wet/pit/restrictions/hairpins");
     var seamA=visual.Point(-.001f,t.preferredLane(-.001f));var seamB=visual.Point(t.length-.001f,t.preferredLane(t.length-.001f));
