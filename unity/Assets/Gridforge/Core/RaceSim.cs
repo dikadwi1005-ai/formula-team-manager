@@ -17,7 +17,8 @@ public sealed class RaceSim {
         public readonly int[] tyreStock={4,3,2,4,3};
         public readonly float[] lapTimes=new float[100],lapWear=new float[100],lapFuel=new float[100];
         public bool straight,boost,battle,followReference=true;
-        public int incident; // 1 lockup, 2 run wide, 3 spin, 4 contact
+        public int incident; // 1 lockup, 2 run wide, 3 spin, 4 contact, 5 barrier approach
+        public bool wallImpact;public float incidentEntrySpeed;
         public float incidentStart,incidentDuration,incidentLane,incidentTarget,lockup,prevLockup,incidentYaw,prevIncidentYaw,damage;
         public float hazardUntil;public bool cooldownDone,retired;public float graining,blistering,flatSpot;public float dirtyAir,penaltySeconds,pitSpeedTime,pitErrorSeconds;public int trackLimits,lastLimitLap=-1;public bool pitSpeedPenalized,blueFlag,punctured;public int blueFor=-1;public float lapVariation,development;public TeamRaceProfile teamProfile;
         public int gridPosition;public int tyre,nextTyre,pace=2,fuelMode=1,energyMode=1,pit,stops,lap,sector;
@@ -168,7 +169,7 @@ public sealed class RaceSim {
                     if(c.fault>0||c.punctured||c.damage>.12f||mismatch||predicted<29||worthwhile||undercut||mandatory||((control.flag==RaceControl.VSC||control.flag==RaceControl.SAFETY_CAR)&&predicted<62&&remaining>3)){if(c.tyreStock[bestTyre]==0){for(int k=0;k<5;k++)if(c.tyreStock[k]>0&&(wetness>.19?k>=3:k<3)){bestTyre=k;break;}}if(c.tyreStock[bestTyre]>0){c.pit=1;c.nextTyre=bestTyre;}}
                 }
             }
-            if(c.pit==1&&c.d>0&&pp<Math.Max(12,c.speed*dt+1)){c.pit=2;c.pitSpeedTime=0;c.pitSpeedPenalized=false;control.log(this,i,"PIT IN",driverName(i)+" enters pit lane");if(isPlayer(i))message(driverName(i)+" / entering pit lane");}
+            if(c.pit==1&&c.incident==0&&c.d>0&&pp<Math.Max(12,c.speed*dt+1)){c.pit=2;c.pitSpeedTime=0;c.pitSpeedPenalized=false;control.log(this,i,"PIT IN",driverName(i)+" enters pit lane");if(isPlayer(i))message(driverName(i)+" / entering pit lane");}
             float curve=track.speed(c.d);
             // Off-line drivers have less room to open the steering; a modest curvature-dependent
             // penalty keeps attacks/defence from using the optimal line speed at full lock.
@@ -243,11 +244,11 @@ public sealed class RaceSim {
             if(incidentActive){
                 float age=time-c.incidentStart,u=clamp(age/Math.Max(.1f,c.incidentDuration),0,1);
                 bool severe=c.incident>=3;
-                float enter=Track.Smooth01(u*3.4f),recover=Track.Smooth01((u-.50f)*2);
+                float enter=Track.Smooth01(u*(c.incident==5?4.8f:3.4f)),recover=Track.Smooth01((u-.50f)*2);
                 float aim=VehicleMotion.Lerp(c.incidentLane,c.incidentTarget,enter);
                 desired=VehicleMotion.Lerp(aim,track.preferredLane(c.d),recover);
                 c.lockup=c.incident==1||c.incident==2?Track.Smooth01(u*14)*(1-Track.Smooth01((u-.22f)*4)):0;
-                c.incidentYaw=(c.incident==3?42:c.incident==4?15:4)*Math.Sign(c.incidentTarget-c.incidentLane)*enter*(1-recover);
+                c.incidentYaw=(c.incident==5?29:c.incident==3?42:c.incident==4?15:4)*Math.Sign(c.incidentTarget-c.incidentLane)*enter*(1-recover);
                 float low=severe?5.5f:c.incident==2?13:18;
                 float recoverSpeed=VehicleMotion.Lerp(low,Math.Min(curve,42),recover);
                 target=Math.Min(target,recoverSpeed);feedForward=false;c.laneLock=0;c.boost=false;c.wing=move(c.wing,0,dt*5);
@@ -358,6 +359,16 @@ public sealed class RaceSim {
             // not an independent lane change. Bound only the residual servo motion.
             // Otherwise the old 5 m/s total budget clipped the apex on fast entries.
             nextLane=track.AuthoredSurface&&feedForward?oldLane+refShift+clamp(nextLane-oldLane-refShift,-5f*dt,5f*dt):move(oldLane,nextLane,5f*dt);
+            // Impact is conditional on reaching the atlas-free, actually rendered guard rail.
+            if(c.incident==5&&!c.wallImpact&&Math.Abs(nextLane)>=track.GuardRailContactLane-.025f
+               &&track.GuardRailPresent(c.d+deltaD,Math.Sign(nextLane))){
+                c.wallImpact=true;nextLane=Math.Sign(nextLane)*track.GuardRailContactLane;
+                c.damage=Math.Min(1,c.damage+.35f+Math.Max(0,c.incidentEntrySpeed-40)*.012f);
+                c.hazardUntil=Math.Max(c.hazardUntil,time+10);c.speed=Math.Min(c.speed,6.5f);deltaD=Math.Min(deltaD,c.speed*dt);
+                control.log(this,i,"BARRIER",driverName(i)+" strikes the trackside barrier");
+                if(c.damage>=.58f){c.lane=nextLane;c.laneVelocity=(nextLane-oldLane)/dt;c.d+=deltaD;c.incidentYaw=0;Retire(c,"barrier damage");control.DeploySafetyCar(this,"Safety car deployed for barrier recovery");continue;}
+                if(c.pit==0){c.pit=1;c.nextTyre=c.tyre;}
+            }
             c.lane=nextLane;c.laneVelocity=(nextLane-oldLane)/dt;
             c.d+=deltaD;
             motionCurve[i]=curve;

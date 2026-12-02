@@ -57,12 +57,12 @@ public sealed class RaceControl {
         next+=Math.Max(2.3f,r.laps*(.25f+random.nextFloat()*.18f));
     }
     void Begin(RaceSim r,RaceSim.Car c,int kind,float target){
-        c.incident=kind;c.incidentStart=r.time;c.incidentDuration=kind==1?2.6f:kind==2?5.5f:kind==3?8:5;
-        c.incidentLane=c.lane;c.incidentTarget=target;c.hazardUntil=r.time+c.incidentDuration;
+        c.incident=kind;c.incidentStart=r.time;c.incidentDuration=kind==1?2.6f:kind==2?5.5f:kind==3?8:kind==5?11:5;
+        c.incidentLane=c.lane;c.incidentTarget=target;c.wallImpact=false;c.incidentEntrySpeed=c.speed;c.hazardUntil=r.time+c.incidentDuration;
         c.wear=Math.Max(0,c.wear-(kind==1?3.7f:2.5f));c.condition=Math.Max(71,c.condition-(kind>=3?5:1));
-        if(kind>=3)c.damage=Math.Min(.5f,c.damage+(kind==4?.22f:.10f));
-        string[] names={"","LOCKUP","RUN WIDE","SPIN","CONTACT"};
-        log(r,c.id,names[kind],r.driverName(c.id)+(kind==1?" locks a front tyre under braking":kind==2?" loses grip and runs wide":kind==3?" spins and recovers from the runoff":" suffers contact damage"));
+        if(kind==3||kind==4)c.damage=Math.Min(.5f,c.damage+(kind==4?.22f:.10f));
+        string[] names={"","LOCKUP","RUN WIDE","SPIN","CONTACT","LOSS OF CONTROL"};
+        log(r,c.id,names[kind],r.driverName(c.id)+(kind==1?" locks a front tyre under braking":kind==2?" loses grip and runs wide":kind==3?" spins and recovers from the runoff":kind==5?" loses control towards the guard rail":" suffers contact damage"));
     }
     public void deploy(RaceSim r,int car,bool serious){
         if(flag!=GREEN||r.complete)return;
@@ -79,9 +79,12 @@ public sealed class RaceControl {
             float lateral=Math.Abs(a.lane-b.lane);
             if(gap>0&&gap<TrafficClearance.StationGap(r.track,a.d,a.lane)+1.4f&&lateral<1.25f&&a.speed>b.speed+2.2f){contact=b;kind=4;break;}
         }
-        // Do not invent barriers or collide with scenery that is not in the
-        // verified track mesh. Runoff excursions are limited to the adjacent apron.
+        // Only the procedural street/coastal venues have an exact shared rail
+        // envelope. Authored Bahrain retains its measured runoff and no invented wall.
+        if(kind==3&&r.track.style=="coast"&&a.speed>48&&Math.Abs(r.track.routeCurvature(a.d))>.004f
+           &&r.track.GuardRailPresent(a.d,(int)side)&&r.track.GuardRailPresent(a.d+45,(int)side))kind=5;
         float target=kind==1?r.track.ClampLane(a.d,a.lane+side*.6f):
+            kind==5?side*r.track.GuardRailContactLane:
             side*(r.track.width*.5f+(r.track.HasKerbAtlas?1.6f:1.25f));
         Begin(r,a,kind,target);
         if(contact!=null){Begin(r,contact,4,r.track.ClampLane(contact.d,contact.lane-side*.55f));a.penaltySeconds+=5;log(r,a.id,"PENALTY",r.driverName(a.id)+" / +5s causing contact");}

@@ -43,3 +43,5 @@ This branch is source-only; the existing signed APK and main branch are unchange
 - Scene smoke tests added for the safety vehicle and additional Melbourne/Suzuka worlds. Separate branch Unity APK build is an isolated verification artifact; main and online update release remain untouched.
 - Sculpted original safety coupe with station-profile body, raked cabin, alloy wheel spokes, side livery strip and beacons. Procedural tree crowns and denser checked park/forest clusters, matching rendered runoff surfaces and recorded rolling playback.
 - Albert Park source had no lake; a deliberately approximate central water body is generated inside the unsurveyed route, based on the venue description at https://www.australia.gp/en/albert-park-circuit . It is not a surveyed shoreline.
+
+- Procedural coastal venue barrier incident uses the rendered guard-rail envelope and pit opening, actual threshold contact, recorded bodywork event, damage, pit repair or retirement. The authored Bahrain route deliberately has no assumed wall collision atlas.

@@ -432,6 +432,21 @@ static class Program {
         }
         Check(legal,"bounded lane and speed profile "+name);
     }
+    var street=ReadTrack(assets+"/tracks","monaco",tuning.bahrainLine);
+    Check(!street.GuardRailPresent(street.pitEntry,(int)street.pitSide)&&street.GuardRailPresent(street.pitEntry,-(int)street.pitSide),"wall physics shares rendered pit opening");
+    var wallRace=new RaceSim(street,12,1,1,false,44,roster);wallRace.time=10;wallRace.control.enabled=false;
+    var wallCar=wallRace.cars[0];foreach(var o in wallRace.cars)if(o!=wallCar){o.finish=1;o.cooldownDone=true;}
+    float wallAt=0;int wallSide=0;
+    for(float d=50;d<street.length-100;d+=2){
+        int side=Math.Sign(street.routeCurvature(d));
+        if(Math.Abs(street.routeCurvature(d))>.005f&&street.GuardRailPresent(d,side)&&street.GuardRailPresent(d+45,side)){wallAt=d;wallSide=side;break;}
+    }
+    Check(wallSide!=0,"street venue has a verifiable guard rail incident location");
+    wallCar.d=wallCar.prevD=wallAt;wallCar.lane=wallCar.prevLane=wallSide*(street.GuardRailContactLane-.24f);
+    wallCar.speed=wallCar.prevSpeed=65;wallRace.control.deploy(wallRace,wallCar.id,true);
+    Check(wallCar.incident==5&&!wallCar.wallImpact&&wallCar.damage==0,"barrier damage not applied before actual contact");
+    for(int k=0;k<200&&!wallCar.wallImpact;k++)wallRace.tick(.05f);
+    Check(wallCar.wallImpact&&wallCar.retired&&wallRace.control.events.Any(e=>e.type=="BARRIER"),"actual wall envelope triggers collision, damage and retirement");
     var t=ReadTrack(assets+"/tracks","bahrain",tuning.bahrainLine);
     var race=new RaceSim(t,12,1,1,true,2026,roster);
     var model=race.dynamics;var c=race.cars[0];

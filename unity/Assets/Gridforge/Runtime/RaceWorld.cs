@@ -491,7 +491,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
             var surface=SoundPackRouting.Surface(track,state.d,state.lane,state.pit);
             engineAudio.SetSurface(i,surface,state.speed,proximity);
             if(state.pit==4&&previousAudioPit[i]==3)engineAudio.Event(i,"tyre_rolling",proximity);
-            if(state.hazardUntil>race.time&&state.hazardUntil>previousHazard[i])engineAudio.Event(i,state.incident==4?"bodywork":(i==focus&&BroadcastHudLayout.IsOnboard(cameraMode)?"skid_int":"skid_ext"),proximity);
+            if(state.hazardUntil>race.time&&state.hazardUntil>previousHazard[i])engineAudio.Event(i,(state.incident==4||state.wallImpact)?"bodywork":(i==focus&&BroadcastHudLayout.IsOnboard(cameraMode)?"skid_int":"skid_ext"),proximity);
             if(state.punctured&&!previousPuncture[i])engineAudio.DamageEvent(i,"puncture",proximity);
             else if(state.punctured&&state.speed>3)engineAudio.DamageEvent(i,"flat_tyre",proximity,true);
             var fault=RaceDynamics.Fault(state.fault);

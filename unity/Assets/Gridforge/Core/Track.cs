@@ -55,6 +55,15 @@ public sealed class Track {
     public float routeCurvature(float d)=>racingLine!=null?racingLine.Curvature(d):curvature[Math.Min(n-1,(int)index(d))];
     public float preferredLane(float d)=>racingLine!=null?racingLine.PreferredLane(d):RaceSim.clamp(routeCurvature(d)*145,-2.5f,2.5f);
     public float motionYaw(float d,float lane,float slope)=>racingLine!=null?racingLine.MotionYaw(d,lane,slope):yaw(d);
+    // Match the procedural venue guard rail exactly; leave authored mesh collision
+    // unclaimed until a road-to-wall geometry atlas exists.
+    public bool GuardRailPresent(float d,int side){
+        if(AuthoredSurface||side==0)return false;
+        if(side!=pitSide)return true;
+        float start=pitExit+45,span=wrap(pitEntry-45-start);
+        return wrap(d-start)<span;
+    }
+    public float GuardRailContactLane=>width*.5f+3.3f-TrafficClearance.Width*.5f;
     public bool straight(float d)=>speed(d)>78&&speed(d+65)>78&&Math.Abs(routeCurvature(d))<.0038f;
     // Original geometry-derived straight zones. These are not imported FIA
     // timing-loop coordinates or copied Season Update zone data.
