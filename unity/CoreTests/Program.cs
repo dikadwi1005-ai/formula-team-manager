@@ -477,11 +477,26 @@ static class Program {
     }
     Check(travelled&&pacing&&returning&&finite&&neutral.control.flag==RaceControl.GREEN,"moving safety car gathers field, returns to pits and restarts");
     neutral.control.RedFlag(neutral,"Test suspension");for(int n=0;n<60&&!neutral.control.Suspended;n++)neutral.tick(.1f);
-    Check(neutral.control.Suspended,"red flag enters stationary suspension");float clock=neutral.time,distance=neutral.cars[0].d,wear=neutral.cars[0].wear,fuel=neutral.cars[0].fuel;
+    Check(neutral.control.Suspended&&neutral.control.Red.Phase==RedFlagProcedure.Stage.ReturnToPit,"red flag begins unscored return to pit lane");float clock=neutral.time,distance=neutral.cars[0].d,wear=neutral.cars[0].wear,fuel=neutral.cars[0].fuel;
     for(int n=0;n<100;n++)neutral.tick(.1f);
     Check(neutral.time==clock&&neutral.cars[0].d==distance&&neutral.cars[0].wear==wear&&neutral.cars[0].fuel==fuel,"red flag freezes clock, progress, tyres and fuel");
-    for(int n=0;n<350&&neutral.control.flag==RaceControl.RED;n++)neutral.tick(.1f);
-    Check(neutral.control.flag==RaceControl.SAFETY_CAR&&neutral.control.Safety.Active&&!neutral.control.Suspended,"red flag restarts behind a safety car");
+    bool queued=false,grid=false,moved=false;int active=neutral.cars.Count(c=>c.finish==0);int[] beforeOrder=neutral.order.ToArray();
+    for(int n=0;n<16000&&neutral.control.flag==RaceControl.RED;n++){
+        neutral.tick(.1f);queued|=neutral.control.Red.Phase==RedFlagProcedure.Stage.PitHold;
+        grid|=neutral.control.Red.Phase==RedFlagProcedure.Stage.GridHold;
+        moved|=neutral.cars.Any(c=>c.redPresentation&&c.redD>c.d+10);
+        if(neutral.control.Red.Phase==RedFlagProcedure.Stage.PitHold&&active>1){var returning=neutral.cars.Where(c=>c.redPresentation).ToArray();Check(returning.All(c=>c.redSpeed==0),"red flag pit queue stationary");active=0;}
+    }
+    Check(moved&&queued&&grid&&neutral.control.flag==RaceControl.GREEN&&!neutral.control.Suspended,"red flag pit queue and dry standing restart completes");
+    Check(neutral.order.SequenceEqual(beforeOrder)&&neutral.time==clock&&neutral.cars[0].wear==wear&&neutral.cars[0].fuel==fuel,"standing restart keeps classification and resources");
+    var wetRestart=new RaceSim(neutral.track,8,3,3,false,779,roster);wetRestart.wetness=.76f;wetRestart.control.enabled=false;
+    wetRestart.control.RedFlag(wetRestart,"wet restart test");bool wetQueued=false;
+    for(int n=0;n<14000&&wetRestart.control.flag==RaceControl.RED;n++){wetRestart.tick(.1f);wetQueued|=wetRestart.control.Red.Phase==RedFlagProcedure.Stage.PitHold;}
+    Check(wetQueued&&wetRestart.control.flag==RaceControl.SAFETY_CAR&&wetRestart.control.Safety.Active&&!wetRestart.control.Suspended,"wet red flag pit and rolling restart");
+    var impact=new RaceSim.Car(0);CrashDamage.Impact(impact,42,1,true,true,100,12);
+    Check(impact.frontWingDamage>.17f&&impact.bodyDamage>0&&impact.debrisPieces>0&&CrashDamage.RepairSeconds(impact)>5,"actual impact creates component damage and repair delay");
+    CrashDamage.Repair(impact);Check(impact.damage==0&&impact.frontWingDamage==0&&impact.bodyDamage==0&&impact.wingReplaced,"front wing repair removes damage");
+    Check(RaceControl.ChainContactRisk(7,16,.9f,.45f)&&!RaceControl.ChainContactRisk(-5,16,.9f,.45f)&&!RaceControl.ChainContactRisk(7,16,2.3f,.45f),"secondary collision needs closing adjacent geometry");
 
  }
  static void Main(string[] args){
@@ -663,3 +678,4 @@ static class Program {
     Console.WriteLine("TOTAL PASS "+count);
  }
 }
+

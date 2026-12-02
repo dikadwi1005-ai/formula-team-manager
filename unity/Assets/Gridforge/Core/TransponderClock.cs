@@ -14,6 +14,7 @@ namespace Gridforge.Core {
             stations=new int[carCount,capacity];times=new float[carCount,capacity];latest=new int[carCount];
             for(int i=0;i<carCount;i++){latest[i]=-1;for(int j=0;j<capacity;j++)stations[i,j]=-1;}
         }
+        public void Reset(){for(int i=0;i<latest.Length;i++){latest[i]=-1;for(int j=0;j<capacity;j++)stations[i,j]=-1;}}
         public static float CrossingTime(float from,float to,float marker,float now,float dt){
             if(to<=from)return now;
             return now-dt+dt*RaceSim.clamp((marker-from)/(to-from),0,1);

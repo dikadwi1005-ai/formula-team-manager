@@ -437,7 +437,8 @@ public sealed partial class Pitwall : MonoBehaviour {
         Btn(screen,"ONLINE UPDATE   ›",820,486,730,70,UpdateSettings,true);
         Btn(screen,"SOUND PACK   ›",820,572,355,63,SoundPackSettings);
         Btn(screen,"CREDITS   ›",1190,572,360,63,TitleCredits);
-        Btn(screen,"RACE REALISM   ›",820,690,730,65,RealismSettings);
+        Btn(screen,"RACE REALISM   ›",820,690,350,65,RealismSettings);
+        Btn(screen,PlayerPrefs.GetInt("commentaryVoice",0)==1?"DEVICE SPEECH ON":"DEVICE SPEECH OFF",1185,690,365,65,()=>{PlayerPrefs.SetInt("commentaryVoice",1-PlayerPrefs.GetInt("commentaryVoice",0));PlayerPrefs.Save();Settings();});
         Btn(screen,"BACK",28,790,300,80,settingsReturn??(Action)HQ);
     }
 }

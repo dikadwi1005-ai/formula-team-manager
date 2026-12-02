@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 namespace Gridforge.Core {
-[Serializable] public sealed class VenueData {public string key,name,location,country,style;public float length,width;public int laps;public bool survey;public float[] path,banks,pit,pitBoxes,grid,pitDrive,pitLimiter,floodlights,kerbLeft,kerbRight;public float surfaceMinLane,surfaceLaneStep;public int surfaceLaneCount;public string surfaceHeights;public TerrainData terrain;}
+[Serializable] public sealed class VenueData {public string key,name,location,country,style;public float length,width;public int laps;public bool survey;public float[] path,banks,pit,pitBoxes,grid,pitDrive,pitLimiter,floodlights,kerbLeft,kerbRight,barrierLeft,barrierRight;public float surfaceMinLane,surfaceLaneStep;public int surfaceLaneCount;public string surfaceHeights;public TerrainData terrain;}
 [Serializable] public sealed class TerrainData {public float x,y,step;public int nx,ny;public string h;}
 [Serializable] public sealed class CalendarData {public VenueData[] venues;}
 public struct Point3 {public float x,y,z;public Point3(float x,float y,float z){this.x=x;this.y=y;this.z=z;}}
@@ -58,12 +58,22 @@ public sealed class Track {
     // Match the procedural venue guard rail exactly; leave authored mesh collision
     // unclaimed until a road-to-wall geometry atlas exists.
     public bool GuardRailPresent(float d,int side){
-        if(AuthoredSurface||side==0)return false;
+        if(side==0)return false;
+        if(AuthoredSurface)return GuardRailContactLaneAt(d,side)>0;
         if(side!=pitSide)return true;
         float start=pitExit+45,span=wrap(pitEntry-45-start);
         return wrap(d-start)<span;
     }
     public float GuardRailContactLane=>width*.5f+3.3f-TrafficClearance.Width*.5f;
+    public float GuardRailContactLaneAt(float d,int side){
+        if(!AuthoredSurface)return GuardRailContactLane;
+        var arr=side<0?data.barrierLeft:data.barrierRight;
+        if(arr==null||arr.Length!=n)return 0;
+        float f=index(d);int i=Math.Min(n-1,(int)f),j=(i+1)%n;
+        if(arr[i]<=0||arr[j]<=0)return 0;
+        float distance=VehicleMotion.Lerp(arr[i],arr[j],f-i);
+        return Math.Max(0,distance-TrafficClearance.Width*.5f);
+    }
     public bool straight(float d)=>speed(d)>78&&speed(d+65)>78&&Math.Abs(routeCurvature(d))<.0038f;
     // Original geometry-derived straight zones. These are not imported FIA
     // timing-loop coordinates or copied Season Update zone data.

@@ -12,7 +12,7 @@ public sealed partial class Pitwall {
     bool overlayVisible=true,onboardHudOverride;int managementSeat=-1;float radioUntil,fastestUntil;string lastHudRadio="";int lastRadioVersion=-1,lastFastest=-1;float lastFastestTime=float.PositiveInfinity;RaceControl.Event lastControlEvent;GameObject radioRoot,fastestRoot;Text radioHeader,fastestName,fastestTime;Text[] driverChip=new Text[2];
     readonly List<GameObject> optionalHudControls=new List<GameObject>();
     Image[] chipTyreFill=new Image[2],chipErsFill=new Image[2];Text[] chipTelemetry=new Text[2];bool mapVisible;
-    SessionTrackGraphic raceMap;RaceWorld hudWorld;CommentaryDirector commentary;GameObject commentaryRoot;Text commentaryText;float commentaryUntil;
+    SessionTrackGraphic raceMap;RaceWorld hudWorld;CommentaryDirector commentary;CommentarySpeech commentarySpeech;GameObject commentaryRoot;Text commentaryText;float commentaryUntil;
     static readonly string[] compactCameraNames={"TV","CHASE","ONBOARD","HELI","REAR WING","ORBIT","REAR VIEW","FRONT","LEFT NOSE","RIGHT NOSE","HELMET CAM"};
     void ResetCompactHud(RaceWorld target){
         CancelCameraEdit();raceMap=null;
@@ -124,7 +124,7 @@ public sealed partial class Pitwall {
         radioRoot.SetActive(false);
     }
     void BuildCommentary(){
-        commentary=new CommentaryDirector();var panel=Block(screen,385,716,830,67,new Color(.025f,.035f,.052f,.83f));
+        commentary=new CommentaryDirector();commentarySpeech=screen.gameObject.AddComponent<CommentarySpeech>();var panel=Block(screen,385,716,830,67,new Color(.025f,.035f,.052f,.83f));
         commentaryRoot=panel.gameObject;Skin(panel.GetComponent<Image>());panel.GetComponent<Image>().raycastTarget=false;
         TimingText(panel,"RACE COMMENTARY",36,32,1510,250,13,new Color(.62f,.79f,.9f),TextAnchor.MiddleLeft);
         commentaryText=Label(panel,"",36,315,1510,610,17,White);
@@ -133,7 +133,7 @@ public sealed partial class Pitwall {
     void TickCommentary(){
         if(commentary==null||!commentaryRoot||race==null)return;
         string line=commentary.Observe(race);
-        if(line!=null){commentaryText.text=line;commentaryUntil=Time.unscaledTime+5.5f;}
+        if(line!=null){if(commentarySpeech)commentarySpeech.Speak(line);commentaryText.text=line;commentaryUntil=Time.unscaledTime+5.5f;}
         commentaryRoot.SetActive(overlayVisible&&!BroadcastHudLayout.IsOnboard(hudWorld.CameraMode)&&Time.unscaledTime<commentaryUntil);
     }
     void BuildFastest(){

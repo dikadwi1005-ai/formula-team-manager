@@ -19,6 +19,8 @@ public sealed class RaceSim {
         public bool straight,boost,battle,followReference=true;
         public int incident; // 1 lockup, 2 run wide, 3 spin, 4 contact, 5 barrier approach
         public bool wallImpact;public float incidentEntrySpeed;
+        public float frontWingDamage,bodyDamage,rearWingDamage,damageSide,damageStation,damageLane; public int impactSerial,debrisPieces; public bool wingReplaced;
+        public bool restartGridCrossing,invalidRestartLap; public bool redPresentation; public float redD,prevRedD,redLane,prevRedLane,redSpeed,prevRedSpeed;
         public float incidentStart,incidentDuration,incidentLane,incidentTarget,lockup,prevLockup,incidentYaw,prevIncidentYaw,damage;
         public float hazardUntil;public bool cooldownDone,retired;public float graining,blistering,flatSpot;public float dirtyAir,penaltySeconds,pitSpeedTime,pitErrorSeconds;public int trackLimits,lastLimitLap=-1;public bool pitSpeedPenalized,blueFlag,punctured;public int blueFor=-1;public float lapVariation,development;public TeamRaceProfile teamProfile;
         public int gridPosition;public int tyre,nextTyre,pace=2,fuelMode=1,energyMode=1,pit,stops,lap,sector;
@@ -123,7 +125,7 @@ public sealed class RaceSim {
             return;
         }
         time+=dt;
-        if(time-dt<3&&time>=3)control.log(this,-1,"START","Race started - green flag");
+        if(time-dt<3&&time>=3&&control.flag==RaceControl.GREEN)control.log(this,-1,"START","Race started - green flag");
         float ll=leaderLap();
         float wetTarget=changingWeather?clamp((ll-weatherETA)*.55f,0,.85f)*clamp((laps*.8f-ll)*.7f,0,1):0;
         wetness=move(wetness,wetTarget,dt*.0018f*(wetness>wetTarget?dynamics.Profile.drainage:1));dynamics.AdvanceSurface(dt,cars.Length-finished,wetness);trackTemp=34-wetness*12;control.update(this,dt);
@@ -197,7 +199,7 @@ public sealed class RaceSim {
             target*=1+(c.skill-1)*.11f;
             target*=c.teamProfile.SpeedFactor(Math.Min(1,Math.Abs(track.routeCurvature(c.d))/.014f),c.lapVariation,c.development);
             target*=1-Math.Min(.026f,c.fuel*.00022f)*Math.Min(1,Math.Abs(track.routeCurvature(c.d))/.015f);
-            target*=1-c.damage*.18f;
+            target*=1-c.damage*.13f-c.frontWingDamage*.095f-c.rearWingDamage*.06f;
             if(restricted)target=Math.Min(target,control.SpeedCap(curve));
             if(c.fuel<.03f)target*=.48f;
             if(c.punctured&&c.pit<2)target=Math.Min(target,24f);
@@ -282,13 +284,13 @@ public sealed class RaceSim {
                     if(pp>=garage-.12f&&!owner&&Math.Abs(c.lane-desired)<.35f){
                         c.d+=garage-pp;c.pit=3;c.speed=0;
                         c.pitErrorSeconds=dynamics.PitError(c.pitCrewFactor);
-                        c.stopTime=(2.35f+random.nextFloat()*.86f)*c.pitCrewFactor+(RaceDynamics.Fault(c.fault)?.serviceTime??0)+c.damage*12+c.pitErrorSeconds+c.penaltySeconds;c.pitDuration=c.stopTime;
+                        c.wingReplaced=false;c.stopTime=(2.35f+random.nextFloat()*.86f)*c.pitCrewFactor+(RaceDynamics.Fault(c.fault)?.serviceTime??0)+CrashDamage.RepairSeconds(c)+c.pitErrorSeconds+c.penaltySeconds;c.pitDuration=c.stopTime;
                         if(c.pitErrorSeconds>0)control.log(this,i,"PIT ERROR",driverName(i)+" / slow wheel change");
                         if(c.penaltySeconds>0){control.log(this,i,"PENALTY SERVED",driverName(i)+" time penalty served at pit stop");c.penaltySeconds=0;}
                     }
                 }
                 if(c.pit==3){target=0;c.speed=0;if(Math.Abs(c.lane-desired)<.4f)c.stopTime-=dt;if(c.stopTime<=0){
-                    c.pit=4;if(c.damage>.01f){c.damage=0;control.log(this,i,"REPAIR",driverName(i)+" repaired contact damage");}if(c.fault>0){var fault=RaceDynamics.Fault(c.fault);c.fault=0;control.log(this,i,"REPAIR",driverName(i)+" serviced "+(fault?.name??"component"));}c.tyre=c.nextTyre;if(c.tyreStock[c.tyre]>0)c.tyreStock[c.tyre]--;c.wear=100;c.temp=77;c.graining=c.blistering=c.flatSpot=0;c.punctured=false;c.stops++;
+                    c.pit=4;if(c.damage>.01f||c.frontWingDamage>.01f||c.bodyDamage>.01f||c.rearWingDamage>.01f){CrashDamage.Repair(c);control.log(this,i,"REPAIR",driverName(i)+" repaired contact damage");}if(c.fault>0){var fault=RaceDynamics.Fault(c.fault);c.fault=0;control.log(this,i,"REPAIR",driverName(i)+" serviced "+(fault?.name??"component"));}c.tyre=c.nextTyre;if(c.tyreStock[c.tyre]>0)c.tyreStock[c.tyre]--;c.wear=100;c.temp=77;c.graining=c.blistering=c.flatSpot=0;c.punctured=false;c.stops++;
                     if(c.stints<16){c.stintLap[c.stints]=c.lap;c.stintTyres[c.stints++]=c.tyre;}
                     control.log(this,i,"PIT STOP",driverName(i)+" fitted "+TYRES[c.tyre]+" in "+c.pitDuration.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)+"s");
                     if(isPlayer(i))message(driverName(i)+" / "+TYRES[c.tyre]+" fitted - "+c.pitDuration.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)+"s");
@@ -360,10 +362,11 @@ public sealed class RaceSim {
             // Otherwise the old 5 m/s total budget clipped the apex on fast entries.
             nextLane=track.AuthoredSurface&&feedForward?oldLane+refShift+clamp(nextLane-oldLane-refShift,-5f*dt,5f*dt):move(oldLane,nextLane,5f*dt);
             // Impact is conditional on reaching the atlas-free, actually rendered guard rail.
-            if(c.incident==5&&!c.wallImpact&&Math.Abs(nextLane)>=track.GuardRailContactLane-.025f
+            float wallLane=track.GuardRailContactLaneAt(c.d+deltaD,Math.Sign(nextLane));
+            if(c.incident==5&&!c.wallImpact&&wallLane>0&&Math.Abs(nextLane)>=wallLane-.025f
                &&track.GuardRailPresent(c.d+deltaD,Math.Sign(nextLane))){
-                c.wallImpact=true;nextLane=Math.Sign(nextLane)*track.GuardRailContactLane;
-                c.damage=Math.Min(1,c.damage+.35f+Math.Max(0,c.incidentEntrySpeed-40)*.012f);
+                c.wallImpact=true;nextLane=Math.Sign(nextLane)*wallLane;
+                CrashDamage.Impact(c,c.incidentEntrySpeed,Math.Sign(nextLane),true,true,c.d+deltaD,nextLane);
                 c.hazardUntil=Math.Max(c.hazardUntil,time+10);c.speed=Math.Min(c.speed,6.5f);deltaD=Math.Min(deltaD,c.speed*dt);
                 control.log(this,i,"BARRIER",driverName(i)+" strikes the trackside barrier");
                 if(c.damage>=.58f){c.lane=nextLane;c.laneVelocity=(nextLane-oldLane)/dt;c.d+=deltaD;c.incidentYaw=0;Retire(c,"barrier damage");control.DeploySafetyCar(this,"Safety car deployed for barrier recovery");continue;}
@@ -395,11 +398,12 @@ public sealed class RaceSim {
             int newLap=(int)Math.Floor(c.d/track.length), newSector=Math.Min(2,(int)(track.wrap(c.d)/track.length*3));
             float crossing=TransponderClock.CrossingTime(c.prevD,c.d,newLap*track.length,time,dt);
             if(c.prevD<0&&c.d>=0){c.lapStart=crossing;c.sectorStart=crossing;c.sector=0;}
-            if(newSector!=c.sector&&c.d>=0&&c.prevD>=0){float sectorCrossing=TransponderClock.CrossingTime(c.prevD,c.d,newLap*track.length+newSector*(track.length/3f),time,dt);float value=Math.Max(0,sectorCrossing-c.sectorStart);c.sectors[c.sector]=value;
+            if(c.restartGridCrossing&&newLap>=c.lap){c.restartGridCrossing=false;c.lapStart=c.sectorStart=TransponderClock.CrossingTime(c.prevD,c.d,c.lap*track.length,time,dt);c.sector=0;}
+            if(!c.restartGridCrossing&&!c.invalidRestartLap&&newSector!=c.sector&&c.d>=0&&c.prevD>=0){float sectorCrossing=TransponderClock.CrossingTime(c.prevD,c.d,newLap*track.length+newSector*(track.length/3f),time,dt);float value=Math.Max(0,sectorCrossing-c.sectorStart);c.sectors[c.sector]=value;
                 c.sectorImproved[c.sector]=value>0&&(c.sectorBest[c.sector]<=0||value<c.sectorBest[c.sector]-.001f);
                 if(c.sectorImproved[c.sector])c.sectorBest[c.sector]=value;
                 c.sectorStart=sectorCrossing;c.sector=newSector;}
-            if(newLap>c.lap){c.lap=newLap;int faultCode=dynamics.RollFault(c,laps,cars.Length);if(faultCode>0){c.fault=faultCode;var f=RaceDynamics.Fault(faultCode);control.log(this,i,"FAULT",driverName(i)+" / "+f.name);if(isPlayer(i))message(driverName(i)+" / "+f.name);if(f.terminal){Retire(c,f.name);continue;}}c.last=Math.Max(0,crossing-c.lapStart);if(newLap<100){c.lapTimes[newLap]=c.last;c.lapWear[newLap]=c.wear;c.lapFuel[newLap]=c.fuel;}c.confidence=clamp(c.confidence+(c.last>0&&c.best>0&&c.last<c.best?.025f:.004f),.25f,1);if(c.best==0||c.last<c.best)c.best=c.last;c.lapStart=crossing;
+            if(newLap>c.lap){c.lap=newLap;int faultCode=dynamics.RollFault(c,laps,cars.Length);if(faultCode>0){c.fault=faultCode;var f=RaceDynamics.Fault(faultCode);control.log(this,i,"FAULT",driverName(i)+" / "+f.name);if(isPlayer(i))message(driverName(i)+" / "+f.name);if(f.terminal){Retire(c,f.name);continue;}}c.last=c.invalidRestartLap?0:Math.Max(0,crossing-c.lapStart);c.invalidRestartLap=false;if(newLap<100){c.lapTimes[newLap]=c.last;c.lapWear[newLap]=c.wear;c.lapFuel[newLap]=c.fuel;}c.confidence=clamp(c.confidence+(c.last>0&&c.best>0&&c.last<c.best?.025f:.004f),.25f,1);if(c.last>0&&(c.best==0||c.last<c.best))c.best=c.last;c.lapStart=crossing;
                 if(c.lap>=laps){c.finish=crossing+c.penaltySeconds;finished++;control.log(this,i,"FINISH",driverName(i)+" takes the chequered flag");if(isPlayer(i))message(driverName(i)+" / chequered flag");}}
         }
         // Stable insertion sort of existing boxed slots: no sort-buffer allocation.

@@ -60,6 +60,8 @@ jobs:
           done
       - name: Convert source asset and derive real mesh route
         run: python unity/Tools/prepare_bahrain_asset.py --source source/Dilmun.zip --venue assets/tracks/bahrain.venue.track --out authored --shared-textures source/shared
+      - name: Measure authored trackside barrier distances
+        run: python scripts/measure_barrier_atlas.py
       - name: Prepare geographic trackside scenery for nine additional venues
         run: python scripts/prepare_venue_scenery.py --out authored/scenery
       - name: Independently verify actual GLB road and pit projection
@@ -201,6 +203,6 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.32' || 'gridforge-unity-android-test-0.6.32' }}
-          path: '**/Gridforge-Pitwall-Unity-0.6.32.apk'
+          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.33' || 'gridforge-unity-android-test-0.6.33' }}
+          path: '**/Gridforge-Pitwall-Unity-0.6.33.apk'
           if-no-files-found: error

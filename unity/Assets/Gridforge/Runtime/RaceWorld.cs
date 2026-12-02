@@ -103,8 +103,8 @@ public sealed partial class RaceWorld : MonoBehaviour {
             BuildRunoffSurfaces(s,w);
             Strip("Edge",0,track.length,s*(w-.20f),s*(w-.05f),.065f,white,false);
             BuildCornerKerbs(s,w);
-            if(s==track.pitSide){float start=track.pitExit+45,span=track.wrap(track.pitEntry-45-start);if(span>0)Strip("Guard rail",start,span,s*(w+3.3f),s*(w+3.45f),.55f,barrier,false);}
-            else Strip("Guard rail",0,track.length,s*(w+3.3f),s*(w+3.45f),.55f,barrier,false);yield return null;
+            if(s==track.pitSide){float start=track.pitExit+45,span=track.wrap(track.pitEntry-45-start);if(span>0)GuardRail(start,span,s);}
+            else GuardRail(0,track.length,s);yield return null;
         }
         Strip("Pit road",track.pitEntry,track.pitSpan,-3.2f,3.2f,.075f,road,true);
         Strip("Pit entry boundary",track.pitEntry,Math.Min(90,track.pitSpan*.25f),-3.1f,-2.96f,.093f,white,true);
@@ -136,7 +136,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
     public void SetCarVisible(int id,bool visible){if(cars!=null&&id>=0&&id<cars.Length&&cars[id]&&cars[id].gameObject.activeSelf!=visible){cars[id].gameObject.SetActive(visible);hasVisualPosition[id]=false;}}
     public void BindSimulation(RaceSim replacement,float snapshotSeconds=.05f){
         if(!Ready||replacement.track!=track||replacement.cars.Length!=cars.Length||replacement.roster!=race.roster)throw new InvalidOperationException("Cannot reuse incompatible world");
-        race=replacement;previousAudioPit=null;previousHazard=null;previousAudioFault=null;previousPuncture=null;previousStopTime=null;snapshotDuration=snapshotSeconds;focus=replacement.roster.playerSlot(0);snap=true;shotIndex=int.MinValue;SetDaylight(false);Array.Clear(hasVisualPosition,0,hasVisualPosition.Length);
+        ResetCrashDebris();race=replacement;previousAudioPit=null;previousHazard=null;previousAudioFault=null;previousPuncture=null;previousStopTime=null;snapshotDuration=snapshotSeconds;focus=replacement.roster.playerSlot(0);snap=true;shotIndex=int.MinValue;SetDaylight(false);Array.Clear(hasVisualPosition,0,hasVisualPosition.Length);
         for(int i=0;i<cars.Length;i++)SetCarVisible(i,true);
         UpdateWorld(1);
     }
@@ -233,6 +233,18 @@ public sealed partial class RaceWorld : MonoBehaviour {
         for(int i=0;i<=count;i++){float along=i*span/count,d=start+along,offset=pit?track.pitOffset(d):0;v[i*2]=V(track.lanePoint(d,left+offset))+Vector3.up*height;v[i*2+1]=V(track.lanePoint(d,right+offset))+Vector3.up*height;uv[i*2]=new Vector2(0,along*.15f);uv[i*2+1]=new Vector2(1,along*.15f);if(i<count&&(!alternating||i%2==0)){int k=2*i;tris.Add(k);tris.Add(k+2);tris.Add(k+1);tris.Add(k+1);tris.Add(k+2);tris.Add(k+3);}}
         MakeMesh(name,v,tris.ToArray(),uv,mat);
     }
+    void GuardRail(float start,float span,int side){
+        int n=Mathf.Max(1,Mathf.CeilToInt(span/4f));var v=new Vector3[(n+1)*4];var uv=new Vector2[v.Length];var tris=new List<int>(n*18);
+        for(int i=0;i<=n;i++){
+            float d=start+span*i/n,o=side*(track.width*.5f+3.3f);
+            Vector3 near=V(track.lanePoint(d,o)),far=V(track.lanePoint(d,o+side*.15f));int q=i*4;
+            v[q]=near+Vector3.up*.10f;v[q+1]=near+Vector3.up*.82f;v[q+2]=far+Vector3.up*.82f;v[q+3]=far+Vector3.up*.10f;
+            for(int j=0;j<4;j++)uv[q+j]=new Vector2(i*.38f,j*.33f);
+            if(i==n)continue;
+            for(int j=0;j<3;j++){int a=q+j,b=a+1,c=a+4,e=b+4;if(side>0){tris.Add(a);tris.Add(b);tris.Add(c);tris.Add(b);tris.Add(e);tris.Add(c);}else{tris.Add(a);tris.Add(c);tris.Add(b);tris.Add(b);tris.Add(c);tris.Add(e);}}
+        }
+        MakeMesh("Continuous vertical safety rail",v,tris.ToArray(),uv,barrier);
+    }
     void BuildTerrain(){
         var t=track.data.terrain;if(t==null||t.nx<2||t.ny<2)throw new InvalidOperationException("Missing terrain");
         byte[] b=Convert.FromBase64String(t.h);var v=new Vector3[t.nx*t.ny];var uv=new Vector2[v.Length];int[] tri=new int[(t.nx-1)*(t.ny-1)*6];int q=0;
@@ -255,20 +267,24 @@ public sealed partial class RaceWorld : MonoBehaviour {
     Point3 PosePoint(float d,float lane){var p=track.SurfacePoint(d,lane);if(!track.AuthoredSurface)p.y+=.04f;return p;}
     void PoseCar(int id,float alpha,float dt){
         var c=race.cars[id];var rig=rigs[id];
-        float DistanceAt(float a)=>VehicleMotion.Interpolate(c.prevD,c.d,c.prevSpeed,c.speed,snapshotDuration,a);
-        float targetWeight=track.racingLine!=null&&c.followReference&&c.pit<2?VisualRoadMotion.SteeringWeight(track,VehicleMotion.Lerp(c.prevLane,c.lane,alpha)):0;
+        float from=c.redPresentation?c.prevRedD:c.prevD,to=c.redPresentation?c.redD:c.d;
+        float fromLane=c.redPresentation?c.prevRedLane:c.prevLane,toLane=c.redPresentation?c.redLane:c.lane;
+        float fromSpeed=c.redPresentation?c.prevRedSpeed:c.prevSpeed,toSpeed=c.redPresentation?c.redSpeed:c.speed;
+        float DistanceAt(float a)=>VehicleMotion.Interpolate(from,to,fromSpeed,toSpeed,snapshotDuration,a);
+        float targetWeight=!c.redPresentation&&track.racingLine!=null&&c.followReference&&c.pit<2?VisualRoadMotion.SteeringWeight(track,VehicleMotion.Lerp(c.prevLane,c.lane,alpha)):0;
         visualReference[id]=hasVisualPosition[id]?Mathf.Lerp(visualReference[id],targetWeight,1-Mathf.Exp(-dt*12)):targetWeight;
         float weight=visualReference[id];
         float LaneAt(float a,float station){
+            if(c.redPresentation)return VehicleMotion.Lerp(fromLane,toLane,a);
             float direct=VehicleMotion.RenderLane(track,station,c.prevD,c.d,c.prevLane,c.lane,c.prevLaneVelocity,c.laneVelocity,snapshotDuration,a,false);
             if(weight<=0||c.pit>=2)return direct;
             float reference=VehicleMotion.RenderLane(track,station,c.prevD,c.d,c.prevLane,c.lane,c.prevLaneVelocity,c.laneVelocity,snapshotDuration,a,true);
             return Mathf.Lerp(direct,reference,weight);
         }
         float d=DistanceAt(alpha),lane=LaneAt(alpha,d);
-        float displaySpeed=VehicleMotion.Lerp(c.prevSpeed,c.speed,alpha);
+        float displaySpeed=VehicleMotion.Lerp(fromSpeed,toSpeed,alpha);
         if(c.pit>=2)weight=0;
-        float slopeTarget=visualRoad.LaneSlope(d,c.prevD,c.d,c.prevLaneVelocity,c.laneVelocity,c.prevSpeed,c.speed,alpha,weight);
+        float slopeTarget=c.redPresentation?(toLane-fromLane)/Mathf.Max(.4f,to-from):visualRoad.LaneSlope(d,c.prevD,c.d,c.prevLaneVelocity,c.laneVelocity,c.prevSpeed,c.speed,alpha,weight);
         bool fresh=!hasVisualPosition[id]||d<lastVisualDistance[id]-.25f;
         float stationTravel=fresh?0:Mathf.Max(0,d-lastVisualDistance[id]);
         if(fresh)slopeMotion[id].Reset(slopeTarget);
@@ -309,7 +325,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
         if(fresh){pitchMotion[id].Reset(pitch);rollMotion[id].Reset(bank);}
         visualPitch[id]=pitchMotion[id].Step(pitch,dt,14f,18f,100f);
         visualRoll[id]=rollMotion[id].Step(bank,dt,12f,12f,65f);
-        float incidentYaw=VehicleMotion.Lerp(c.prevIncidentYaw,c.incidentYaw,alpha);
+        float incidentYaw=c.redPresentation?0:VehicleMotion.Lerp(c.prevIncidentYaw,c.incidentYaw,alpha);
         float lockup=VehicleMotion.Lerp(c.prevLockup,c.lockup,alpha);
         Quaternion attitude=Quaternion.Euler(0,visualYaw[id]+incidentYaw,0)*Quaternion.Euler(-visualPitch[id],0,visualRoll[id]);
         float meanY=0,meanZ=0;for(int k=0;k<4;k++){meanY+=contacts[k].y*.25f;meanZ+=rig.wheels[k].bindPosition.z*.25f;}
@@ -346,7 +362,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
         // spatial envelope at the rendered station, not binary snap endpoints.
         if(race.aeroSession>=0)wing=safeWing;
         else wing=Mathf.Min(wing,safeWing);
-        rig.SetAeroPackage(track.key,race.aeroSession);rig.SetAero(wing);
+        rig.SetAeroPackage(track.key,race.aeroSession);rig.SetAero(wing);rig.SetDamage(c.frontWingDamage,c.rearWingDamage,c.damageSide,c.wingReplaced,c.bodyDamage);UpdateCrashDebris(c);
         // Cockpit hands/driver and both front uprights now take the SAME rack angle.
         if(lockup>.3f&&detail&&displaySpeed>6)EmitLockup(rig,Mathf.Clamp01(lockup),id);
         rig.SetDriverLook(centerSteer,Mathf.Clamp((c.prevSpeed-c.speed)*.2f,-1,1));
@@ -597,7 +613,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
         }
         snap=true;shotIndex=int.MinValue;
     }
-    void OnDestroy(){if(smokeTexture)Destroy(smokeTexture);if(rearMirrorCamera)rearMirrorCamera.targetTexture=null;if(rearMirrorTexture){rearMirrorTexture.Release();Destroy(rearMirrorTexture);}if(skybox&&skybox.material==skyMaterial){skybox.material=null;skybox.enabled=false;}foreach(var m in meshes)Release(m);foreach(var m in materials)Release(m);RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.fog=false;}
+    void OnDestroy(){if(rigs!=null)foreach(var rig in rigs)if(rig!=null)rig.DisposeDamage();if(smokeTexture)Destroy(smokeTexture);if(rearMirrorCamera)rearMirrorCamera.targetTexture=null;if(rearMirrorTexture){rearMirrorTexture.Release();Destroy(rearMirrorTexture);}if(skybox&&skybox.material==skyMaterial){skybox.material=null;skybox.enabled=false;}foreach(var m in meshes)Release(m);foreach(var m in materials)Release(m);RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.fog=false;}
     static void Release(UnityEngine.Object o){if(!o)return;if(Application.isPlaying)Destroy(o);else DestroyImmediate(o);}
 }
 }

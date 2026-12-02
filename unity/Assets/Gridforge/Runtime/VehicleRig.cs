@@ -218,6 +218,36 @@ public sealed class VehicleRig {
         w.steer.localRotation=Quaternion.AngleAxis(k<2?Mathf.Clamp(steerDegrees,-32,32):0,Vector3.up);
         w.spin.localRotation=Quaternion.AngleAxis(VehicleMotion.WrapAngle(rollingDegrees),Vector3.right);
     }
+    float displayedBody=-1,displayedSide; readonly List<(MeshFilter filter,Mesh source,Mesh clone,Vector3[] bind)> deform=new List<(MeshFilter,Mesh,Mesh,Vector3[])>();
+    public void SetDamage(float frontDamage,float rearDamage,float side,bool repaired,float bodyDamage=0){
+        front.gameObject.SetActive(frontDamage<.86f);
+        if(frontDamage>0)front.localRotation*=Quaternion.Euler(12*frontDamage,6*side*frontDamage,side*18*frontDamage);
+        if(rearDamage>0)rearAssembly.localRotation*=Quaternion.Euler(-9*rearDamage,side*12*rearDamage,side*14*rearDamage);
+        if(Mathf.Abs(displayedBody-bodyDamage)<.005f&&displayedSide==side)return;
+        displayedBody=bodyDamage;displayedSide=side;
+        if(bodyDamage<=0){foreach(var item in deform){item.filter.sharedMesh=item.source;ReleaseDamageMesh(item.clone);}deform.Clear();return;}
+        if(deform.Count==0){
+            foreach(var filter in root.GetComponentsInChildren<MeshFilter>(true)){
+                var mesh=filter.sharedMesh;if(!IsStaticBody(filter.transform)||!mesh||!mesh.isReadable)continue;
+                var copy=UnityEngine.Object.Instantiate(mesh);copy.name=mesh.name+" localized impact";
+                deform.Add((filter,mesh,copy,mesh.vertices));filter.sharedMesh=copy;
+            }
+        }
+        foreach(var item in deform){
+            var vertices=(Vector3[])item.bind.Clone();var map=root.worldToLocalMatrix*item.filter.transform.localToWorldMatrix;var inv=map.inverse;
+            for(int i=0;i<vertices.Length;i++){
+                var v=map.MultiplyPoint3x4(vertices[i]);
+                float sideWeight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.24f,.78f,v.x*side));
+                float endWeight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(bodyLength*.17f,bodyLength*.49f,Mathf.Abs(v.z)));
+                float weight=sideWeight*endWeight*bodyDamage;
+                v.x-=side*.13f*weight;v.y-=.055f*weight;v.z-=Mathf.Sign(v.z)*.08f*weight;
+                vertices[i]=inv.MultiplyPoint3x4(v);
+            }
+            item.clone.vertices=vertices;item.clone.RecalculateBounds();
+        }
+    }
+    static void ReleaseDamageMesh(Mesh m){if(!m)return;if(Application.isPlaying)UnityEngine.Object.Destroy(m);else UnityEngine.Object.DestroyImmediate(m);}
+    public void DisposeDamage(){foreach(var item in deform){if(item.filter)item.filter.sharedMesh=item.source;if(item.clone)ReleaseDamageMesh(item.clone);}deform.Clear();}
     public void SetAero(float wing){
         bool flip=InvertedAero;int phase=flip?profile.flipPhase:profile.rearPhase;
         float upper=CarVisualRules.WingPhase(wing,phase,true),middle=CarVisualRules.WingPhase(wing,phase,false);
