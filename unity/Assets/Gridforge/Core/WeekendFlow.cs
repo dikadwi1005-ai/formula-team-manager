@@ -66,6 +66,7 @@ public sealed class WeekendFlow {
         public readonly int id;public readonly bool player;
         public Phase phase;
         public int tyre=0,program=1,pace=1,laps,runLaps,runs;
+        public int impedingWarnings;public float impedingSeconds,impedingCooldown,blockedSeconds;public bool yielding,blocked;
         public float SetupWork {get;internal set;}
         public float best=float.PositiveInfinity,last=float.PositiveInfinity,distance,wear=100;
         internal float hold,phaseElapsed,phaseTime,target,lapActual,pitBox;
@@ -110,7 +111,7 @@ public sealed class WeekendFlow {
         readonly JavaRandom random;
         readonly float[] cumulative;
         readonly float referenceTime,ds;
-        readonly int[] practiceLaps;readonly WeekendSessionTuning tuning;readonly float[] previousDistance;readonly bool[] previousOnTrack,previousInPit;
+        readonly int[] practiceLaps;readonly WeekendSessionTuning tuning;readonly float[] previousDistance;readonly bool[] previousOnTrack,previousInPit;readonly Phase[] previousPhase;
         public float ReferenceTime=>referenceTime;
         internal Session(Weekend w,int index,bool[] eligible,int[] familiarity,WeekendSessionTuning tuning){
             weekend=w;for(int d=0;d<2;d++){initialChanges[d]=w.drivers[d].changes;initialAutoChanges[d]=w.drivers[d].autoChanges;initialSetup[d]=(int[])w.drivers[d].setup.Clone();}this.tuning=tuning;this.index=index;duration=Duration[index];practiceLaps=(int[])familiarity.Clone();
@@ -119,7 +120,7 @@ public sealed class WeekendFlow {
             cumulative=new float[points+1];
             for(int i=0;i<points;i++)cumulative[i+1]=cumulative[i]+ds/Math.Max(15,w.track.speed((i+.5f)*ds));
             referenceTime=cumulative[points];
-            cars=new Car[w.roster.carCount()];previousDistance=new float[cars.Length];previousOnTrack=new bool[cars.Length];previousInPit=new bool[cars.Length];
+            cars=new Car[w.roster.carCount()];previousDistance=new float[cars.Length];previousOnTrack=new bool[cars.Length];previousInPit=new bool[cars.Length];previousPhase=new Phase[cars.Length];
             for(int i=0;i<cars.Length;i++){
                 var c=cars[i]=new Car(i,w.roster.isPlayer(i),eligible[i]);
                 c.pitBox=w.track.PitBox(w.roster.tuning,i/2,cars.Length/2);c.hold=12+random.nextFloat()*125+(i%2)*8;c.tyre=IsQualifying?0:1+(i%2);c.program=IsQualifying?1:3+(i%2)*2;
@@ -173,7 +174,7 @@ public sealed class WeekendFlow {
             float wet=Wetness*(c.tyre>=3?tuning.wetTyreSeconds:tuning.wetSlickSeconds)+(Wetness<.1f&&c.tyre>=3?tuning.dryWetTyreSeconds:0);
             float fuel=IsQualifying?0:Math.Max(0,c.program-c.runLaps)*tuning.fuelSecondsPerLap;
             float confidence=c.player?weekend.confidence(weekend.roster.playerSlot(0)==c.id?0:1):.85f+(c.id%2)*.025f;
-            float development=c.player?weekend.drivers[weekend.roster.playerSlot(0)==c.id?0:1].performanceBonus*referenceTime:0;
+            float development=(c.player?weekend.drivers[weekend.roster.playerSlot(0)==c.id?0:1].performanceBonus:weekend.aiDevelopment[weekend.roster.sourceTeamIndex(c.id/2)])*referenceTime;
             float practice=c.player?Math.Min(tuning.fullFamiliarityLaps,practiceLaps[weekend.roster.playerSlot(0)==c.id?0:1]+c.laps)*tuning.experienceSecondsPerLap:tuning.fullFamiliarityLaps*tuning.experienceSecondsPerLap;
             return Math.Max(referenceTime*tuning.minimumLapRatio,referenceTime+delta+tyre+wet+fuel+(1-confidence)*tuning.setupSeconds-development-practice-c.pace*tuning.paceSeconds+(100-c.wear)*tuning.wearSecondsPerPercent-TrackEvolution*tuning.evolutionSeconds+random.nextFloat()*tuning.randomSeconds);
         }
@@ -268,8 +269,24 @@ public sealed class WeekendFlow {
             // Bahrain normally stays dry. Deterministic wet scenario at suitable venues.
             Wetness=weekend.weather&&weekend.track.key!="bahrain"&&index==1?Math.Max(0,.35f*(float)Math.Sin(Math.PI*Math.Min(1,SimulationTime/duration))):0;
             for(int i=0;i<cars.Length;i++){
-                var c=cars[i];previousDistance[i]=c.distance;previousInPit[i]=c.OnPitLane;previousOnTrack[i]=c.OnTrack;
+                var c=cars[i];previousDistance[i]=c.distance;previousInPit[i]=c.OnPitLane;previousOnTrack[i]=c.OnTrack;previousPhase[i]=c.phase;
                 c.previousRenderDistance=c.renderDistance;c.previousRenderLane=c.renderLane;c.previousRenderSpeed=c.renderSpeed;c.previousRenderLaneVelocity=c.renderLaneVelocity;
+            }
+            foreach(var c in cars){c.yielding=c.blocked=false;c.impedingCooldown=Math.Max(0,c.impedingCooldown-Step);}
+            if(IsQualifying){
+                foreach(var slow in cars){
+                    if(previousPhase[slow.id]!=Phase.OutLap&&previousPhase[slow.id]!=Phase.InLap){slow.impedingSeconds=0;continue;}
+                    foreach(var fast in cars){
+                        if(previousPhase[fast.id]!=Phase.FlyingLap)continue;
+                        float gap=weekend.track.wrap(previousDistance[slow.id]-previousDistance[fast.id]);
+                        if(gap>0&&gap<75&&fast.previousRenderSpeed>slow.previousRenderSpeed+3)slow.yielding=true;
+                        if(!RaceDynamics.Impeding(gap,slow.previousRenderLane-fast.previousRenderLane,fast.previousRenderSpeed,slow.previousRenderSpeed))continue;
+                        fast.blocked=true;fast.blockedSeconds+=Step;slow.impedingSeconds+=Step;
+                        if(slow.impedingSeconds>=1.2f&&slow.impedingCooldown==0){slow.impedingWarnings++;slow.impedingCooldown=12;}
+                        break;
+                    }
+                    if(!slow.yielding)slow.impedingSeconds=0;
+                }
             }
             foreach(var c in cars){
                 bool before=c.OnTrack;float beforeDistance=c.distance;TickCar(c);
@@ -295,6 +312,10 @@ public sealed class WeekendFlow {
                     float blend=RaceSim.clamp((75-gap)/45,0,1);
                     target+=(c.id<nearest?-2.7f:2.7f)*blend;
                     if(gap<14&&Math.Abs(c.previousRenderLane-cars[nearest].previousRenderLane)>2.2f)target=c.previousRenderLane;
+                }
+                if(c.yielding){
+                    float side=c.previousRenderLane>=track.preferredLane(c.distance)?1:-1;
+                    target=track.preferredLane(c.distance)+side*3.15f;
                 }
                 target=track.ClampLane(c.distance,target);
                 if(track.HasKerbAtlas&&previousOnTrack[c.id]&&!previousInPit[c.id]){

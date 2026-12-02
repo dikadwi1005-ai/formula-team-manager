@@ -59,6 +59,12 @@ public sealed class RaceDynamics {
         float follow=RaceSim.clamp((1.65f-seconds)/1.5f,0,1)*RaceSim.clamp(1-Math.Abs(lateral)/4.3f,0,1);
         return scale*follow*RaceSim.clamp(corner,0,1);
     }
+    public static bool BlueFlag(float trailingProgress,float approachingProgress,float rearGap,float length){
+        return length>0&&approachingProgress-trailingProgress>length*.70f&&rearGap>=0&&rearGap<72;
+    }
+    public static bool Impeding(float gap,float lateral,float flyingSpeed,float slowSpeed){
+        return gap>0&&gap<34&&Math.Abs(lateral)<2.25f&&flyingSpeed>slowSpeed+5;
+    }
     public float Grip(RaceSim.Car c,float wetness){
         float surface=1+Rubber*.022f*(1-wetness);
         float defect=1-c.graining*.045f-c.blistering*.065f-c.flatSpot*.035f;
@@ -89,7 +95,7 @@ public sealed class RaceDynamics {
     }
     public int RollFault(RaceSim.Car c,int laps,int cars){
         if(c.fault!=0||c.pit!=0||c.lap<3||c.lap>=laps-1)return 0;
-        if(faults.nextFloat()>=FaultChance(c.condition,c.pace,c.coolingBonus,laps,cars))return 0;
+        if(faults.nextFloat()>=FaultChance(c.condition,c.pace,c.coolingBonus,laps,cars)/Math.Max(.85f,c.teamProfile.reliability))return 0;
         return Math.Min(Faults.Length,1+(int)(faults.nextFloat()*Faults.Length));
     }
 }

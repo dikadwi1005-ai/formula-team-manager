@@ -12,7 +12,7 @@ public sealed class Weekend {
     public readonly bool weather;
     public readonly Driver[] drivers={new Driver(),new Driver()};
     public readonly SeasonRoster roster;
-    public readonly float[] qualifying;
+    public readonly float[] qualifying,aiDevelopment;
     public readonly int[] grid;
     public bool practiceDone=false,qualified=false;
     public float baseline,pitLoss,forecastLap;
@@ -28,7 +28,7 @@ public sealed class Weekend {
         public Driver(){}
     }
     public Weekend(Track track,int laps,bool weather,SeasonRoster roster){
-        this.roster=roster;qualifying=new float[roster.carCount()];grid=new int[roster.carCount()];
+        this.roster=roster;qualifying=new float[roster.carCount()];aiDevelopment=new float[roster.teamCount()];grid=new int[roster.carCount()];
         this.track=track;this.laps=laps;this.weather=weather;forecastLap=laps*.38f;
         float sum=0;foreach(float s in track.speedProfile)sum+=track.length/track.n/Math.Max(18,s);
         baseline=sum+2;pitLoss=Math.Max(12,track.PitTransitSeconds(0,track.pitSpan)-track.pitSpan/57+3);

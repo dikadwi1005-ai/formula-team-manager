@@ -409,6 +409,11 @@ static class Program {
     }
  }
  static void RracingChecks(string assets,GridTuning tuning,SeasonRoster roster){
+    Check(RaceDynamics.BlueFlag(120,5145,25,5000)&&!RaceDynamics.BlueFlag(120,85,35,5000),"blue flag progress and approach");
+    Check(RaceDynamics.Impeding(19,.4f,70,25)&&!RaceDynamics.Impeding(19,4,70,25),"qualifying impeding uses actual traffic");
+    Check(TeamRaceProfile.For(1).SpeedFactor(1,0,0)!=TeamRaceProfile.For(2).SpeedFactor(1,0,0),"independent team aerodynamic differences");
+    Check(TeamRaceProfile.LapVariation(42,1,4,.9f)==TeamRaceProfile.LapVariation(42,1,4,.9f)&&TeamRaceProfile.LapVariation(42,1,4,.9f)!=TeamRaceProfile.LapVariation(42,1,5,.9f),"deterministic lap consistency");
+    Check(TeamRaceProfile.RivalGain(2,6)>TeamRaceProfile.RivalGain(2,3)&&TeamRaceProfile.UpgradeDue(0,2,11,11),"rival development and catchup cycle");
     Check(RaceDynamics.Faults.Length==33&&RaceDynamics.Faults.Select(x=>x.name).Distinct().Count()==33&&RaceDynamics.Faults.GroupBy(x=>x.system).All(g=>g.Count()==11),"33 independent mechanical diagnostic conditions");
     Check(RaceDynamics.Faults.Count(x=>x.terminal)==12&&RaceDynamics.Fault(0)==null,"recoverable and terminal mechanical classification");
     Check(RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.Low)<RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.Medium)&&RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.Medium)<RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.High)&&RaceDynamics.Wake(2,0,1,DirtyAirLevel.High)==0,"dirty air preset and gap response");
@@ -564,7 +569,9 @@ static class Program {
         a.tick(.1f);b.tick(.1f);
         wetSeen|=a.wetness>.18f;boost|=a.cars[roster.playerSlot(0)].boost;
         foreach(var z in a.cars){
-          valid&=float.IsFinite(z.d)&&float.IsFinite(z.speed)&&float.IsFinite(z.lane)&&z.speed>=0&&z.d>=z.prevD&&Math.Abs(z.lane-z.prevLane)<=.501f;
+          bool motionValid=float.IsFinite(z.d)&&float.IsFinite(z.speed)&&float.IsFinite(z.lane)&&z.speed>=0&&z.d>=z.prevD&&Math.Abs(z.lane-z.prevLane)<=.501f;
+          if(valid&&!motionValid)Console.WriteLine("MOTION DIAGNOSTIC "+z.id+" t="+a.time+" d="+z.d+" prevD="+z.prevD+" lane="+z.lane+" prevLane="+z.prevLane+" speed="+z.speed+" pit="+z.pit+" retired="+z.retired);
+          valid&=motionValid;
           lanesMoved|=z.pit==0&&Math.Abs(z.lane-z.prevLane)>.02f;
         }
       }

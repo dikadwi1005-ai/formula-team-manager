@@ -71,6 +71,7 @@ public sealed partial class Pitwall {
             FillTower(row,i,id,gap,c.tyre,race.isPlayer(id),fastest==id);
             if(formation==null){
                 if(c.pit==3||c.pit==2||c.pit==4){row.fast.text=c.pit==3?"BOX":c.pit==2?"IN":"OUT";row.fast.color=new Color(1f,.72f,.26f);}
+                else if(c.blueFlag){row.fast.text="BLUE";row.fast.color=new Color(.28f,.63f,1f);}
                 else{row.fast.color=FastPurple;}
                 if(towerMetric==TowerMetric.Sector&&c.pit<2){
                     int status=BroadcastFeatures.SectorStatus(race,c);
@@ -87,7 +88,7 @@ public sealed partial class Pitwall {
         for(int i=0;i<sessionTower.Length;i++){
             var row=sessionTower[i];if(i>=ids.Length){row.root.SetActive(false);continue;}
             int id=ids[i];var c=a.cars[id];bool timed=c.best>0&&!float.IsInfinity(c.best);string gap=timed?FormatLap(c.best):SessionPhase(c);
-            FillTower(row,i,id,gap,c.tyre,c.player,i==0&&timed);
+            FillTower(row,i,id,gap,c.tyre,c.player,i==0&&timed);if(c.blocked||c.yielding||c.impedingWarnings>0){row.fast.text=c.blocked?"BLOCK":c.yielding?"YIELD":"WARN "+c.impedingWarnings;row.fast.color=new Color(1f,.72f,.26f);}else row.fast.color=FastPurple;
         }
     }
     void BuildRaceTower(){

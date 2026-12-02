@@ -62,9 +62,9 @@ public static class TrafficClearance {
         return Penetration(P(t,a),P(t,b),margin)>0;
     }
     public static bool BodiesOverlap(Track t,RaceSim.Car a,RaceSim.Car b)=>Intersects(t,a,b);
-    static float FollowLane(Track t,RaceSim.Car c,float d){
+    static float FollowLane(Track t,RaceSim.Car c,float d,float dt){
         if(c.pit>=2||c.incident!=0)return c.prevLane;
-        return t.ClampLane(d,c.prevLane+t.preferredLane(d)-t.preferredLane(c.prevD));
+        return c.prevLane+RaceSim.clamp(t.ClampLane(d,c.prevLane+t.preferredLane(d)-t.preferredLane(c.prevD))-c.prevLane,-dt*5f,dt*5f);
     }
     static void Set(RaceSim.Car c,float d,float l,float dt){
         c.d=d;c.lane=l;c.speed=Math.Min(c.speed,Math.Max(0,(d-c.prevD)/dt));c.laneVelocity=(l-c.prevLane)/dt;
@@ -79,7 +79,7 @@ public static class TrafficClearance {
         // A blocked car first frees lateral space, then accelerates through the corner.
         // Prioritise the outside escape corridor and leave the control's committed target there.
         for(int k=0;k<2;k++){
-            float side=k==0?sign:-sign, lane=track.ClampLane(c.prevD,c.prevLane+side*dt*2.6f);
+            float side=k==0?sign:-sign, lane=c.prevLane+RaceSim.clamp(track.ClampLane(c.prevD,c.prevLane+side*dt*2.6f)-c.prevLane,-dt*2.6f,dt*2.6f);
             if(Math.Abs(lane-c.prevLane)<.008f)continue;
             float old=c.lane,oldV=c.laneVelocity;
             c.lane=lane;c.laneVelocity=(lane-c.prevLane)/dt;
@@ -105,7 +105,7 @@ public static class TrafficClearance {
                     bool crossing=before*after<=0&&Math.Abs(before-after)<40;
                     // Cancel simultaneous convergence before attempting a hard longitudinal stop.
                     if(newLat<Width&&(crossing||Math.Abs(after)<minGap)&&priorLat>=Width){
-                        float oldA=FollowLane(track,a,a.d),oldB=FollowLane(track,b,b.d);
+                        float oldA=FollowLane(track,a,a.d,dt),oldB=FollowLane(track,b,b.d,dt);
                         if(Lateral(track,a.d,oldA,ap,b.d,oldB,bp)>=Width-.015f){
                             Set(a,a.d,oldA,dt);Set(b,b.d,oldB,dt);a.laneLock=b.laneLock=0;any=true;
                         }
@@ -113,16 +113,16 @@ public static class TrafficClearance {
                     var f=before>=0?a:b;var l=before>=0?b:a;
                     if(newLat<Width&&(crossing||Math.Abs(after)<minGap)&&priorLat<Width){
                         float allowed=Math.Max(0,SignedGap(track,f.prevD,l.d)-minGap),travel=f.d-f.prevD;
-                        if(travel>allowed+.001f){float d=f.prevD+allowed;Set(f,d,FollowLane(track,f,d),dt);any=true;}
+                        if(travel>allowed+.001f){float d=f.prevD+allowed;Set(f,d,FollowLane(track,f,d,dt),dt);any=true;}
                     }
                     // The physical oriented envelope catches tight turns, angled cars,
                     // pit entry/exit and side-by-side overlaps that station gaps miss.
                     if(!Intersects(track,a,b,.10f))continue;
                     float fd=f.d,fl=f.lane,fs=f.speed,ld=l.d,ll=l.lane,ls=l.speed;
-                    Set(f,fd,FollowLane(track,f,fd),dt);
+                    Set(f,fd,FollowLane(track,f,fd,dt),dt);
                     if(!Intersects(track,a,b,.10f)){f.laneLock=0;any=true;continue;}
                     Set(f,fd,fl,dt);
-                    Set(l,ld,FollowLane(track,l,ld),dt);
+                    Set(l,ld,FollowLane(track,l,ld,dt),dt);
                     if(!Intersects(track,a,b,.10f)){l.laneLock=0;any=true;continue;}
                     Set(l,ld,ll,dt);l.speed=ls;
                     // Find the furthest safe position between previous and proposed pose.
@@ -138,7 +138,7 @@ public static class TrafficClearance {
                     }
                     // If the other driver's sideways motion is the conflict, hold its lane
                     // and keep longitudinal progress. Both can continue on separate lines.
-                    Set(l,ld,FollowLane(track,l,ld),dt);
+                    Set(l,ld,FollowLane(track,l,ld,dt),dt);
                     if(!Intersects(track,a,b,.10f)){f.laneLock=l.laneLock=0;any=true;continue;}
                     // Last resort: hold the trailing car; seek a safe lateral exit.
                     Set(f,f.prevD,f.prevLane,dt);

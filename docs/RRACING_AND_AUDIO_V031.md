@@ -15,6 +15,9 @@ This branch is source-only; the existing signed APK and main branch are unchange
 - Rubber evolution and rain washout; relative venue abrasion/drainage/stress; graining, blistering, flat spot, grip penalties, tyre replacement reset.
 - DNF ordering and career classification; component-specific service, penalty time, slow pit changes, track limits, pit speeding and collision penalties.
 - Existing VSC/local yellows enhanced with mechanical recovery SC speed regime / red suspension speed cap. Full actual physical safety-car parade and official red-flag restart procedure are not implemented.
+- Blue flag based on lap-progress difference plus rear approach, safe yield corridor and live timing marker; qualifying out/in lap yielding, real traffic blocked time and impeding warnings (not automatic grid penalties).
+- Source-indexed independent aero, drag, power, reliability, seeded lap variation; rank-sensitive rival upgrade cycles persist through existing career save, affect qualifying and race.
+- Combined reference and lane-servo movement constrained to 5 metres/second, including collision reservation.
 - Existing overtaking, defense, energy modes, weather, practice/qualifying, skip, pause, camera/HUD retained.
 - Ten independent venue racing lines, lane bounds adapted to width, curvature and pass corridor. Bahrain authored mesh retained; others use existing geographic datasets.
 
