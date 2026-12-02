@@ -1,6 +1,6 @@
 namespace Gridforge.Core {
 /// <summary>Original mobile safety coupe profiles: station Z, half-width, bottom and top.
-</summary>
+/// </summary>
 public static class SafetyCarShape {
     public static readonly float[] Body={
         -2.26f,.76f,.38f,.79f,
