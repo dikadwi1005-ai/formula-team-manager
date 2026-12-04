@@ -14,7 +14,18 @@ namespace Gridforge.UnityApp {
         public static string LegacyRoot=>Path.Combine(Application.persistentDataPath,"gridforge-sounds-v1");
         public static string Inbox=>Path.Combine(Application.persistentDataPath,"soundpack-inbox.zip");
         public static string PickerStatus=>Path.Combine(Application.persistentDataPath,"soundpack-picker.txt");
-        public static bool Ready=>File.Exists(Path.Combine(Root,"complete.v2"));
+        public static bool Ready {
+            get {
+                if(Interlocked.CompareExchange(ref installing,1,0)!=0)return false;
+                try{
+                    string target=Root,backup=target+".previous";
+                    // Recover if the process stopped between the two directory moves.
+                    if(!Directory.Exists(target)&&File.Exists(Path.Combine(backup,"complete.v2")))Directory.Move(backup,target);
+                    return File.Exists(Path.Combine(target,"complete.v2"));
+                }catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
+                finally{Volatile.Write(ref installing,0);}
+            }
+        }
         public static bool LegacyReady=>File.Exists(Path.Combine(LegacyRoot,"complete.v1"));
         static MobileSoundCatalog cached;
         static int installed,installing;
