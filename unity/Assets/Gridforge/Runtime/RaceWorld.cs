@@ -136,6 +136,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
     public void SetCarVisible(int id,bool visible){if(cars!=null&&id>=0&&id<cars.Length&&cars[id]&&cars[id].gameObject.activeSelf!=visible){cars[id].gameObject.SetActive(visible);hasVisualPosition[id]=false;}}
     public void BindSimulation(RaceSim replacement,float snapshotSeconds=.05f){
         if(!Ready||replacement.track!=track||replacement.cars.Length!=cars.Length||replacement.roster!=race.roster)throw new InvalidOperationException("Cannot reuse incompatible world");
+        if(engineAudio)engineAudio.Silence();nextAudioUpdate=0;
         ResetCrashDebris();race=replacement;previousAudioPit=null;previousHazard=null;previousAudioFault=null;previousPuncture=null;previousStopTime=null;snapshotDuration=snapshotSeconds;focus=replacement.roster.playerSlot(0);snap=true;shotIndex=int.MinValue;SetDaylight(false);Array.Clear(hasVisualPosition,0,hasVisualPosition.Length);
         for(int i=0;i<cars.Length;i++)SetCarVisible(i,true);
         UpdateWorld(1);
@@ -370,7 +371,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
         var signal=CarVisualRules.Lights(c.tyre,displaySpeed,c.prevSpeed,snapshotDuration,clock,c.pit<2,activeRace&&race.time>3,activeRace&&race.time>1&&race.time<4&&displaySpeed<3,c.hazardUntil>race.time,race.control.restricted(race,c),activeRace&&c.energyMode==0&&c.speed>27);
         rig.lights.Set(signal.rear,signal.amber);
     }
-    public void Focus(int car){if(focus!=car){focus=car;snap=true;shotIndex=int.MinValue;}}
+    public void Focus(int car){if(cars==null||car<0||car>=cars.Length)return;if(focus!=car){focus=car;snap=true;shotIndex=int.MinValue;nextAudioUpdate=0;}}
     public void CycleCamera()=>SelectCamera((cameraMode+1)%CameraNames.Length);
     public void ResetOrbit(){cameraMode=5;orbit.Reset(cars!=null&&focus>=0&&focus<cars.Length?cars[focus].eulerAngles.y:0);snap=true;}
     public void AdjustOrbit(float yaw,float pitch,float zoom){if(cameraMode!=5){cameraMode=5;orbit.Reset(cars!=null&&focus>=0&&focus<cars.Length?cars[focus].eulerAngles.y:0);snap=true;}orbit.Rotate(yaw,pitch);orbit.Zoom(zoom);}
@@ -532,6 +533,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
             rearMirrorCamera=o.AddComponent<Camera>();rearMirrorCamera.enabled=false;rearMirrorCamera.nearClipPlane=.30f;rearMirrorCamera.farClipPlane=65;rearMirrorCamera.cullingMask=1<<CarLayer;rearMirrorCamera.useOcclusionCulling=false;rearMirrorCamera.allowMSAA=false;rearMirrorCamera.depthTextureMode=DepthTextureMode.None;rearMirrorCamera.fieldOfView=68;rearMirrorCamera.clearFlags=CameraClearFlags.SolidColor;rearMirrorCamera.allowHDR=false;
             rearMirrorTexture=new RenderTexture(128,64,16,RenderTextureFormat.ARGB32){name="Rear mirror reflection",antiAliasing=1};rearMirrorTexture.Create();rearMirrorCamera.targetTexture=rearMirrorTexture;
         }
+        if(!rearMirrorTexture.IsCreated())rearMirrorTexture.Create();
         var focal=cars[focus];bool traffic=false;
         for(int i=0;i<cars.Length;i++)if(i!=focus&&cars[i].gameObject.activeSelf){
             var rel=cars[i].position-focal.position;if(rel.sqrMagnitude<65*65&&Vector3.Dot(rel,focal.forward)<0){traffic=true;break;}

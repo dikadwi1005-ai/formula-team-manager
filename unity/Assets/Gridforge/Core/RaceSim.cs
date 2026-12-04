@@ -119,6 +119,7 @@ public sealed class RaceSim {
         if(x.retired!=y.retired)return x.retired?1:-1;if(x.retired&&y.retired)return y.d.CompareTo(x.d);if(x.finish>0&&y.finish>0)return x.finish.CompareTo(y.finish);if(x.finish>0)return -1;if(y.finish>0)return 1;return y.d.CompareTo(x.d);
     }
     public void tick(float dt){
+        if(!JavaMath.Finite(dt)||dt<=0)throw new ArgumentOutOfRangeException(nameof(dt));
         if(complete)return;
         if(control.SuspensionTick(this,dt)){
             foreach(var c in cars){c.prevD=c.d;c.prevLane=c.lane;c.prevSpin=c.spin;c.prevSpeed=c.speed=0;c.prevSteer=c.steer;c.prevWing=c.wing=0;c.prevLaneVelocity=c.laneVelocity=0;c.routeLaneVelocity=0;c.boost=false;}

@@ -94,6 +94,7 @@ public static class TrafficClearance {
         return false;
     }
     public static bool Reserve(Track track,RaceSim.Car[] cars,float dt){
+        if(!JavaMath.Finite(dt)||dt<=0)return false;
         bool changed=false;
         for(int pass=0;pass<5;pass++){
             bool any=false;
@@ -111,6 +112,7 @@ public static class TrafficClearance {
                         float oldA=FollowLane(track,a,a.d,dt),oldB=FollowLane(track,b,b.d,dt);
                         if(Lateral(track,a.d,oldA,ap,b.d,oldB,bp)>=Width-.015f){
                             Set(a,a.d,oldA,dt);Set(b,b.d,oldB,dt);a.laneLock=b.laneLock=0;any=true;
+                            newLat=Lateral(track,a.d,a.lane,ap,b.d,b.lane,bp);
                         }
                     }
                     var f=before>=0?a:b;var l=before>=0?b:a;

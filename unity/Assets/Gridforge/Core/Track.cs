@@ -23,18 +23,21 @@ public sealed class Track {
     public float ClampLane(float d,float lane)=>RaceSim.clamp(lane,-LaneLimit(d,-1),LaneLimit(d,1));
     public float PreferredSlope(float d){const float a=4;return (preferredLane(d+a)-preferredLane(d-a))/(2*a);}
     public Track(string key,VenueData v,RacingLineTuning lineTuning=null){
+        if(v==null||v.path==null||v.path.Length%3!=0||v.banks==null||v.pit==null||
+           !JavaMath.Finite(v.length)||!JavaMath.Finite(v.width)||v.laps<=0||
+           v.path.Any(x=>!JavaMath.Finite(x))||v.banks.Any(x=>!JavaMath.Finite(x))||v.pit.Any(x=>!JavaMath.Finite(x)))throw new ArgumentException("Invalid venue coordinates");
         data=v;this.key=key;name=v.name;location=v.location;country=v.country;style=v.style;length=v.length;width=v.width;laps=v.laps;surveyed=v.survey;
         n=v.path.Length/3;if(n<5||v.banks.Length!=n||length<=0||width<=0||v.pit.Length<3)throw new ArgumentException("Venue data");
         if(HasKerbAtlas){smoothLeft=SmoothKerbs(v.kerbLeft);smoothRight=SmoothKerbs(v.kerbRight);}
         path=new Point3[n];for(int i=0;i<n;i++)path[i]=new Point3(v.path[3*i],v.path[3*i+2],-v.path[3*i+1]);bank=v.banks;pitSide=v.pit[0];pitEntry=v.pit[1];pitExit=v.pit[2];pitSpan=wrap(pitExit-pitEntry);
         pitLimitStart=v.pitLimiter!=null&&v.pitLimiter.Length==2?v.pitLimiter[0]:0;
         pitLimitEnd=v.pitLimiter!=null&&v.pitLimiter.Length==2?v.pitLimiter[1]:pitSpan;
-        if(pitLimitStart<0||pitLimitEnd>pitSpan||pitLimitEnd<=pitLimitStart)throw new ArgumentException("Invalid pit speed gates");
+        if(!JavaMath.Finite(pitLimitStart)||!JavaMath.Finite(pitLimitEnd)||pitLimitStart<0||pitLimitEnd>pitSpan||pitLimitEnd<=pitLimitStart)throw new ArgumentException("Invalid pit speed gates");
         int segments=Math.Max(1,(int)Math.Ceiling(pitSpan));pitStep=pitSpan/segments;pitTimes=new float[segments+1];
         for(int i=0;i<segments;i++)pitTimes[i+1]=pitTimes[i]+pitStep/PitSpeedAtOffset((i+.5f)*pitStep);
         if(v.surfaceLaneCount>0&&!string.IsNullOrEmpty(v.surfaceHeights)){
             var bytes=Convert.FromBase64String(v.surfaceHeights);
-            if(v.surfaceLaneStep<=0||bytes.Length!=n*v.surfaceLaneCount*2)throw new ArgumentException("Invalid authored surface atlas");
+            if(v.surfaceLaneCount<2||!JavaMath.Finite(v.surfaceMinLane)||!JavaMath.Finite(v.surfaceLaneStep)||v.surfaceLaneStep<=0||bytes.LongLength!=(long)n*v.surfaceLaneCount*2)throw new ArgumentException("Invalid authored surface atlas");
             surface=new short[n*v.surfaceLaneCount];for(int i=0;i<surface.Length;i++)surface[i]=(short)(bytes[i*2]|bytes[i*2+1]<<8);
         }
         speedProfile=new float[n];curvature=new float[n];float ds=length/n;
