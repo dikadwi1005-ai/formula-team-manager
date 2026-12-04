@@ -48,6 +48,13 @@ public final class GridforgeUpdate {
     static File staged;
     private GridforgeUpdate(){}
     public static String getState(){return state+"|"+version+"|"+progress+"|"+status;}
+    public static String getChannel(Activity a){return a.getSharedPreferences(PREF,0).getString("branch","main");}
+    public static synchronized boolean setChannel(Activity a,String branch){
+        if(busy||!("main".equals(branch)||"rracing-v031-source".equals(branch)))return false;
+        a.getSharedPreferences(PREF,0).edit().putString("branch",branch).apply();
+        artifact=0;digest="";version="";state="idle";status="Channel changed; check for updates";
+        if(staged!=null)staged.delete();staged=null;return true;
+    }
     public static boolean hasToken(Activity a){return a.getSharedPreferences(PREF,0).contains("cipher");}
     static SecretKey key() throws Exception{
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
@@ -105,7 +112,7 @@ public final class GridforgeUpdate {
                 JSONArray list=json("/actions/artifacts?per_page=100&page="+page,t).getJSONArray("artifacts");
                 for(int i=0;i<list.length();i++){
                     JSONObject item=list.getJSONObject(i);int[] v=parse(item.optString("name"));if(!newer(v,best)||item.optBoolean("expired"))continue;
-                    JSONObject run=item.optJSONObject("workflow_run");if(run==null||!"main".equals(run.optString("head_branch")))continue;
+                    JSONObject run=item.optJSONObject("workflow_run");if(run==null||!getChannel(a).equals(run.optString("head_branch")))continue;
                     long id=run.optLong("id");if(id<=0)continue;
                     JSONObject result=json("/actions/runs/"+id,t);
                     if(!"success".equals(result.optString("conclusion"))||!"Unity Android Migration".equals(result.optString("name")))continue;

@@ -13,6 +13,8 @@ public sealed partial class Pitwall {
         catch(Exception){updateDescription="Android update bridge unavailable";return false;}
     }
     bool ChannelConnected()=>UpdaterReady()&&updater.CallStatic<bool>("hasToken",updateActivity);
+    string SelectedUpdateChannel()=>UpdaterReady()?updater.CallStatic<string>("getChannel",updateActivity):"main";
+    void SelectUpdateChannel(string branch){if(UpdaterReady()&&updater.CallStatic<bool>("setChannel",updateActivity,branch)){updateState="idle";updateVersion="";updateDescription="Channel selected. Check for an existing update.";}UpdateSettings();}
     void CheckChannel(){if(UpdaterReady())updater.CallStatic("check",updateActivity);}
     void ConnectChannel(){
         if(!UpdaterReady()||!updateToken)return;
@@ -33,6 +35,8 @@ public sealed partial class Pitwall {
     }
 #else
     bool ChannelConnected()=>false;
+    string SelectedUpdateChannel()=>"main";
+    void SelectUpdateChannel(string branch){updateDescription="Channel selection is available on Android";UpdateSettings();}
     void CheckChannel(){updateDescription="Online installation is available in Android builds";}
     void ConnectChannel(){CheckChannel();}
     void DisconnectChannel(){}
@@ -59,6 +63,8 @@ public sealed partial class Pitwall {
         Btn(screen,"DISCONNECT",676,552,320,75,DisconnectChannel);
         Btn(screen,PlayerPrefs.GetInt("autoDownloadUpdates",1)==1?"AUTO DL: ON":"AUTO DL: OFF",1017,552,525,75,()=>{PlayerPrefs.SetInt("autoDownloadUpdates",1-PlayerPrefs.GetInt("autoDownloadUpdates",1));UpdateSettings();});
         Label(screen,"Android verifies the signing certificate and displays its install confirmation. Career saves remain untouched for an in-place update.",54,642,1485,59,20,Muted);
+        Btn(screen,"STABLE / MAIN",28,723,748,54,()=>SelectUpdateChannel("main"),SelectedUpdateChannel()=="main");
+        Btn(screen,"RRACING / SOURCE",796,723,776,54,()=>SelectUpdateChannel("rracing-v031-source"),SelectedUpdateChannel()=="rracing-v031-source");
         Btn(screen,"BACK",28,790,300,80,Settings);
         TickUpdateChannel(1f);
     }
