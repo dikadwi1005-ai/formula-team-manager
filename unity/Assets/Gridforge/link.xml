@@ -1,0 +1,6 @@
+<linker>
+  <!-- CheckpointState reads private simulation fields, including RNG state. -->
+  <assembly fullname="Assembly-CSharp">
+    <type fullname="Gridforge.Core.*" preserve="all" />
+  </assembly>
+</linker>

@@ -53,7 +53,7 @@ public sealed partial class Pitwall {
     void SmallGlass(string caption,string icon,float x,float w,Action action){
         GlassPanel(caption,x,809,w,47,action);MenuIcon(screen,icon,x+16,820,25,25);MenuText(screen,caption,x+58,809,w-67,47,17,White,TextAnchor.MiddleLeft,true);
     }
-    void MainMenu(){
+    void MainMenu(){checkpointEnabled=false;
         CloseMainMenu();EndGaragePreview();DestroySessionWorld();themedPage=false;if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
         if(fullBackdrop)fullBackdrop.SetActive(true);screen=Rect(safe,"Gridforge Title",0,0,W,H);menuFont=Resources.Load<Font>("Gridforge/Barlow-Medium");menuBold=Resources.Load<Font>("Gridforge/Barlow-SemiBold");if(!menuFont)menuFont=font;if(!menuBold)menuBold=menuFont;
         screen.GetComponentInParent<Canvas>().additionalShaderChannels|=AdditionalCanvasShaderChannels.TexCoord1|AdditionalCanvasShaderChannels.TexCoord2;
@@ -78,12 +78,12 @@ public sealed partial class Pitwall {
         MenuText(screen,"NEXT EVENT",1352,45,190,22,17,Muted);
         MenuText(screen,ev.country.ToUpperInvariant(),1352,67,199,34,28,White,TextAnchor.MiddleLeft,true);
         MenuText(screen,"ROUND "+(career.seasonComplete()?calendar.venues.Length:career.round+1).ToString("00")+" / "+calendar.venues.Length,1352,101,199,23,17,Muted);
-        bool has=SaveFile.HasCareer(roster.sourceTeam(team))&&!saveLocked;
-        var resume=GlassPanel("CONTINUE CAREER",45,194,799,150,HQ).GetComponent<Button>();resume.interactable=has;
+        bool savedWeekend=CheckpointFile.Exists(team);bool has=(SaveFile.HasCareer(roster.sourceTeam(team))||savedWeekend)&&!saveLocked;
+        var resume=GlassPanel("CONTINUE CAREER",45,194,799,150,()=>{if(savedWeekend)ResumeCheckpoint();else HQ();}).GetComponent<Button>();resume.interactable=has;
         MenuLine(47,207,4,124,MenuRed);
         MenuIcon(screen,"career",85,231,100,78);
         MenuLine(209,230,1,82,new Color(.8f,.84f,.89f,.50f));
-        MenuText(screen,"CONTINUE CAREER",240,218,535,57,38,White,TextAnchor.MiddleLeft,true);
+        MenuText(screen,savedWeekend?"RESUME WEEKEND":"CONTINUE CAREER",240,218,535,57,38,White,TextAnchor.MiddleLeft,true);
         MenuText(screen,has?roster.sourceTeam(team).name.ToUpperInvariant()+"  ·  WEEKEND PREPARATION":"NO SAVED CAREER  ·  START A NEW CAREER",240,277,530,37,19,Muted,TextAnchor.MiddleLeft,false);
         MenuIcon(screen,"arrow",791,248,28,38);
         GlassAction("LOAD CAREER","folder",45,360,391,103,()=>CareerPicker(false));

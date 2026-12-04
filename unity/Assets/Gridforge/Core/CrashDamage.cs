@@ -12,8 +12,12 @@ public static class CrashDamage {
         c.damageSide=side==0?1:Math.Sign(side);c.damageStation=station;c.damageLane=lane;
         c.debrisPieces=severity>.15f?Math.Min(8,2+(int)(severity*7)):0;c.impactSerial++;
     }
-    public static bool NeedsWing(RaceSim.Car c)=>c.frontWingDamage>=.17f;
-    public static float RepairSeconds(RaceSim.Car c)=>c.damage*5.5f+c.bodyDamage*1.5f+c.rearWingDamage*3+(NeedsWing(c)?5.2f+3*c.frontWingDamage:0);
-    public static void Repair(RaceSim.Car c){c.damage=c.frontWingDamage=c.bodyDamage=c.rearWingDamage=0;c.wingReplaced=true;}
+    public static bool NeedsWing(RaceSim.Car c)=>c.replaceFrontWing&&c.frontWingDamage>=.17f;
+    public static float RepairSeconds(RaceSim.Car c)=>NeedsWing(c)?5.2f+3*c.frontWingDamage:0;
+    public static void Repair(RaceSim.Car c){
+        c.wingReplaced=NeedsWing(c);if(!c.wingReplaced)return;
+        c.frontWingDamage=0;c.damage=Math.Max(c.bodyDamage*.35f+c.rearWingDamage*.45f,c.damage*.35f);
+        // Structural body/rear-wing damage cannot disappear in a normal tyre stop.
+    }
 }
 }

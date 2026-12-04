@@ -17,6 +17,7 @@ public sealed partial class Pitwall {
         if(world)world.FreezePresentation();if(sessionWorld)sessionWorld.FreezePresentation();
         if(commentarySpeech)commentarySpeech.Stop();
         StopAudition();
+        SaveCheckpoint();
         if(career!=null&&!saveLocked)Save();
         PlayerPrefs.Save();
     }
@@ -61,9 +62,9 @@ public sealed partial class Pitwall {
         Label(p,"The race clock, starting lights and engine audio are paused.",110,712,1380,78,21,Muted,TextAnchor.MiddleCenter);
     }
     void PauseQuit(){
-        var p=Modal("LEAVE THIS WEEKEND?","The current unfinished weekend will be abandoned. Previously saved career results are retained.");
+        var p=Modal("SAVE AND LEAVE?","Save the current weekend and resume it later from the main menu.");
         Btn(p,"CANCEL / BACK",250,405,530,92,PauseHome,true);
-        Btn(p,"LEAVE TO MAIN MENU",820,405,530,92,()=>{ClearPauseOverlay();EndWorld();MainMenu();});
+        Btn(p,"SAVE AND EXIT",820,405,530,92,()=>StartCoroutine(SaveAndExitCheckpoint()));
     }
     void PauseSettings(){
         var p=Modal("PAUSED • SETTINGS","Graphics, frame limit and audio can be changed without restarting the session.");

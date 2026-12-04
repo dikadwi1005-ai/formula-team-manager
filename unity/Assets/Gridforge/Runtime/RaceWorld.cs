@@ -375,7 +375,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
     public void CycleCamera()=>SelectCamera((cameraMode+1)%CameraNames.Length);
     public void ResetOrbit(){cameraMode=5;orbit.Reset(cars!=null&&focus>=0&&focus<cars.Length?cars[focus].eulerAngles.y:0);snap=true;}
     public void AdjustOrbit(float yaw,float pitch,float zoom){if(cameraMode!=5){cameraMode=5;orbit.Reset(cars!=null&&focus>=0&&focus<cars.Length?cars[focus].eulerAngles.y:0);snap=true;}orbit.Rotate(yaw,pitch);orbit.Zoom(zoom);}
-    static readonly string[] CameraNames={"TRACKSIDE","CHASE","ONBOARD","AERIAL","REAR WING","FREE ORBIT","REAR-FACING ONBOARD","FRONT TRACKING","LEFT NOSE","RIGHT NOSE","HELMET CAM"};public string CameraName=>CameraNames[cameraMode];public int CameraMode=>cameraMode;
+    static readonly string[] CameraNames={"TRACKSIDE","CHASE","ONBOARD","AERIAL","REAR WING","FREE ORBIT","REAR-FACING ONBOARD","FRONT TRACKING","LEFT NOSE","RIGHT NOSE","HELMET CAM"};public string CameraName=>CameraNames[cameraMode];public int CameraMode=>cameraMode;public int FocusCar=>focus;
     public void SelectCamera(int mode){mode=Mathf.Clamp(mode,0,CameraNames.Length-1);if(mode!=cameraMode){cameraMode=mode;snap=true;shotIndex=int.MinValue;if(mode==5)orbit.Reset(cars!=null&&focus>=0&&focus<cars.Length?cars[focus].eulerAngles.y:0);}}
     bool presentationQueued;float queuedAlpha,queuedScale;
     public void FreezePresentation(){presentationQueued=false;if(engineAudio)engineAudio.Silence();}

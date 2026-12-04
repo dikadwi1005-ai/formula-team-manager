@@ -17,6 +17,8 @@ public sealed class RaceSim {
         public readonly int[] tyreStock={4,3,2,4,3};
         public readonly float[] lapTimes=new float[100],lapWear=new float[100],lapFuel=new float[100];
         public bool straight,boost,battle,followReference=true;
+        public bool replaceFrontWing=true;
+        public string lastEngineer="";public float nextEngineer,nextStrategy;
         public int incident; // 1 lockup, 2 run wide, 3 spin, 4 contact, 5 barrier approach
         public bool wallImpact;public float incidentEntrySpeed;
         public float frontWingDamage,bodyDamage,rearWingDamage,damageSide,damageStation,damageLane; public int impactSerial,debrisPieces; public bool wingReplaced;
@@ -37,6 +39,7 @@ public sealed class RaceSim {
     public readonly Car[] cars;
     public readonly int[] order;
     private readonly long raceSeed;private readonly float[] pos,lane,vel,referenceLane,motionCurve,pitQueue;private readonly int[] priorPit;
+    public long Seed=>raceSeed;
     private static readonly float[] WEAR_RATE={4.3f,3.1f,2.15f,3.5f,2.7f}, TYRE_FACTOR={1.023f,1f,.981f,.94f,.89f};
     private readonly JavaRandom random;
     public readonly int laps;
@@ -80,7 +83,8 @@ public sealed class RaceSim {
             case 3: if(value<0||value>=TYRES.Length||c.nextTyre==value||c.pit>=2||c.tyreStock[value]<=0)return;c.nextTyre=value;label="Next tyres: "+TYRES[value];break;
             default:return;
         }
-        message(driverName(id)+" / "+label);
+        string reply=mode==0?(value>=3?"Copy. Pushing now.":"Understood. Managing the tyres."):mode==1?(value==2?"Copy. Deploying on the straight.":"Understood. Managing the battery."):mode==2?(value==0?"Copy. Lifting and coasting.":"Understood. Fuel mode set."):"Copy. Ready for the next set.";
+        message(driverName(id)+" / ENGINEER: "+label+" — DRIVER: "+reply);
     }
     private void message(string s){radio=s;radioVersion++;}
     public void Retire(Car c,string reason){if(c==null||c.finish>0)return;c.retired=true;c.finish=Math.Max(.001f,time);c.cooldownDone=false;c.speed=0;c.boost=false;c.wing=0;finished++;control.log(this,c.id,"DNF",driverName(c.id)+" / "+reason);control.MechanicalRecovery(this,c);if(isPlayer(c.id))message(driverName(c.id)+" / RETIRED: "+reason);}
@@ -159,18 +163,20 @@ public sealed class RaceSim {
             if(!isPlayer(i)){
                 c.attackMode=!c.blueFlag&&gap<25?2:1;c.defendMode=!c.blueFlag&&rear<15?2:1;c.pace=c.temp>105||c.wear<29?1:remaining<2||gap<25?3:2;
                 c.fuelMode=fuelDelta(c)<.15f?0:remaining<2?2:1;c.energyMode=c.energy<22?0:gap<60||remaining<1?2:1;
-                if(c.pit==0&&c.lap>0&&remaining>1.05f){
-                    int bestTyre=wetness>.65?4:wetness>.19?3:2;float best=float.PositiveInfinity;
-                    if(wetness<.19f)for(int k=0;k<3;k++){float end=100-rate(k)*remaining;float cost=k*.95f*remaining+Math.Max(0,35-end)*.44f*remaining; if(cost<best){best=cost;bestTyre=k;}}
+                if(c.pit==0&&c.lap>0&&remaining>1.05f&&time>=c.nextStrategy){
+                    c.nextStrategy=time+1+(i%4)*.1f;
                     float predicted=c.wear-rate(c.tyre)*(1-p/track.length);
                     bool mismatch=(wetness>.28&&c.tyre<3)||(wetness<.10&&c.tyre>=3)||(wetness>.74&&c.tyre==3);
-                    bool undercut=ahead>=0&&gap<90&&cars[ahead].wear>c.wear+7&&predicted<52&&remaining>3;
-                    bool newCompound=false;for(int j=1;j<c.stints;j++)if(c.stintTyres[j]!=c.stintTyres[0])newCompound=true;
-                    bool mandatory=wetness<.10f&&c.stintTyres[0]<3&&!newCompound&&remaining<2.8f;
-                    if(mandatory&&bestTyre==c.tyre)bestTyre=c.tyre==2?1:2;
-                    bool worthwhile=predicted-rate(c.tyre)*remaining<24&&Math.Max(0,48-predicted)*remaining*.48f>pitLoss()+best*.35f;
-                    if(c.fault>0||c.punctured||c.damage>.12f||mismatch||predicted<29||worthwhile||undercut||mandatory||((control.flag==RaceControl.VSC||control.flag==RaceControl.SAFETY_CAR)&&predicted<62&&remaining>3)){if(c.tyreStock[bestTyre]==0){for(int k=0;k<5;k++)if(c.tyreStock[k]>0&&(wetness>.19?k>=3:k<3)){bestTyre=k;break;}}if(c.tyreStock[bestTyre]>0){c.pit=1;c.nextTyre=bestTyre;}}
+                    bool mandatory=wetness<.10f&&!RaceStrategy.UsedAlternative(c)&&remaining<2.8f;
+                    int bestTyre=RaceStrategy.BestAvailable(this,c,remaining,mandatory);
+                    bool worthwhile=bestTyre>=0&&RaceStrategy.PitGain(this,c,bestTyre,remaining)>1.5f;
+                    bool undercut=ahead>=0&&gap<90&&cars[ahead].wear>c.wear+7&&predicted<52&&remaining>3&&bestTyre>=0&&RaceStrategy.PitGain(this,c,bestTyre,remaining)>-2;
+                    if(bestTyre>=0&&(c.fault>0||c.punctured||CrashDamage.NeedsWing(c)||mismatch||predicted<29||worthwhile||undercut||mandatory)){c.pit=1;c.nextTyre=bestTyre;}
                 }
+            }else if(time>=c.nextEngineer&&c.pit==0){
+                c.nextEngineer=time+8;string advice=RaceStrategy.Engineer(this,c);
+                if(advice!=null&&advice!=c.lastEngineer)message(driverName(i)+" / ENGINEER: "+advice);
+                c.lastEngineer=advice;
             }
             if(c.pit==1&&c.incident==0&&c.d>0&&pp<Math.Max(12,c.speed*dt+1)){c.pit=2;c.pitSpeedTime=0;c.pitSpeedPenalized=false;control.log(this,i,"PIT IN",driverName(i)+" enters pit lane");if(isPlayer(i))message(driverName(i)+" / entering pit lane");}
             float curve=track.speed(c.d);
@@ -291,7 +297,7 @@ public sealed class RaceSim {
                     }
                 }
                 if(c.pit==3){target=0;c.speed=0;if(Math.Abs(c.lane-desired)<.4f)c.stopTime-=dt;if(c.stopTime<=0){
-                    c.pit=4;if(c.damage>.01f||c.frontWingDamage>.01f||c.bodyDamage>.01f||c.rearWingDamage>.01f){CrashDamage.Repair(c);control.log(this,i,"REPAIR",driverName(i)+" repaired contact damage");}if(c.fault>0){var fault=RaceDynamics.Fault(c.fault);c.fault=0;control.log(this,i,"REPAIR",driverName(i)+" serviced "+(fault?.name??"component"));}c.tyre=c.nextTyre;if(c.tyreStock[c.tyre]>0)c.tyreStock[c.tyre]--;c.wear=100;c.temp=77;c.graining=c.blistering=c.flatSpot=0;c.punctured=false;c.stops++;
+                    c.pit=4;if(c.damage>.01f||c.frontWingDamage>.01f||c.bodyDamage>.01f||c.rearWingDamage>.01f){CrashDamage.Repair(c);if(c.wingReplaced)control.log(this,i,"REPAIR",driverName(i)+" replaced front wing; structural damage remains");}if(c.fault>0){var fault=RaceDynamics.Fault(c.fault);c.fault=0;control.log(this,i,"REPAIR",driverName(i)+" serviced "+(fault?.name??"component"));}c.tyre=c.nextTyre;if(c.tyreStock[c.tyre]>0)c.tyreStock[c.tyre]--;c.wear=100;c.temp=77;c.graining=c.blistering=c.flatSpot=0;c.punctured=false;c.stops++;
                     if(c.stints<16){c.stintLap[c.stints]=c.lap;c.stintTyres[c.stints++]=c.tyre;}
                     control.log(this,i,"PIT STOP",driverName(i)+" fitted "+TYRES[c.tyre]+" in "+c.pitDuration.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)+"s");
                     if(isPlayer(i))message(driverName(i)+" / "+TYRES[c.tyre]+" fitted - "+c.pitDuration.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)+"s");
@@ -339,6 +345,9 @@ public sealed class RaceSim {
             if(control.flag==RaceControl.RED)target=0;
             c.speed=move(c.speed,target,dt*(target>c.speed?(time<6?9:(cfg!=null?cfg.acceleration:7.8f)):(cfg!=null?cfg.braking:19)));
             float deltaD=c.speed*dt;
+            // Preserve longitudinal order under local yellow/VSC as well as SC.
+            // A stopped incident car may be passed safely; active competitors may not.
+            if(restricted&&ahead>=0&&gap<60&&cars[ahead].incident==0){deltaD=Math.Min(deltaD,Math.Max(0,gap-6.2f+vel[ahead]*dt));c.speed=deltaD/dt;}
             if(control.flag==RaceControl.SAFETY_CAR&&c.pit<2){
                 deltaD=control.Safety.AdvanceLimit(c,deltaD);
                 if(ahead>=0&&gap<60&&cars[ahead].incident==0)deltaD=Math.Min(deltaD,Math.Max(0,gap-7+vel[ahead]*dt));

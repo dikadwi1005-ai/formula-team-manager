@@ -37,6 +37,11 @@ public sealed class WeekendFlow {
         Active=new Session(weekend,Completed,eligible,practiceLaps,tuning);
         sessions[Completed]=Active;return Active;
     }
+    public void PrepareCheckpointSlots(int completed,bool active){
+        if(completed<0||completed>6||active&&completed==6)throw new ArgumentException("Invalid saved session");
+        for(int i=0;i<6;i++)sessions[i]=i<completed||i==completed&&active?new Session(weekend,i,eligible,practiceLaps,tuning):null;
+        Active=active?sessions[completed]:null;
+    }
     public bool CloseSession(){
         if(Active==null||!Active.Finished)return false;
         int index=Completed;

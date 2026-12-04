@@ -458,6 +458,7 @@ static class Program {
     Check(wallCar.wallImpact&&wallCar.retired&&wallRace.control.events.Any(e=>e.type=="BARRIER"),"actual wall envelope triggers collision, damage and retirement");
     var t=ReadTrack(assets+"/tracks","bahrain",tuning.bahrainLine);
     var race=new RaceSim(t,12,1,1,true,2026,roster);
+    CheckpointChecks(t,roster);
     var model=race.dynamics;var c=race.cars[0];
     model.Mechanical=MechanicalLevel.Low;float low=model.FaultChance(90,2,0,57,22);
     model.Mechanical=MechanicalLevel.VeryHigh;Check(model.FaultChance(90,2,0,57,22)>low,"four mechanical probability presets");
@@ -504,9 +505,36 @@ static class Program {
     Check(wetQueued&&wetRestart.control.flag==RaceControl.SAFETY_CAR&&wetRestart.control.Safety.Active&&!wetRestart.control.Suspended,"wet red flag pit and rolling restart");
     var impact=new RaceSim.Car(0);CrashDamage.Impact(impact,42,1,true,true,100,12);
     Check(impact.frontWingDamage>.17f&&impact.bodyDamage>0&&impact.debrisPieces>0&&CrashDamage.RepairSeconds(impact)>5,"actual impact creates component damage and repair delay");
-    CrashDamage.Repair(impact);Check(impact.damage==0&&impact.frontWingDamage==0&&impact.bodyDamage==0&&impact.wingReplaced,"front wing repair removes damage");
+    CrashDamage.Repair(impact);Check(impact.damage>0&&impact.frontWingDamage==0&&impact.bodyDamage>0&&impact.wingReplaced,"front wing replacement retains structural damage");
     Check(RaceControl.ChainContactRisk(7,16,.9f,.45f)&&!RaceControl.ChainContactRisk(-5,16,.9f,.45f)&&!RaceControl.ChainContactRisk(7,16,2.3f,.45f),"secondary collision needs closing adjacent geometry");
 
+ }
+ static void CheckpointChecks(Track track,SeasonRoster roster){
+    CheckpointNode RoundTrip(object value){var wire=CheckpointWire.Pack(new SessionCheckpoint{weekend=CheckpointState.Capture(value)});return JsonSerializer.Deserialize<CheckpointWire>(JsonSerializer.Serialize(wire,json),json).Unpack().weekend;}
+    var a=new RaceSim(track,12,1,1,true,318,roster);a.control.enabled=false;
+    var formation=new FormationLap(a);for(int i=0;i<20;i++)formation.Advance(.05f);
+    var b=new RaceSim(track,12,1,1,true,318,roster);var resumedFormation=new FormationLap(b);
+    CheckpointState.Restore(b,RoundTrip(a));CheckpointState.Restore(resumedFormation,RoundTrip(formation));
+    formation.Advance(.05f);resumedFormation.Advance(.05f);
+    Check(a.cars.Zip(b.cars).All(p=>p.First.d==p.Second.d&&p.First.lane==p.Second.lane),"checkpoint preserves formation progression");
+    formation.Skip();for(int i=0;i<40;i++)a.tick(.05f);
+    CheckpointState.Restore(b,RoundTrip(a));a.tick(.05f);b.tick(.05f);
+    Check(JsonSerializer.Serialize(CheckpointState.Capture(a),json)==JsonSerializer.Serialize(CheckpointState.Capture(b),json),"race checkpoint preserves next tick, RNG and timing history");
+    a.control.RedFlag(a,"checkpoint test");a.tick(.05f);CheckpointState.Restore(b,RoundTrip(a));a.tick(.05f);b.tick(.05f);
+    Check(a.cars.Zip(b.cars).All(p=>p.First.redD==p.Second.redD)&&a.control.Red.Phase==b.control.Red.Phase,"checkpoint preserves red flag return and arrays");
+    var w=new Weekend(track,12,false,roster);var flow=new WeekendFlow(w);var session=flow.OpenNext();session.EnableAutoManagement();for(int i=0;i<75;i++)session.AdvanceTick();
+    var w2=new Weekend(track,12,false,roster);CheckpointState.Restore(w2,RoundTrip(w));var flow2=new WeekendFlow(w2);flow2.PrepareCheckpointSlots(flow.Completed,true);CheckpointState.Restore(flow2,RoundTrip(flow));
+    session.AdvanceTick();flow2.Active.AdvanceTick();
+    Check(JsonSerializer.Serialize(CheckpointState.Capture(flow),json)==JsonSerializer.Serialize(CheckpointState.Capture(flow2),json),"managed session checkpoint preserves deterministic next step");
+    var malformed=RoundTrip(a);malformed.children[0].name="unknown";bool rejected=false;
+    try{CheckpointState.Restore(b,malformed);}catch(ArgumentException){rejected=true;}Check(rejected,"unknown checkpoint field rejected");
+    var cyclic=CheckpointWire.Pack(new SessionCheckpoint{weekend=CheckpointState.Capture(w)});cyclic.nodes[cyclic.weekend].children[0]=cyclic.weekend;rejected=false;
+    try{cyclic.Unpack();}catch(ArgumentException){rejected=true;}Check(rejected,"cyclic checkpoint references rejected");
+    var damaged=new RaceSim.Car(0){frontWingDamage=.6f,bodyDamage=.4f,rearWingDamage=.3f,damage=.7f,replaceFrontWing=false};
+    Check(CrashDamage.RepairSeconds(damaged)==0,"declined wing replacement has no service charge");CrashDamage.Repair(damaged);Check(damaged.frontWingDamage==.6f,"declined replacement preserves wing damage");
+    var strategy=new RaceSim(track,12,1,1,false,5,roster);var car=strategy.cars[0];car.stintTyres[0]=0;Array.Fill(car.tyreStock,0);car.tyreStock[2]=1;
+    Check(RaceStrategy.BestAvailable(strategy,car,4,true)==2,"strategy uses only available alternative compound");
+    car.stintTyres[0]=3;Check(RaceStrategy.UsedAlternative(car),"wet stint satisfies compound exemption");
  }
  static void Main(string[] args){
     string assets=Path.GetFullPath(args.Length>0?args[0]:"assets");
