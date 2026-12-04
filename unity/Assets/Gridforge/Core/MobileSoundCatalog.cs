@@ -16,8 +16,8 @@ namespace Gridforge.Core {
         var lookup=new Dictionary<(string,string,string),MobileSoundSample>();
         var paths=new HashSet<string>(StringComparer.Ordinal);
         foreach(var s in samples){
-            if(s==null||string.IsNullOrEmpty(s.path)||s.path.Contains("..")||s.path.Contains("\\")||!s.path.EndsWith(".wav",StringComparison.Ordinal)||s.path.Split('/').Length!=2||
-                s.channels!=1||s.bytes<44||s.seconds<=0||s.seconds>1.6f||s.sha256==null||s.sha256.Length!=64||s.sourceSha256==null||s.sourceSha256.Length!=64)throw new ArgumentException("Invalid mobile recording");
+            if(s==null||string.IsNullOrEmpty(s.path)||s.path.StartsWith("/",StringComparison.Ordinal)||s.path.Contains(":")||s.path.Contains("..")||s.path.Contains("\\")||!s.path.EndsWith(".wav",StringComparison.Ordinal)||s.path.Split('/').Length!=2||
+                s.channels!=1||s.bytes<44||s.bytes>76844||!JavaMath.Finite(s.seconds)||!JavaMath.Finite(s.rpm)||s.seconds<=0||s.seconds>1.6f||!Hash(s.sha256)||!Hash(s.sourceSha256))throw new ArgumentException("Invalid mobile recording");
             if(!paths.Add(s.path)||lookup.ContainsKey((s.profile,s.view,s.category)))throw new ArgumentException("Duplicate mobile recording");
             lookup.Add((s.profile,s.view,s.category),s);
         }
@@ -27,6 +27,7 @@ namespace Gridforge.Core {
         foreach(string cat in new[]{"bodywork","puncture","skid_ext","skid_int","tyre_rolling","flat_tyre","gear_grind","backfire_int","backfire_ext"})if(!lookup.ContainsKey(("shared","both",cat)))throw new ArgumentException("Missing recorded event "+cat);
         index=lookup;
     }
+    static bool Hash(string value)=>value!=null&&value.Length==64&&value.All(c=>c>='0'&&c<='9'||c>='a'&&c<='f');
     public MobileSoundSample Engine(string profile,string category,bool external)=>index.TryGetValue((profile,external?"external":"internal",category),out var s)?s:null;
     public MobileSoundSample Effect(string category)=>index.TryGetValue(("shared","both",category),out var s)?s:null;
 }

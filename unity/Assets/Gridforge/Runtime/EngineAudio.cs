@@ -68,6 +68,7 @@ public sealed class EngineAudio : MonoBehaviour {
         while(queue.Count>0){
             var e=queue[0];queue.RemoveAt(0);e.loading=true;
             using(var req=UnityWebRequestMultimedia.GetAudioClip(new Uri(Path.Combine(root,e.sample.path)).AbsoluteUri,AudioType.WAV)){
+                req.timeout=10;
                 ((DownloadHandlerAudioClip)req.downloadHandler).compressed=false;
                 yield return req.SendWebRequest();
                 if(req.result==UnityWebRequest.Result.Success){e.clip=DownloadHandlerAudioClip.GetContent(req);if(e.clip)e.clip.name=e.sample.path;else e.failed=true;}
@@ -168,6 +169,11 @@ public sealed class EngineAudio : MonoBehaviour {
             a.volume=Mathf.MoveTowards(a.volume,v.audible?v.gain:0,dt*3.2f);
             b.volume=Mathf.MoveTowards(b.volume,0,dt*3.2f);
             if(v.CurrentSample!=null)a.pitch=Mathf.Lerp(a.pitch,MobileEngineMix.Pitch(v.rpm,v.CurrentSample.rpm,v.doppler),1-Mathf.Exp(-dt*16f));
+            var fading=v.active==0?v.sb:v.sa;
+            if(fading!=null)b.pitch=Mathf.Lerp(b.pitch,MobileEngineMix.Pitch(v.rpm,fading.rpm,v.doppler),1-Mathf.Exp(-dt*16f));
+            // Keep the two-loop crossfade inside the voice's gain budget.
+            float total=a.volume+b.volume;
+            if(total>v.gain&&v.audible){float scale=v.gain/total;a.volume*=scale;b.volume*=scale;}
             a.panStereo=v.pan;b.panStereo=v.pan;
             if(b.clip&&b.volume<=.001f){b.Stop();b.clip=null;if(v.active==0)v.sb=null;else v.sa=null;}
             if(!v.audible&&a.volume<=.001f&&v.id>=0)ResetVoice(v);
@@ -180,6 +186,8 @@ public sealed class EngineAudio : MonoBehaviour {
         if(fx&&!fx.isPlaying&&fx.clip)fx.clip=null;
         if(Time.unscaledTime>=nextTrim){nextTrim=Time.unscaledTime+2;Trim();}
     }
+    void OnApplicationPause(bool paused){if(paused)Silence();}
+    void OnDisable(){Silence();}
     void OnDestroy(){StopAllCoroutines();foreach(var e in cache.Values)if(e.clip)Destroy(e.clip);cache.Clear();queue.Clear();}
 }
 }

@@ -17,7 +17,7 @@ namespace Gridforge.UnityApp {
         public static bool Ready=>File.Exists(Path.Combine(Root,"complete.v2"));
         public static bool LegacyReady=>File.Exists(Path.Combine(LegacyRoot,"complete.v1"));
         static MobileSoundCatalog cached;
-        static int installed;
+        static int installed,installing;
         public static int InstalledCount=>Volatile.Read(ref installed);
         public static MobileSoundCatalog Catalog(){
             if(cached!=null)return cached;
@@ -31,8 +31,12 @@ namespace Gridforge.UnityApp {
             var catalog=JsonUtility.FromJson<SoundPackCatalog>(asset.text);catalog.Validate();return catalog;
         }
         public static Task Install(string zip){
-            string target=Root;var catalog=Catalog();Volatile.Write(ref installed,0);
-            return Task.Run(()=>Extract(zip,target,catalog));
+            string target=Root;var catalog=Catalog();
+            if(Interlocked.CompareExchange(ref installing,1,0)!=0)throw new InvalidOperationException("Sound pack import already running");
+            try{
+                Volatile.Write(ref installed,0);
+                return Task.Run(()=>{try{Extract(zip,target,catalog);}finally{Volatile.Write(ref installing,0);}});
+            }catch{Volatile.Write(ref installing,0);throw;}
         }
         static void Extract(string zip,string target,MobileSoundCatalog catalog){
             string stage=target+".pending",backup=target+".previous";
@@ -40,9 +44,11 @@ namespace Gridforge.UnityApp {
             Directory.CreateDirectory(stage);
             var buffer=new byte[65536];
             try{
+                if(new FileInfo(zip).Length>8*1024*1024)throw new InvalidDataException("Mobile sound archive exceeds 8 MiB");
                 using(var input=File.OpenRead(zip))
                 using(var archive=new ZipArchive(input,ZipArchiveMode.Read))
                 using(var sha=SHA256.Create()){
+                    if(archive.Entries.Count!=catalog.samples.Length)throw new InvalidDataException("Unexpected mobile archive entries");
                     var expected=archive.Entries.ToLookup(e=>e.FullName,StringComparer.Ordinal);
                     foreach(var item in catalog.samples){
                         var match=expected[item.path].ToArray();
@@ -64,6 +70,8 @@ namespace Gridforge.UnityApp {
                     }
                 }
                 File.WriteAllText(Path.Combine(stage,"complete.v2"),catalog.samples.Length.ToString());
+                // Recover a previous interrupted directory swap before replacing it.
+                if(!Directory.Exists(target)&&Directory.Exists(backup))Directory.Move(backup,target);
                 if(Directory.Exists(backup))Directory.Delete(backup,true);
                 if(Directory.Exists(target))Directory.Move(target,backup);
                 try{Directory.Move(stage,target);}catch{if(Directory.Exists(backup)&&!Directory.Exists(target))Directory.Move(backup,target);throw;}

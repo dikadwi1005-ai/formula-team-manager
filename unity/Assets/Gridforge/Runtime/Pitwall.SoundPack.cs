@@ -60,7 +60,7 @@ public sealed partial class Pitwall {
         Label(screen,(audioPage+1)+"/"+pages,978,790,155,75,24,White);
         Btn(screen,"NEXT",1140,790,420,75,()=>{audioPage=Mathf.Min(pages-1,audioPage+1);SoundPackBrowser();});
     }
-    IEnumerator Audition(SoundSample item){
+    IEnumerator Audition(MobileSoundSample item){
         if(!auditionSource){auditionSource=gameObject.AddComponent<AudioSource>();auditionSource.playOnAwake=false;auditionSource.spatialBlend=0;}
         using(var req=UnityWebRequestMultimedia.GetAudioClip(new Uri(Path.Combine(SoundPackInstall.Root,item.path)).AbsoluteUri,AudioType.WAV)){
             yield return req.SendWebRequest();
