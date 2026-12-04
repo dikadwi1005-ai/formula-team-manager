@@ -31,9 +31,13 @@ public sealed class CommentarySpeech : MonoBehaviour {
             using(var args=new AndroidJavaObject("android.os.Bundle"))engine.Call<int>("speak",text,0,args,"gridforge-race-commentary");
         }catch(System.Exception){failed=true;}
     }
+    public void Stop(){pending=null;if(engine!=null)try{engine.Call<int>("stop");}catch(System.Exception){}}
+    void OnApplicationPause(bool paused){if(paused)Stop();}
+    void OnDisable(){Stop();}
     void OnDestroy(){if(engine!=null){try{engine.Call<int>("stop");engine.Call("shutdown");}catch(System.Exception){}engine.Dispose();engine=null;}}
 #else
     public void Speak(string line){}
+    public void Stop(){}
 #endif
 }
 }

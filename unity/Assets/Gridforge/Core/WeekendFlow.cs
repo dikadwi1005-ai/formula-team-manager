@@ -66,7 +66,7 @@ public sealed class WeekendFlow {
     // Move each sanctioned driver back from the unpenalized qualifying order.
     // Process from the back so equal penalties preserve relative order.
     public static int[] ApplyGridPenalties(int[] raw,int[] penalties){
-        if(raw.Length!=penalties.Length||raw.Distinct().Count()!=raw.Length)throw new ArgumentException("Invalid grid");
+        if(raw==null||penalties==null||raw.Length!=penalties.Length||raw.Any(id=>id<0||id>=penalties.Length)||raw.Distinct().Count()!=raw.Length)throw new ArgumentException("Invalid grid");
         var result=raw.ToList();
         for(int i=raw.Length-1;i>=0;i--){
             int id=raw[i],drop=Math.Max(0,penalties[id]);if(drop==0)continue;

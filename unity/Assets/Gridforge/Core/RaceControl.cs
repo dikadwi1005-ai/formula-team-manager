@@ -45,7 +45,7 @@ public sealed class RaceControl {
         // to a random car on the middle of a straight.
         RaceSim.Car victim=null;float risk=0;
         foreach(var c in r.cars){
-            if(c.finish>0||c.pit>=2||c.incident!=0||r.isPlayer(c.id)||c.speed<14)continue;
+            if(c.retired||c.finish>0||c.pit>=2||c.incident!=0||r.isPlayer(c.id)||c.speed<14)continue;
             float braking=Math.Max(0,r.track.speed(c.d)-r.track.speed(c.d+35));
             float bend=Math.Abs(r.track.routeCurvature(c.d));
             if(braking<4&&bend<.009f)continue;
@@ -65,7 +65,7 @@ public sealed class RaceControl {
         foreach(var hazard in r.cars){
             if(hazard.finish>0||hazard.pit>=2||hazard.incident<2||hazard.hazardUntil<=r.time)continue;
             foreach(var follower in r.cars){
-                if(follower==hazard||follower.finish>0||follower.pit>=2||follower.incident!=0)continue;
+                if(follower==hazard||follower.retired||follower.finish>0||follower.pit>=2||follower.incident!=0)continue;
                 float gap=TrafficClearance.SignedGap(r.track,follower.d,hazard.d),closing=follower.speed-hazard.speed;
                 if(!ChainContactRisk(gap,closing,Math.Abs(follower.lane-hazard.lane),r.wetness))continue;
                 float side=Math.Sign(hazard.lane-follower.lane);if(side==0)side=1;
@@ -90,7 +90,7 @@ public sealed class RaceControl {
     }
     public void deploy(RaceSim r,int car,bool serious){
         if(flag!=GREEN||r.complete)return;
-        RaceSim.Car a=r.cars[car];if(a.pit>=2||a.finish>0||a.incident!=0)return;
+        RaceSim.Car a=r.cars[car];if(a.retired||a.pit>=2||a.finish>0||a.incident!=0)return;
         zone=r.track.wrap(a.d);incidents++;
         float side=Math.Sign(r.track.routeCurvature(a.d));if(side==0)side=a.lane>=0?1:-1;
         int kind=serious?3:random.nextFloat()<.55f?1:2;
@@ -98,7 +98,7 @@ public sealed class RaceControl {
         // the conservative collision envelope would otherwise interpenetrate.
         RaceSim.Car contact=null;
         if(serious)foreach(var b in r.cars){
-            if(b==a||b.pit>=2||b.finish>0||b.incident!=0)continue;
+            if(b==a||b.retired||b.pit>=2||b.finish>0||b.incident!=0)continue;
             float gap=TrafficClearance.SignedGap(r.track,a.d,b.d);
             float lateral=Math.Abs(a.lane-b.lane);
             if(gap>0&&gap<TrafficClearance.StationGap(r.track,a.d,a.lane)+1.4f&&lateral<1.25f&&a.speed>b.speed+2.2f){contact=b;kind=4;break;}

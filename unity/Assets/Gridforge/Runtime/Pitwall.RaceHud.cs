@@ -152,13 +152,18 @@ public sealed partial class Pitwall {
         if(lastRadioVersion!=race.radioVersion){lastRadioVersion=race.radioVersion;CompactRadio(race.radio,"TEAM RADIO",true);}
         var events=race.control.events;
         if(events.Count>0){
-            var e=events[events.Count-1];
-            if(e!=lastControlEvent){
-                lastControlEvent=e;
+            // Scan every unseen event: a finish or pit message must not hide a
+            // safety-car/red-flag announcement logged earlier in the same tick.
+            int start=lastControlEvent==null?events.Count-1:events.IndexOf(lastControlEvent)+1;
+            RaceControl.Event notice=null;bool controlNotice=false;
+            for(int i=start;i<events.Count;i++){
+                var e=events[i];
                 bool control=e.type=="YELLOW"||e.type=="VSC"||e.type=="GREEN"||e.type=="WEATHER"||e.type.StartsWith("SC")||e.type=="RED FLAG"||e.type=="SUSPENDED"||e.type=="RESTART";
-                if(control)CompactRadio(e.text,"RACE CONTROL",true);
-                else if(e.type=="PIT STOP"&&e.car>=0&&race.isPlayer(e.car))CompactRadio(e.text,"PIT WALL",true);
+                if(control){notice=e;controlNotice=true;}
+                else if(!controlNotice&&e.type=="PIT STOP"&&e.car>=0&&race.isPlayer(e.car))notice=e;
             }
+            lastControlEvent=events[events.Count-1];
+            if(notice!=null)CompactRadio(notice.text,controlNotice?"RACE CONTROL":"PIT WALL",true);
         }
         int id=BroadcastHudLayout.FastestDriver(race);
         if(id>=0){

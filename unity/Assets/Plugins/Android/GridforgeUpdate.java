@@ -99,6 +99,7 @@ public final class GridforgeUpdate {
             String t=token(a);if(t.isEmpty()){state="disconnected";status="Connect private channel in settings";return;}
             PackageInfo installed=a.getPackageManager().getPackageInfo(a.getPackageName(),0);
             int[] current=parse("gridforge-unity-android-"+installed.versionName),best=current;
+            if(current==null)throw new IOException("Installed version cannot be compared safely");
             long bestId=0,bestSize=0;String bestDigest="";String bestV="";
             for(int page=1;page<=4;page++){
                 JSONArray list=json("/actions/artifacts?per_page=100&page="+page,t).getJSONArray("artifacts");

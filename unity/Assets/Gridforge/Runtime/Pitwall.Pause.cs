@@ -7,8 +7,19 @@ using UnityEngine.UI;
 namespace Gridforge.UnityApp {
 public sealed partial class Pitwall {
     GameObject pauseOverlay;
-    bool livePause,simulating;
+    bool livePause,simulating,applicationSuspended;
     int resumeRaceSpeed,resumeSessionSpeed;float pausedAt;
+
+    void OnApplicationPause(bool paused){
+        applicationSuspended=paused;
+        if(!paused)return;
+        if(safe!=null&&!simulating)PauseCurrent();
+        if(world)world.FreezePresentation();if(sessionWorld)sessionWorld.FreezePresentation();
+        if(commentarySpeech)commentarySpeech.Stop();
+        StopAudition();
+        if(career!=null&&!saveLocked)Save();
+        PlayerPrefs.Save();
+    }
 
     void ClearPauseOverlay(){
         if(pauseOverlay){pauseOverlay.SetActive(false);Destroy(pauseOverlay);}
@@ -28,13 +39,14 @@ public sealed partial class Pitwall {
         if(race!=null&&!recorded&&world&&world.Ready){resumeRaceSpeed=Math.Max(1,speed);speed=0;world.FreezePresentation();}
         else if(weekendFlow!=null&&weekendFlow.Active!=null&&managedClock!=null){resumeSessionSpeed=Math.Max(1,managedSpeed);managedSpeed=0;if(sessionWorld)sessionWorld.FreezePresentation();}
         else return;
+        if(commentarySpeech)commentarySpeech.Stop();
         livePause=true;pausedAt=Time.unscaledTime;CloseHudPopup();RefreshCompactControls(0);PauseHome();
     }
     void ResumeCurrent(){
         if(!livePause)return;
         if(race!=null&&!recorded)speed=Math.Max(1,resumeRaceSpeed);
         if(managedClock!=null)managedSpeed=Math.Max(1,resumeSessionSpeed);
-        float elapsed=Time.unscaledTime-pausedAt;if(radioUntil>pausedAt)radioUntil+=elapsed;if(fastestUntil>pausedAt)fastestUntil+=elapsed;
+        float elapsed=Time.unscaledTime-pausedAt;if(radioUntil>pausedAt)radioUntil+=elapsed;if(fastestUntil>pausedAt)fastestUntil+=elapsed;if(commentaryUntil>pausedAt)commentaryUntil+=elapsed;
         ClearPauseOverlay();RefreshCompactControls(managedClock!=null?managedSpeed:speed);
     }
     void PauseHome(){
@@ -105,6 +117,7 @@ public sealed partial class Pitwall {
     }
     IEnumerator SimulateTimed(WeekendFlow.Session a,Text progress){
         while(!a.Finished){
+            if(applicationSuspended){yield return null;continue;}
             float deadline=Time.realtimeSinceStartup+.009f;
             do {a.AdvanceTick();}while(!a.Finished&&Time.realtimeSinceStartup<deadline);
             if(progress)progress.text=FormatClock(a.Remaining)+" left   •   "+Mathf.RoundToInt(100*a.Elapsed/(float)a.duration)+"%";
@@ -154,6 +167,7 @@ public sealed partial class Pitwall {
         // A skip requested before lights out must still restore the starting
         // grid through the real formation model before scoring any race laps.
         while(formation!=null&&!formation.Complete){
+            if(applicationSuspended){yield return null;continue;}
             float deadline=Time.realtimeSinceStartup+.009f;
             do {formation.Advance(.05f);}while(!formation.Complete&&Time.realtimeSinceStartup<deadline);
             if(progress)progress.text="COMPLETING FORMATION LAP";
@@ -161,6 +175,7 @@ public sealed partial class Pitwall {
         }
         formation=null;race.presentationTime=0;
         while(!race.complete){
+            if(applicationSuspended){yield return null;continue;}
             float deadline=Time.realtimeSinceStartup+.009f;
             do {weekend.update(race);race.tick(.05f);}while(!race.complete&&Time.realtimeSinceStartup<deadline);
             if(progress)progress.text="RACE CLOCK  "+FormatClock((int)race.time)+"   •   LAP "+Math.Min(race.laps,race.cars[race.order[0]].lap+1)+"/"+race.laps;

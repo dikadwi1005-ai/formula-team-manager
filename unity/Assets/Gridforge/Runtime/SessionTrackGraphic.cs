@@ -6,12 +6,15 @@ namespace Gridforge.UnityApp {
 public sealed class SessionTrackGraphic : Graphic {
     WeekendFlow.Session session;RaceSim race;Vector2[] route,pitRoute;Color32[] raceTeamColors; float minX,maxX,minZ,maxZ;
     public void Bind(WeekendFlow.Session s){
-        session=s;race=null;BuildRoute(s.weekend.track);
+        session=s;race=null;CacheTeamColors(s.weekend.roster);BuildRoute(s.weekend.track);
     }
     public void BindRace(RaceSim sim){
-        race=sim;session=null;raceTeamColors=new Color32[sim.roster.teamCount()];
-        for(int i=0;i<raceTeamColors.Length;i++){if(!ColorUtility.TryParseHtmlString("#"+sim.roster.slotTeam(i).color,out var c))c=Color.gray;raceTeamColors[i]=c;}
+        race=sim;session=null;CacheTeamColors(sim.roster);
         BuildRoute(sim.track);
+    }
+    void CacheTeamColors(SeasonRoster roster){
+        raceTeamColors=new Color32[roster.teamCount()];
+        for(int i=0;i<raceTeamColors.Length;i++){if(!ColorUtility.TryParseHtmlString("#"+roster.slotTeam(i).color,out var c))c=Color.gray;raceTeamColors[i]=c;}
     }
     void BuildRoute(Track track){
         route=new Vector2[257];pitRoute=new Vector2[65];minX=minZ=float.PositiveInfinity;maxX=maxZ=float.NegativeInfinity;
@@ -42,7 +45,7 @@ public sealed class SessionTrackGraphic : Graphic {
         if(race!=null){
             for(int i=0;i<race.cars.Length;i++){
                 var c=race.cars[i];if(c.cooldownDone)continue;
-                var p=race.track.lanePoint(c.d,c.lane);var pos=Project(new Vector2(p.x,p.z));
+                var p=race.track.lanePoint(c.redPresentation?c.redD:c.d,c.redPresentation?c.redLane:c.lane);var pos=Project(new Vector2(p.x,p.z));
                 // Player cars get a white outline and all dots use stable team identity.
                 bool player=race.isPlayer(i);if(player)Dot(vh,pos,7,Color.white);
                 Dot(vh,pos,player?5:4,raceTeamColors[i/2]);
@@ -54,8 +57,8 @@ public sealed class SessionTrackGraphic : Graphic {
             return;
         }
         foreach(var c in session.cars){
-            if(!c.OnTrack)continue;var p=session.weekend.track.point(c.distance);var q=Project(new Vector2(p.x,p.z));
-            Color col;if(!ColorUtility.TryParseHtmlString("#"+session.weekend.roster.slotTeam(c.id/2).color,out col))col=Color.gray;
+            if(!c.OnTrack)continue;var p=session.weekend.track.lanePoint(c.renderDistance,c.renderLane);var q=Project(new Vector2(p.x,p.z));
+            Color col=raceTeamColors[c.id/2];
             if(c.player)Dot(vh,q,8,Color.white);Dot(vh,q,c.player?6:4,col);
         }
     }

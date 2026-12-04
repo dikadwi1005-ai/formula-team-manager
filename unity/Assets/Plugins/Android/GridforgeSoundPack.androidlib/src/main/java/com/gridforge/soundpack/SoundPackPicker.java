@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 
 public final class SoundPackPicker extends Activity {
     private static final int PICK = 47;
-    private static final long MAX = 300L * 1024 * 1024;
+    private static final long MAX = 8L * 1024 * 1024;
     private File root;
 
     @Override public void onCreate(Bundle b) {
@@ -44,12 +44,12 @@ public final class SoundPackPicker extends Activity {
             try (InputStream in = getContentResolver().openInputStream(uri);
                  OutputStream out = new BufferedOutputStream(new FileOutputStream(partial))) {
                 if(in == null) throw new IOException("Unable to read selected file");
-                byte[] buffer = new byte[1024*1024];
+                byte[] buffer = new byte[64*1024];
                 long total = 0;
                 int n;
                 while ((n = in.read(buffer)) != -1) {
                     total += n;
-                    if (total > MAX) throw new IOException("File is too large");
+                    if (total > MAX) throw new IOException("Choose the mobile V2 sound pack (maximum 8 MiB)");
                     out.write(buffer,0,n);
                 }
                 out.flush();

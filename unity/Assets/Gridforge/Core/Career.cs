@@ -53,6 +53,7 @@ public sealed class Career {
     public void validate(){
         if(round<0||round>rounds||year<2026||job< -1||job>=4||due<0||staff<1||staff>5||sponsor<0||sponsor>3||
            !JavaMath.Finite(balance)||balance<0||!JavaMath.Finite(spent)||spent<0||!JavaMath.Finite(lastIncome)||
+           parts==null||facilities==null||morale==null||training==null||driverPoints==null||lastFinish==null||rivalLevel==null||
            parts.Length!=4||facilities.Length!=3||morale.Length!=2||training.Length!=2||
            driverPoints.Length!=roster.carCount()||lastFinish.Length!=roster.carCount()||rivalLevel.Length!=roster.teamCount())
             throw new ArgumentException("Invalid career state");
