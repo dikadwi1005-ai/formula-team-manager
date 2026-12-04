@@ -4,9 +4,11 @@ Requires tree-sitter, tree-sitter-c-sharp, tree-sitter-java and PyYAML.
 Run from the repository root. No downloads, asset conversion or build commands.
 """
 import base64
+import ast
 import json
 import gzip
 import math
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import tree_sitter_c_sharp
@@ -24,6 +26,11 @@ def check_source():
             assert not tree.root_node.has_error, f"Syntax error: {path}"
             count += 1
     print(f"PASS syntax parsing: {count} C#/Java files (not compilation)")
+    ast.parse(Path("scripts/migrate_legacy_career.py").read_text(encoding="utf-8"))
+    linker = ET.parse("unity/Assets/Gridforge/link.xml").getroot()
+    assert linker.find("assembly").get("fullname") == "Assembly-CSharp"
+    assert linker.find("assembly/type").get("preserve") == "all"
+    print("PASS migration Python syntax and checkpoint linker XML (not execution)")
 
 
 def check_data():
