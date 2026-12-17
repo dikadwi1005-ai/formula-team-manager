@@ -34,6 +34,12 @@ public sealed class MenuIconGraphic : Graphic {
         case "info":Circle(vh,.5f,.5f,.40f);Line(vh,.5f,.43f,.5f,.74f);Circle(vh,.5f,.30f,.025f);break;
         case "people":Circle(vh,.37f,.32f,.13f);Circle(vh,.70f,.38f,.10f);Path(vh,V(.08f,.79f),V(.14f,.61f),V(.35f,.53f),V(.56f,.61f),V(.62f,.79f));Path(vh,V(.65f,.57f),V(.82f,.65f),V(.91f,.80f));break;
         case "gear":Circle(vh,.5f,.5f,.27f);Circle(vh,.5f,.5f,.10f);for(int i=0;i<8;i++){float a=i*Mathf.PI/4;Line(vh,.5f+.27f*Mathf.Cos(a),.5f+.27f*Mathf.Sin(a),.5f+.41f*Mathf.Cos(a),.5f+.41f*Mathf.Sin(a),.09f);}break;
+        case "home":Path(vh,V(.12f,.48f),V(.50f,.14f),V(.88f,.48f));Path(vh,V(.24f,.44f),V(.24f,.86f),V(.76f,.86f),V(.76f,.44f));Line(vh,.43f,.86f,.43f,.60f);Line(vh,.43f,.60f,.57f,.60f);Line(vh,.57f,.60f,.57f,.86f);break;
+        case "calendar":Path(vh,V(.14f,.24f),V(.86f,.24f),V(.86f,.86f),V(.14f,.86f),V(.14f,.24f));Line(vh,.14f,.42f,.86f,.42f);Line(vh,.32f,.14f,.32f,.30f);Line(vh,.68f,.14f,.68f,.30f);Line(vh,.30f,.58f,.42f,.58f,.09f);Line(vh,.58f,.58f,.70f,.58f,.09f);Line(vh,.30f,.72f,.42f,.72f,.09f);break;
+        case "trophy":Path(vh,V(.28f,.16f),V(.72f,.16f),V(.66f,.52f),V(.50f,.62f),V(.34f,.52f),V(.28f,.16f));Path(vh,V(.28f,.24f),V(.14f,.28f),V(.18f,.46f),V(.32f,.46f));Path(vh,V(.72f,.24f),V(.86f,.28f),V(.82f,.46f),V(.68f,.46f));Line(vh,.50f,.62f,.50f,.82f,.07f);Line(vh,.30f,.84f,.70f,.84f,.08f);break;
+        case "chart":Line(vh,.14f,.84f,.86f,.84f);Line(vh,.26f,.84f,.26f,.58f,.12f);Line(vh,.50f,.84f,.50f,.38f,.12f);Line(vh,.74f,.84f,.74f,.20f,.12f);break;
+        case "play":Poly(vh,color,V(.26f,.16f),V(.84f,.50f),V(.26f,.84f));break;
+        case "mail":Path(vh,V(.12f,.24f),V(.88f,.24f),V(.88f,.78f),V(.12f,.78f),V(.12f,.24f));Path(vh,V(.14f,.28f),V(.50f,.56f),V(.86f,.28f));break;
         }
     }
 }
