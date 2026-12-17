@@ -495,7 +495,7 @@ static class Program {
         neutral.tick(.1f);queued|=neutral.control.Red.Phase==RedFlagProcedure.Stage.PitHold;
         grid|=neutral.control.Red.Phase==RedFlagProcedure.Stage.GridHold;
         moved|=neutral.cars.Any(c=>c.redPresentation&&c.redD>c.d+10);
-        if(neutral.control.Red.Phase==RedFlagProcedure.Stage.PitHold&&active>1){var returning=neutral.cars.Where(c=>c.redPresentation).ToArray();Check(returning.All(c=>c.redSpeed==0),"red flag pit queue stationary");active=0;}
+        if(neutral.control.Red.Phase==RedFlagProcedure.Stage.PitHold&&active>1){var pitQueue=neutral.cars.Where(c=>c.redPresentation).ToArray();Check(pitQueue.All(c=>c.redSpeed==0),"red flag pit queue stationary");active=0;}
     }
     Check(moved&&queued&&grid&&neutral.control.flag==RaceControl.GREEN&&!neutral.control.Suspended,"red flag pit queue and dry standing restart completes");
     Check(neutral.order.SequenceEqual(beforeOrder)&&neutral.time==clock&&neutral.cars[0].wear==wear&&neutral.cars[0].fuel==fuel,"standing restart keeps classification and resources");
