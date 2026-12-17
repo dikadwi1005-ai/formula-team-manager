@@ -98,23 +98,17 @@ public sealed partial class Pitwall {
         Block(screen,0,72,226,H-72,F1Rail).GetComponent<Image>().raycastTarget=false;
         Block(screen,226,72,1,H-72,F1Border).GetComponent<Image>().raycastTarget=false;
 
-        (string id,string label,Action nav)[] navItems={
-            ("HOME","HOME",HQ),
-            ("CAR","CAR DEV",Development),
-            ("STAFF","STAFF & FAC",Personnel),
-            ("FINANCE","FINANCES",Finance),
-            ("STANDINGS","STANDINGS",Standings),
-            ("TEAMS","SWITCH TEAM",Teams),
-            ("QUICK","QUICK RACE",Venues)
-        };
-        for(int i=0;i<navItems.Length;i++){
-            var item=navItems[i];bool active=item.id==activeTab;float ny=92+i*62;
+        string[] navIds={"HOME","CAR","STAFF","FINANCE","STANDINGS","TEAMS","QUICK"};
+        string[] navLabels={"HOME","CAR DEV","STAFF & FAC","FINANCES","STANDINGS","SWITCH TEAM","QUICK RACE"};
+        Action[] navActions={HQ,Development,Personnel,Finance,Standings,Teams,Venues};
+        for(int i=0;i<navIds.Length;i++){
+            int idx=i;bool active=navIds[i]==activeTab;float ny=92+i*62;
             var row=Block(screen,0,ny,226,54,active?F1CardHi:new Color(0,0,0,0));
             if(active)Block(screen,0,ny,4,54,F1Red).GetComponent<Image>().raycastTarget=false;
             var btn=row.gameObject.AddComponent<Button>();btn.targetGraphic=row.GetComponent<Image>();
             var cols=btn.colors;cols.highlightedColor=F1CardHi;cols.pressedColor=F1Card;btn.colors=cols;
-            HqText(row,item.label,150,0,W-200,H,18,active?White:F1Sub,TextAnchor.MiddleLeft,active);
-            btn.onClick.AddListener(()=>item.nav());
+            HqText(row,navLabels[i],150,0,W-200,H,18,active?White:F1Sub,TextAnchor.MiddleLeft,active);
+            btn.onClick.AddListener(()=>navActions[idx]());
         }
 
         // Bottom of Left Rail: Settings & Main Menu
@@ -168,8 +162,8 @@ public sealed partial class Pitwall {
         HqCard(248,480,808,392,"DRIVER LINEUP",teamColor);
         var order=career.driverOrder();
         for(int d=0;d<2;d++){
-            int slot=roster.playerSlot(d);var drv=selected.drivers[d];
-            int rank=Array.IndexOf(order,slot)+1;int pts=career.driverPoints[slot];
+            int srcSlot=team*2+d;var drv=selected.drivers[d];
+            int rank=Array.IndexOf(order,srcSlot)+1;int pts=srcSlot<career.driverPoints.Length?career.driverPoints[srcSlot]:0;
             float cx=272+d*392;
             Block(screen,cx,540,368,308,F1Bar).GetComponent<Image>().raycastTarget=false;
             Block(screen,cx,540,368,5,teamColor).GetComponent<Image>().raycastTarget=false;
@@ -190,7 +184,7 @@ public sealed partial class Pitwall {
             float py=538+i*48;
             HqText(screen,Career.PARTS[i].ToUpperInvariant(),1098,py,220,24,15,White,TextAnchor.MiddleLeft,true);
             HqText(screen,"LVL "+career.parts[i],1440,py,114,24,15,F1Sub,TextAnchor.MiddleRight,true);
-            HqBar(1098,py+26,456,8,career.parts[i]/10f,teamColor);
+            HqBar(1098,py+26,456,8,career.parts[i]/5f,teamColor);
         }
         HqText(screen,"ENGINEERING STAFF: LVL "+career.staff,1098,742,456,28,16,White,TextAnchor.MiddleLeft,true);
         HqButton("OPEN CAR DEV",1098,796,220,52,Development,false,true,16);
@@ -203,13 +197,14 @@ public sealed partial class Pitwall {
         for(int i=0;i<Career.PARTS.Length;i++){
             int k=i;float cx=248+(i%2)*674,cy=96+(i/2)*320;
             HqCard(cx,cy,650,296,Career.PARTS[i].ToUpperInvariant(),teamColor);
-            float cost=career.cost(i);bool canAfford=career.balance>=cost;
+            double cost=career.cost(i);bool canAfford=career.balance>=cost&&career.parts[i]<5&&career.job==-1;
             HqText(screen,"CURRENT SPEC",cx+24,cy+62,240,24,14,F1Sub,TextAnchor.MiddleLeft,true);
-            HqText(screen,"LEVEL "+career.parts[i],cx+24,cy+88,300,52,38,White,TextAnchor.MiddleLeft,true);
+            HqText(screen,"LEVEL "+career.parts[i]+" / 5",cx+24,cy+88,300,52,38,White,TextAnchor.MiddleLeft,true);
             HqText(screen,"UPGRADE COST",cx+380,cy+62,246,24,14,F1Sub,TextAnchor.MiddleRight,true);
             HqText(screen,"$"+cost.ToString("0.0")+"M",cx+380,cy+88,246,52,34,canAfford?F1Green:F1Amber,TextAnchor.MiddleRight,true);
-            HqBar(cx+24,cy+164,602,14,career.parts[i]/10f,teamColor);
-            HqButton(canAfford?"COMMISSION UPGRADE":"INSUFFICIENT FUNDS",cx+24,cy+206,602,62,()=>{if(career.design(k))Save();Development();},canAfford,canAfford,19);
+            HqBar(cx+24,cy+164,602,14,career.parts[i]/5f,teamColor);
+            string devBtn=career.parts[i]>=5?"MAX SPEC":career.job==i?"IN DEVELOPMENT":career.job!=-1?"SLOT BUSY":canAfford?"COMMISSION UPGRADE":"INSUFFICIENT FUNDS";
+            HqButton(devBtn,cx+24,cy+206,602,62,()=>{if(career.design(k))Save();Development();},canAfford,canAfford,19);
         }
         HqCard(248,744,1324,126,"ENGINEERING REPORT",F1Border);
         HqText(screen,career.news,272,796,1276,58,19,F1Sub,TextAnchor.MiddleLeft,false);
@@ -221,17 +216,17 @@ public sealed partial class Pitwall {
         for(int i=0;i<3;i++){
             int k=i;float cx=248+i*448;
             HqCard(cx,96,428,320,Career.FACILITIES[i].ToUpperInvariant(),teamColor);
-            float cost=career.facilityCost(i);bool canAfford=career.balance>=cost;
-            HqText(screen,"LEVEL "+career.facilities[i],cx+22,162,200,48,34,White,TextAnchor.MiddleLeft,true);
+            double cost=career.facilityCost(i);bool canAfford=career.balance>=cost&&career.facilities[i]<5;
+            HqText(screen,"LEVEL "+career.facilities[i]+" / 5",cx+22,162,200,48,34,White,TextAnchor.MiddleLeft,true);
             HqText(screen,"$"+cost.ToString("0.0")+"M",cx+220,168,186,40,26,canAfford?F1Green:F1Amber,TextAnchor.MiddleRight,true);
-            HqBar(cx+22,232,384,12,career.facilities[i]/10f,teamColor);
-            HqButton(canAfford?"UPGRADE FACILITY":"INSUFFICIENT FUNDS",cx+22,332,384,58,()=>{if(career.upgrade(k))Save();Personnel();},canAfford,canAfford,17);
+            HqBar(cx+22,232,384,12,career.facilities[i]/5f,teamColor);
+            HqButton(career.facilities[i]>=5?"MAX LEVEL":canAfford?"UPGRADE FACILITY":"INSUFFICIENT FUNDS",cx+22,332,384,58,()=>{if(career.upgrade(k))Save();Personnel();},canAfford,canAfford,17);
         }
         HqCard(248,440,650,428,"ENGINEERING DEPARTMENT",F1Red);
-        HqText(screen,"STAFF LEVEL "+career.staff,272,516,400,52,36,White,TextAnchor.MiddleLeft,true);
+        HqText(screen,"STAFF LEVEL "+career.staff+" / 5",272,516,400,52,36,White,TextAnchor.MiddleLeft,true);
         HqText(screen,"Improves car development pace and race-day execution.",272,578,600,60,18,F1Sub,TextAnchor.UpperLeft,false);
-        HqBar(272,664,602,14,career.staff/10f,F1Red);
-        HqButton("UPGRADE ENGINEERING STAFF",272,772,602,64,()=>{if(career.hire())Save();Personnel();},true,true,19);
+        HqBar(272,664,602,14,career.staff/5f,F1Red);
+        HqButton("UPGRADE ENGINEERING STAFF",272,772,602,64,()=>{if(career.hire())Save();Personnel();},true,career.staff<5,19);
 
         HqCard(922,440,650,428,"DRIVER COACHING",teamColor);
         for(int d=0;d<2;d++){
