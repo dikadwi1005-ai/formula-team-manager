@@ -26,7 +26,7 @@ public static class CheckpointFile {
             byte[] bytes=Encoding.UTF8.GetBytes(json);if(bytes.Length>24*1024*1024)throw new IOException("Weekend checkpoint exceeds size limit");
             string tmp=path+".new";
             using(var file=new FileStream(tmp,FileMode.Create,FileAccess.Write,FileShare.None)){
-                using(var zip=new GZipStream(file,CompressionLevel.Fastest,true))zip.Write(bytes,0,bytes.Length);
+                using(var zip=new GZipStream(file,System.IO.Compression.CompressionLevel.Fastest,true))zip.Write(bytes,0,bytes.Length);
                 file.Flush(true);
             }
             if(File.Exists(path))File.Replace(tmp,path,recovered?null:path+".bak");else File.Move(tmp,path);
