@@ -93,7 +93,7 @@ jobs:
           name: bahrain-authored-unity-asset
           path: authored/
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 1
   preview:
     name: Render Bahrain source art dry and wet
     needs: authored
@@ -116,6 +116,7 @@ jobs:
           name: bahrain-cohesive-source-preview
           path: preview/
           if-no-files-found: error
+          retention-days: 3
   core:
     name: C# race regression
     needs: authored
@@ -206,3 +207,4 @@ jobs:
           name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.33' || 'gridforge-unity-android-test-0.6.33' }}
           path: '**/Gridforge-Pitwall-Unity-0.6.33.apk'
           if-no-files-found: error
+          retention-days: 7
