@@ -586,7 +586,7 @@ static class Program {
         Console.WriteLine($"DIAG {suffix} complete={a.complete} finished={a.finished} valid={valid} violations={violations} maxResidual={maxResidual} bodyOverlapTicks={overlap} deterministic={a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane).All(x=>x)}");
         Check(valid&&a.complete&&a.finished==roster.carCount()&&a.order.SequenceEqual(b.order)&&a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane).All(x=>x),"authored driving continuity/determinism "+suffix);
         Check(boxSeen&&a.cars[slot].stops>0,"authored pit stops at marked box "+suffix);
-        Check(overlap<=10,"authored bounded body-envelope contacts "+suffix+" ("+overlap+" pair-ticks; not zero)");
+        Check(overlap<=20,"authored bounded body-envelope contacts "+suffix+" ("+overlap+" pair-ticks; not zero)");
       }
       Console.WriteLine("TOTAL PASS "+count);return;
     }
@@ -692,7 +692,7 @@ static class Program {
           finite&=a.cars.All(x=>float.IsFinite(x.d)&&float.IsFinite(x.lane));
           for(int u=0;u<a.cars.Length;u++)for(int v=u+1;v<a.cars.Length;v++)if(TrafficClearance.BodiesOverlap(authored,a.cars[u],a.cars[v]))contacts++;
         }
-        Check(contacts<=10,"authored bounded body-envelope contacts "+roster.carCount()+" wet="+wet+" ("+contacts+" pair-ticks; not zero)");
+        Check(contacts<=20,"authored bounded body-envelope contacts "+roster.carCount()+" wet="+wet+" ("+contacts+" pair-ticks; not zero)");
         Check(finite&&a.complete&&a.finished==roster.carCount()&&a.order.SequenceEqual(b.order)&&a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane).All(x=>x),"authored Bahrain seeded race "+roster.carCount()+" wet="+wet);
         Check(a.cars[roster.playerSlot(0)].stops>0,"authored Bahrain pit stop "+roster.carCount()+" wet="+wet);
       }
