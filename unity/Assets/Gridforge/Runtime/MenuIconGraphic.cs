@@ -44,6 +44,16 @@ public sealed class MenuIconGraphic : Graphic {
         case "chart":Line(vh,.14f,.84f,.86f,.84f);Line(vh,.26f,.84f,.26f,.58f,.12f);Line(vh,.50f,.84f,.50f,.38f,.12f);Line(vh,.74f,.84f,.74f,.20f,.12f);break;
         case "play":Poly(vh,color,V(.26f,.16f),V(.84f,.50f),V(.26f,.84f));break;
         case "mail":Path(vh,V(.12f,.24f),V(.88f,.24f),V(.88f,.78f),V(.12f,.78f),V(.12f,.24f));Path(vh,V(.14f,.28f),V(.50f,.56f),V(.86f,.28f));break;
+        case "helmet":Path(vh,V(.18f,.68f),V(.20f,.38f),V(.38f,.20f),V(.68f,.22f),V(.84f,.44f),V(.84f,.72f),V(.18f,.72f));Poly(vh,color,V(.48f,.36f),V(.82f,.42f),V(.82f,.56f),V(.48f,.54f));break;
+        case "fuel":Path(vh,V(.22f,.18f),V(.62f,.18f),V(.62f,.84f),V(.22f,.84f),V(.22f,.18f));Line(vh,.30f,.34f,.54f,.34f,.07f);Path(vh,V(.62f,.32f),V(.78f,.32f),V(.78f,.66f),V(.70f,.72f));break;
+        case "tyre":Circle(vh,.5f,.5f,.38f);Circle(vh,.5f,.5f,.16f);break;
+        case "camera":Path(vh,V(.12f,.30f),V(.66f,.30f),V(.66f,.72f),V(.12f,.72f),V(.12f,.30f));Poly(vh,color,V(.68f,.44f),V(.88f,.30f),V(.88f,.72f),V(.68f,.58f));break;
+        case "map":Path(vh,V(.18f,.76f),V(.26f,.26f),V(.58f,.22f),V(.82f,.42f),V(.72f,.78f),V(.44f,.66f),V(.18f,.76f));break;
+        case "lock":Path(vh,V(.24f,.46f),V(.76f,.46f),V(.76f,.84f),V(.24f,.84f),V(.24f,.46f));Path(vh,V(.34f,.46f),V(.34f,.26f),V(.50f,.18f),V(.66f,.26f),V(.66f,.46f));break;
+        case "sliders":Line(vh,.14f,.28f,.86f,.28f,.06f);Line(vh,.14f,.50f,.86f,.50f,.06f);Line(vh,.14f,.72f,.86f,.72f,.06f);Circle(vh,.34f,.28f,.08f);Circle(vh,.66f,.50f,.08f);Circle(vh,.44f,.72f,.08f);break;
+        case "engine":Path(vh,V(.16f,.34f),V(.74f,.34f),V(.84f,.46f),V(.84f,.74f),V(.24f,.74f),V(.16f,.62f),V(.16f,.34f));Line(vh,.32f,.22f,.58f,.22f,.07f);Line(vh,.45f,.22f,.45f,.34f,.07f);break;
+        case "bars":Line(vh,.24f,.80f,.24f,.44f,.12f);Line(vh,.50f,.80f,.50f,.22f,.12f);Line(vh,.76f,.80f,.76f,.54f,.12f);break;
+        case "car":Path(vh,V(.42f,.12f),V(.58f,.12f),V(.64f,.38f),V(.72f,.72f),V(.58f,.86f),V(.42f,.86f),V(.28f,.72f),V(.36f,.38f),V(.42f,.12f));Line(vh,.20f,.26f,.80f,.26f,.08f);Line(vh,.22f,.78f,.78f,.78f,.08f);break;
         }
     }
 }
