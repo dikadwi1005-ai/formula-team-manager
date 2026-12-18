@@ -5,20 +5,20 @@ using UnityEngine;
 using UnityEngine.UI;
 namespace Gridforge.UnityApp {
 public sealed partial class Pitwall {
-    // Authentic F1 Manager 24 midnight-slate palette + F1 Red CTA + Telemetry Teal
-    static readonly Color F1Bg=new Color(.051f,.067f,.102f,1f);
-    static readonly Color F1TopBar=new Color(.071f,.090f,.137f,.98f);
-    static readonly Color F1Rail=new Color(.059f,.075f,.114f,.98f);
-    static readonly Color F1Card=new Color(.086f,.110f,.165f,.94f);
-    static readonly Color F1CardSub=new Color(.067f,.086f,.133f,.96f);
-    static readonly Color F1CardHi=new Color(.122f,.157f,.235f,.98f);
-    static readonly Color F1Border=new Color(.22f,.27f,.38f,.60f);
-    static readonly Color F1Divider=new Color(.25f,.31f,.42f,.40f);
+    // Authentic F1 Manager 24 carbon-navy palette + Official F1 Red + Telemetry Teal
+    static readonly Color F1Bg=new Color(.043f,.059f,.090f,1f);
+    static readonly Color F1TopBar=new Color(.063f,.082f,.129f,.98f);
+    static readonly Color F1Rail=new Color(.051f,.067f,.104f,.98f);
+    static readonly Color F1Card=new Color(.078f,.102f,.155f,.96f);
+    static readonly Color F1CardSub=new Color(.058f,.076f,.118f,.98f);
+    static readonly Color F1CardHi=new Color(.115f,.149f,.224f,.98f);
+    static readonly Color F1Border=new Color(.22f,.28f,.39f,.64f);
+    static readonly Color F1Divider=new Color(.25f,.31f,.42f,.42f);
     static readonly Color F1Red=new Color(.882f,.024f,.000f,1f);
-    static readonly Color F1Teal=new Color(.114f,.886f,.737f,1f);
-    static readonly Color F1Green=new Color(.18f,.82f,.52f,1f);
+    static readonly Color F1Teal=new Color(.078f,.898f,.745f,1f);
+    static readonly Color F1Green=new Color(.17f,.84f,.51f,1f);
     static readonly Color F1Amber=new Color(.98f,.73f,.18f,1f);
-    static readonly Color F1Sub=new Color(.62f,.69f,.80f,1f);
+    static readonly Color F1Sub=new Color(.63f,.70f,.81f,1f);
     bool standingsConstructors;
 
     Text HqText(Transform parent,string value,float x,float y,float w,float h,int size,Color color,TextAnchor align=TextAnchor.MiddleLeft,bool bold=false,bool italic=false){
@@ -41,16 +41,16 @@ public sealed partial class Pitwall {
         HqLine(x-1,y-1,w+2,h+2,F1Border);
         Block(screen,x,y,w,h,F1Card).GetComponent<Image>().raycastTarget=false;
         if(!string.IsNullOrEmpty(header)){
-            Block(screen,x,y,w,46,F1TopBar).GetComponent<Image>().raycastTarget=false;
+            Block(screen,x,y,w,44,F1TopBar).GetComponent<Image>().raycastTarget=false;
             HqLine(x,y,w,3,accent??F1Teal);
-            HqLine(x,y+46,w,1,F1Divider);
-            HqText(screen,header,x+18,y+3,w-180,43,20,White,TextAnchor.MiddleLeft,true,true);
-            if(!string.IsNullOrEmpty(rightTag))HqText(screen,rightTag,x+w-190,y+3,174,43,16,F1Sub,TextAnchor.MiddleRight,true,false);
+            HqLine(x,y+44,w,1,F1Divider);
+            HqText(screen,header,x+18,y+3,w-210,41,19,White,TextAnchor.MiddleLeft,true,true);
+            if(!string.IsNullOrEmpty(rightTag))HqText(screen,rightTag,x+w-204,y+3,188,41,15,accent??F1Sub,TextAnchor.MiddleRight,true,false);
         }
     }
     Button HqButton(string label,float x,float y,float w,float h,Action action,bool primary=false,bool enabled=true,int fontSize=20,string icon=null){
         var bgCol=primary?F1Red:F1CardHi;
-        if(!enabled)bgCol=new Color(.10f,.12f,.17f,.80f);
+        if(!enabled)bgCol=new Color(.09f,.11f,.16f,.82f);
         if(!primary)HqLine(x-1,y-1,w+2,h+2,F1Border);
         var rt=Block(screen,x,y,w,h,bgCol);
         var btn=rt.gameObject.AddComponent<Button>();
@@ -62,8 +62,8 @@ public sealed partial class Pitwall {
         colors.disabledColor=new Color(.55f,.58f,.64f,.65f);
         btn.colors=colors;
         if(!string.IsNullOrEmpty(icon)){
-            HqIcon(screen,icon,x+w-40,y+(h-22f)*.5f,22,22,enabled?White:F1Sub);
-            HqText(rt,label,70,0,W-250,H,fontSize,enabled?White:F1Sub,TextAnchor.MiddleLeft,true,primary);
+            HqIcon(screen,icon,x+w-38,y+(h-22f)*.5f,22,22,enabled?White:F1Sub);
+            HqText(rt,label,66,0,W-240,H,fontSize,enabled?White:F1Sub,TextAnchor.MiddleLeft,true,primary);
         }else{
             HqText(rt,label,24,0,W-48,H,fontSize,enabled?White:F1Sub,TextAnchor.MiddleCenter,true,primary);
         }
@@ -73,11 +73,11 @@ public sealed partial class Pitwall {
     void HqSegments(float x,float y,float w,float h,int filled,int total,Color color){
         float gap=6f,segW=(w-gap*(total-1))/Mathf.Max(1,total);
         for(int i=0;i<total;i++){
-            HqLine(x+i*(segW+gap),y,segW,h,i<filled?color:new Color(.16f,.20f,.29f,1f));
+            HqLine(x+i*(segW+gap),y,segW,h,i<filled?color:new Color(.15f,.19f,.28f,1f));
         }
     }
     void HqBar(float x,float y,float w,float h,float frac,Color fill){
-        HqLine(x,y,w,h,new Color(.14f,.18f,.27f,1f));
+        HqLine(x,y,w,h,new Color(.13f,.17f,.26f,1f));
         float fw=Mathf.Clamp01(frac)*w;
         if(fw>1f)HqLine(x,y,fw,h,fill);
     }
@@ -98,36 +98,44 @@ public sealed partial class Pitwall {
         var teamColor=TeamTint(selected.color);
         var ev=calendar.venues[Mathf.Clamp(venue,0,calendar.venues.Length-1)];
 
-        // ── TOP BAR (Mobile-scaled 76px height) ──
+        // Subtle F1M24 top-left team ambient glow stripe
         HqLine(0,0,W,76,F1TopBar);
         HqLine(0,76,W,2,F1Border);
         HqLine(0,0,8,76,teamColor);
+        HqLine(8,0,360,3,teamColor);
 
-        // Team badge & name
-        HqLine(18,14,56,48,new Color(teamColor.r*.28f,teamColor.g*.28f,teamColor.b*.28f,.95f));
-        HqLine(18,14,56,4,teamColor);
-        HqText(screen,selected.code,18,16,56,44,18,White,TextAnchor.MiddleCenter,true,true);
-        HqText(screen,selected.name.ToUpperInvariant(),84,8,290,34,24,White,TextAnchor.MiddleLeft,true,true);
+        // Team crest + name + championship badge
+        HqLine(18,12,56,52,new Color(teamColor.r*.28f,teamColor.g*.28f,teamColor.b*.28f,.96f));
+        HqLine(18,12,56,4,teamColor);
+        HqText(screen,selected.code,18,14,56,48,18,White,TextAnchor.MiddleCenter,true,true);
+        HqText(screen,selected.name.ToUpperInvariant(),84,8,292,34,23,White,TextAnchor.MiddleLeft,true,true);
         HqText(screen,"P"+career.constructorRank(team)+"  ·  "+career.constructorPoints(team)+" PTS  ·  "+pageTitle,84,42,300,26,15,F1Sub,TextAnchor.MiddleLeft,true);
 
         // Balance KPI
-        HqLine(394,14,1,48,F1Divider);
-        HqText(screen,"BALANCE",410,8,160,22,14,F1Sub,TextAnchor.MiddleLeft,true);
-        HqText(screen,"$"+career.balance.ToString("0.0")+"M",410,30,175,38,28,F1Teal,TextAnchor.MiddleLeft,true,true);
+        HqLine(390,14,1,48,F1Divider);
+        HqText(screen,"BALANCE",404,8,150,22,13,F1Sub,TextAnchor.MiddleLeft,true);
+        HqText(screen,"$"+career.balance.ToString("0.0")+"M",404,29,164,38,27,F1Teal,TextAnchor.MiddleLeft,true,true);
 
-        // Cost Cap KPI
-        HqLine(596,14,1,48,F1Divider);
-        HqText(screen,"COST CAP",612,8,200,22,14,F1Sub,TextAnchor.MiddleLeft,true);
-        HqText(screen,"$"+career.spent.ToString("0.0")+"M / 95M",612,30,210,38,22,career.spent>80?F1Amber:White,TextAnchor.MiddleLeft,true);
+        // Cost Cap KPI + live progress bar
+        HqLine(572,14,1,48,F1Divider);
+        HqText(screen,"COST CAP",586,8,194,20,13,F1Sub,TextAnchor.MiddleLeft,true);
+        HqText(screen,"$"+career.spent.ToString("0.0")+"M / 95M",586,27,194,28,19,career.spent>80?F1Amber:White,TextAnchor.MiddleLeft,true,true);
+        HqBar(586,58,184,6,(float)(career.spent/95.0),career.spent>80?F1Amber:F1Green);
+
+        // Mentality / Board KPI (authentic F1 Manager 24 header indicator)
+        int avgMorale=(career.morale[0]+career.morale[1])/2;
+        HqLine(790,14,1,48,F1Divider);
+        HqText(screen,"MENTALITY",804,8,176,20,13,F1Sub,TextAnchor.MiddleLeft,true);
+        HqText(screen,MoraleLabel(avgMorale)+" "+avgMorale+"%",804,29,182,34,17,MoraleColor(avgMorale),TextAnchor.MiddleLeft,true,true);
 
         // Next GP KPI
-        HqLine(830,14,1,48,F1Divider);
-        HqText(screen,"ROUND "+(career.seasonComplete()?calendar.venues.Length:career.round+1).ToString("00")+" / "+calendar.venues.Length+"  ·  "+career.year,846,8,340,22,14,F1Sub,TextAnchor.MiddleLeft,true);
-        HqText(screen,ev.country.ToUpperInvariant()+" GP",846,30,340,38,25,White,TextAnchor.MiddleLeft,true,true);
+        HqLine(994,14,1,48,F1Divider);
+        HqText(screen,"R"+(career.seasonComplete()?calendar.venues.Length:career.round+1).ToString("00")+"/"+calendar.venues.Length+"  ·  "+career.year,1008,8,196,20,13,F1Sub,TextAnchor.MiddleLeft,true);
+        HqText(screen,ev.country.ToUpperInvariant()+" GP",1008,29,198,36,22,White,TextAnchor.MiddleLeft,true,true);
 
-        // F1M24 signature Red CONTINUE button (top-right, large mobile touch target)
+        // F1M24 signature Red CONTINUE button (top-right)
         string ctaLabel=career.seasonComplete()?"NEXT SEASON":"CONTINUE";
-        HqButton(ctaLabel,1204,10,308,56,()=>{
+        HqButton(ctaLabel,1216,10,296,56,()=>{
             if(career.seasonComplete()){if(career.nextSeason())Save();venue=0;HQ();return;}
             venue=career.round;Prepare(true);
         },true,true,22,"play");
@@ -139,39 +147,41 @@ public sealed partial class Pitwall {
         gearBtn.onClick.AddListener(()=>{settingsReturn=HQ;Settings();});
         HqIcon(screen,"gear",1540,24,28,28,White);
 
-        // ── LEFT NAVIGATION SIDEBAR (Mobile-scaled 248px width, 62px rows) ──
-        HqLine(0,78,248,H-78,F1Rail);
-        HqLine(248,78,1,H-78,F1Border);
+        // ── LEFT NAVIGATION SIDEBAR (Sleek F1M24 236px rail) ──
+        HqLine(0,78,236,H-78,F1Rail);
+        HqLine(236,78,1,H-78,F1Border);
 
         string[] navIds={"HOME","CARS","DRIVERS","STAFF","FINANCE","CALENDAR","STANDINGS","ONLINE"};
-        string[] navLabels={"HOME","CARS","DRIVERS","FACILITIES","FINANCES","CALENDAR","STANDINGS","ONLINE LEAGUE"};
+        string[] navLabels={"HOME","CARS","DRIVERS","FACILITIES","FINANCES","CALENDAR","STANDINGS","ONLINE"};
         string[] navIcons={"home","wrench","people","gear","chart","calendar","trophy","flag"};
         Action[] navActions={HQ,Development,RenderHqDrivers,Personnel,Finance,RenderHqCalendar,Standings,()=>{onlineReturn=HQ;OpenOnlineLeague();}};
 
         for(int i=0;i<navIds.Length;i++){
-            int idx=i;bool active=navIds[i]==activeTab;float ny=90+i*68;
-            var row=Block(screen,0,ny,248,62,active?F1CardHi:new Color(0,0,0,0));
+            int idx=i;bool active=navIds[i]==activeTab;float ny=88+i*62;
+            var row=Block(screen,0,ny,236,56,active?F1CardHi:new Color(0,0,0,0));
             if(active){
-                HqLine(0,ny,6,62,F1Red);
-                HqLine(0,ny,248,1,F1Divider);
-                HqLine(0,ny+61,248,1,F1Divider);
+                HqLine(0,ny,6,56,F1Red);
+                HqLine(0,ny,236,1,F1Divider);
+                HqLine(0,ny+55,236,1,F1Divider);
             }
             var btn=row.gameObject.AddComponent<Button>();btn.targetGraphic=row.GetComponent<Image>();
             var cols=btn.colors;cols.highlightedColor=F1CardHi;cols.pressedColor=F1Card;btn.colors=cols;
-            HqIcon(screen,navIcons[i],20,ny+18,26,26,active?F1Teal:F1Sub);
-            HqText(screen,navLabels[i],58,ny,182,62,20,active?White:F1Sub,TextAnchor.MiddleLeft,true,active);
+            Color iconCol=active?F1Teal:navIds[i]=="ONLINE"?F1Teal:F1Sub;
+            HqIcon(screen,navIcons[i],18,ny+15,24,24,iconCol);
+            HqText(screen,navLabels[i],54,ny,168,56,19,active?White:navIds[i]=="ONLINE"?F1Teal:F1Sub,TextAnchor.MiddleLeft,true,active);
+            if(navIds[i]=="CARS"&&career.job!=-1)HqLine(214,ny+23,10,10,F1Amber);
             btn.onClick.AddListener(()=>navActions[idx]());
         }
 
-        // Bottom Sidebar utilities (large touch buttons)
-        HqLine(16,646,216,1,F1Divider);
-        HqButton("QUICK RACE",16,662,216,56,Venues,false,true,18,"flag");
-        HqButton("SWITCH TEAM",16,730,216,56,Teams,false,true,18,"career");
-        HqButton("MAIN MENU",16,798,216,56,MainMenu,false,true,18,"arrow");
-        HqText(screen,"v"+Application.version,16,862,216,28,15,F1Sub,TextAnchor.MiddleCenter,true);
+        // Bottom Sidebar utilities
+        HqLine(14,650,208,1,F1Divider);
+        HqButton("QUICK RACE",14,664,208,52,Venues,false,true,17,"flag");
+        HqButton("SWITCH TEAM",14,728,208,52,Teams,false,true,17,"career");
+        HqButton("MAIN MENU",14,792,208,52,MainMenu,false,true,17,"arrow");
+        HqText(screen,"v"+Application.version+"  ·  PITWALL 26",14,856,208,28,14,F1Sub,TextAnchor.MiddleCenter,true);
     }
 
-    // ────────────────────────────── 1. HOME DASHBOARD (Mobile 2x2 Bento) ──────────────────────────────
+    // ────────────────────────────── 1. HOME DASHBOARD (1:1 F1M24 Overview Bento) ──────────────────────────────
     void RenderHqHome(){
         settingsReturn=HQ;venueReturn=HQ;creatorReturn=Teams;
         OpenHqShell("HOME","HOME");
@@ -179,128 +189,149 @@ public sealed partial class Pitwall {
         var teamColor=TeamTint(selected.color);
         var ev=calendar.venues[Mathf.Clamp(venue,0,calendar.venues.Length-1)];
 
-        // TOP-LEFT HERO: NEXT RACE WEEKEND (x=266..1070, y=92..476)
-        HqCard(266,92,804,384,"NEXT RACE WEEKEND",F1Red,"R"+(career.seasonComplete()?calendar.venues.Length:career.round+1).ToString("00")+" / "+calendar.venues.Length);
+        // TOP-LEFT HERO: NEXT RACE WEEKEND (x=254..1074, y=92..476)
+        HqCard(254,92,820,384,"NEXT RACE WEEKEND",F1Red,"ROUND "+(career.seasonComplete()?calendar.venues.Length:career.round+1).ToString("00")+" / "+calendar.venues.Length);
 
-        // Circuit graphic frame
-        HqLine(284,152,232,182,F1CardSub);
-        HqLine(284,152,232,3,F1Divider);
-        var mapRect=Rect(screen,"HQ circuit map",298,166,204,154);
+        // Circuit graphic frame with dark telemetry backing
+        HqLine(272,150,242,190,F1CardSub);
+        HqLine(272,150,242,3,teamColor);
+        var mapRect=Rect(screen,"HQ circuit map",288,164,210,158);
         var map=mapRect.gameObject.AddComponent<TitleCircuitGraphic>();map.color=F1Teal;map.raycastTarget=false;
         var venueData=Load<VenueData>("Tracks/"+ev.key);map.Bind(venueData.path);
 
-        // Event typography
-        HqText(screen,ev.country.ToUpperInvariant(),534,152,518,28,18,F1Red,TextAnchor.MiddleLeft,true,true);
-        HqText(screen,ev.name.ToUpperInvariant(),534,180,518,74,34,White,TextAnchor.MiddleLeft,true,true);
-        HqText(screen,(ev.length/1000f).ToString("0.000")+" KM  ·  "+ev.laps+" LAPS",534,258,518,30,19,F1Sub,TextAnchor.MiddleLeft,true);
+        // Event typography + Board Target strip
+        HqText(screen,ev.country.ToUpperInvariant()+" GRAND PRIX",530,148,528,28,18,F1Red,TextAnchor.MiddleLeft,true,true);
+        HqText(screen,ev.name.ToUpperInvariant(),530,176,528,62,32,White,TextAnchor.MiddleLeft,true,true);
+        HqText(screen,(ev.length/1000f).ToString("0.000")+" KM   ·   "+ev.laps+" LAPS   ·   24-CAR GRID",530,238,528,28,18,F1Sub,TextAnchor.MiddleLeft,true);
 
-        // Session schedule pills
+        // Session schedule pills (FP1 -> FP2 -> FP3 -> QUALI -> RACE)
         string[] sessions={"FP1","FP2","FP3","QUALI","RACE"};
         for(int s=0;s<sessions.Length;s++){
-            float sx=534+s*104;
-            HqLine(sx,298,96,36,s==4?new Color(F1Red.r*.32f,F1Red.g*.32f,F1Red.b*.32f,.92f):F1CardSub);
-            HqLine(sx,298,96,3,s==4?F1Red:F1Border);
-            HqText(screen,sessions[s],sx,298,96,36,16,s==4?White:F1Sub,TextAnchor.MiddleCenter,true);
+            float sx=530+s*105;
+            HqLine(sx,274,98,34,s==4?new Color(F1Red.r*.34f,F1Red.g*.34f,F1Red.b*.34f,.94f):F1CardSub);
+            HqLine(sx,274,98,3,s==4?F1Red:F1Border);
+            HqText(screen,sessions[s],sx,274,98,34,15,s==4?White:F1Sub,TextAnchor.MiddleCenter,true,s==4);
         }
+
+        // Board Objective strip
+        int curRank=career.constructorRank(team);
+        string objText=curRank<=3?"BOARD TARGET: PODIUM FINISH & CONSTRUCTORS TITLE FIGHT":curRank<=6?"BOARD TARGET: DOUBLE POINTS FINISH (TOP 10)":"BOARD TARGET: BEAT DIRECT RIVALS & SCORE POINTS";
+        HqLine(530,316,524,26,F1CardSub);HqLine(530,316,4,26,F1Teal);
+        HqText(screen,objText,542,316,506,26,14,F1Teal,TextAnchor.MiddleLeft,true);
 
         // Season progress bar
         float seasonPct=(float)career.round/Mathf.Max(1,calendar.venues.Length);
-        HqText(screen,"SEASON PROGRESS ("+career.round+"/"+calendar.venues.Length+")",284,346,420,26,16,F1Sub,TextAnchor.MiddleLeft,true);
-        HqText(screen,Mathf.RoundToInt(seasonPct*100)+"%",960,346,92,26,16,F1Teal,TextAnchor.MiddleRight,true);
-        HqBar(284,376,768,10,seasonPct,F1Teal);
+        HqText(screen,"CHAMPIONSHIP PROGRESS ("+career.round+"/"+calendar.venues.Length+" COMPLETED)",272,352,460,22,14,F1Sub,TextAnchor.MiddleLeft,true);
+        HqText(screen,Mathf.RoundToInt(seasonPct*100)+"%",962,352,92,22,15,F1Teal,TextAnchor.MiddleRight,true,true);
+        HqBar(272,378,782,9,seasonPct,F1Teal);
 
         if(CheckpointFile.Exists(team)){
-            HqButton("RESUME WEEKEND",284,398,376,62,ResumeCheckpoint,true,true,20,"play");
-            HqButton("START FRESH",676,398,376,62,()=>{if(career.seasonComplete()){if(career.nextSeason())Save();venue=0;HQ();return;}venue=career.round;Prepare(true);},false,true,19);
+            HqButton("RESUME WEEKEND",272,398,384,62,ResumeCheckpoint,true,true,20,"play");
+            HqButton("START FRESH",672,398,382,62,()=>{if(career.seasonComplete()){if(career.nextSeason())Save();venue=0;HQ();return;}venue=career.round;Prepare(true);},false,true,19);
         }else{
-            HqButton(career.seasonComplete()?"START NEXT SEASON":"GO TO RACE WEEKEND",284,398,484,62,()=>{if(career.seasonComplete()){if(career.nextSeason())Save();venue=0;HQ();return;}venue=career.round;Prepare(true);},true,true,20,"play");
-            HqButton("CALENDAR",784,398,268,62,RenderHqCalendar,false,true,19,"calendar");
+            HqButton(career.seasonComplete()?"START NEXT SEASON":"GO TO RACE WEEKEND",272,398,500,62,()=>{if(career.seasonComplete()){if(career.nextSeason())Save();venue=0;HQ();return;}venue=career.round;Prepare(true);},true,true,20,"play");
+            HqButton("CALENDAR",786,398,268,62,RenderHqCalendar,false,true,19,"calendar");
         }
 
-        // TOP-RIGHT: TEAM BRIEFING & INBOX (x=1086..1582, y=92..476)
-        HqCard(1086,92,496,384,"TEAM BRIEFING",teamColor,"INBOX");
+        // TOP-RIGHT: TEAM INBOX (1:1 F1M24 3-item inbox feed) (x=1090..1582, y=92..476)
+        HqCard(1090,92,492,384,"INBOX  ·  TEAM BRIEFINGS",teamColor,"3 MESSAGES");
 
-        HqLine(1104,154,460,148,F1CardSub);HqLine(1104,154,5,148,F1Teal);
-        HqText(screen,"RACE ENGINEERING",1122,162,280,24,15,F1Teal,TextAnchor.MiddleLeft,true);
-        HqText(screen,"R"+(career.round+1),1480,162,72,24,15,F1Sub,TextAnchor.MiddleRight,true);
-        HqText(screen,string.IsNullOrWhiteSpace(career.news)?"Cars prepared for opening scrutineering.":career.news,1122,190,428,104,20,White,TextAnchor.UpperLeft,false);
+        // Message 1: Race Engineering
+        HqLine(1106,150,460,96,F1CardSub);HqLine(1106,150,5,96,F1Teal);
+        HqText(screen,"●  RACE ENGINEERING",1120,156,310,22,14,F1Teal,TextAnchor.MiddleLeft,true);
+        HqText(screen,"R"+(career.round+1),1482,156,74,22,14,F1Sub,TextAnchor.MiddleRight,true);
+        HqText(screen,string.IsNullOrWhiteSpace(career.news)?"Cars prepared for opening scrutineering.":career.news,1120,180,434,62,17,White,TextAnchor.UpperLeft,false);
 
-        HqLine(1104,316,460,144,F1CardSub);HqLine(1104,316,5,144,career.job!=-1?F1Amber:F1Green);
-        HqText(screen,career.job!=-1?"ACTIVE R&D PROJECT":"SPONSOR & REVENUE",1122,324,360,24,15,career.job!=-1?F1Amber:F1Green,TextAnchor.MiddleLeft,true);
-        string secondMsg=career.job!=-1
-            ?(Career.PARTS[career.job].ToUpperInvariant()+" upgrade due Round "+(career.due+1)+".\nSponsor: "+Career.SPONSORS[Mathf.Clamp(career.sponsor,0,Career.SPONSORS.Length-1)])
-            :("Sponsor: "+Career.SPONSORS[Mathf.Clamp(career.sponsor,0,Career.SPONSORS.Length-1)]+" (+$"+career.sponsorIncome()+"M/race)\nLast revenue: +$"+career.lastIncome.ToString("0.0")+"M");
-        if(!string.IsNullOrEmpty(status))secondMsg=status;
-        HqText(screen,secondMsg,1122,354,428,98,19,White,TextAnchor.UpperLeft,false);
+        // Message 2: Aero / R&D
+        HqLine(1106,256,460,96,F1CardSub);HqLine(1106,256,5,96,career.job!=-1?F1Amber:F1Green);
+        HqText(screen,career.job!=-1?"●  HEAD OF AERODYNAMICS":"●  DESIGN OFFICE READY",1120,262,330,22,14,career.job!=-1?F1Amber:F1Green,TextAnchor.MiddleLeft,true);
+        HqText(screen,career.job!=-1?"IN PROD":"OPEN",1474,262,82,22,13,career.job!=-1?F1Amber:F1Green,TextAnchor.MiddleRight,true);
+        string rdMsg=career.job!=-1
+            ?(Career.PARTS[career.job].ToUpperInvariant()+" Spec "+(career.parts[career.job]+1)+" in production — arrives Round "+(career.due+1)+".")
+            :("Design slot is free. Upgrade Aero/Chassis in CARS (Cost Cap left: $"+Math.Max(0,95.0-career.spent).ToString("0.0")+"M).");
+        HqText(screen,rdMsg,1120,286,434,62,17,White,TextAnchor.UpperLeft,false);
 
-        // BOTTOM-LEFT: DRIVERS & MENTALITY (x=266..914, y=492..884)
-        HqCard(266,492,648,392,"DRIVERS & MENTALITY",teamColor,"2026 LINEUP");
+        // Message 3: Commercial / Status
+        HqLine(1106,362,460,98,F1CardSub);HqLine(1106,362,5,98,F1Red);
+        HqText(screen,"●  COMMERCIAL & BOARD",1120,368,330,22,14,F1Red,TextAnchor.MiddleLeft,true);
+        HqText(screen,"+$"+career.sponsorIncome()+"M/R",1468,368,88,22,14,F1Teal,TextAnchor.MiddleRight,true);
+        string commMsg=!string.IsNullOrEmpty(status)
+            ?status
+            :("Partner: "+Career.SPONSORS[Mathf.Clamp(career.sponsor,0,Career.SPONSORS.Length-1)]+". Last race income: +$"+career.lastIncome.ToString("0.0")+"M.");
+        HqText(screen,commMsg,1120,392,434,62,17,White,TextAnchor.UpperLeft,false);
+
+        // BOTTOM-LEFT: DRIVERS & MENTALITY (x=254..910, y=492..884)
+        HqCard(254,492,656,392,"DRIVERS & MENTALITY",teamColor,"2026 LINEUP");
         var dOrder=career.driverOrder();
         for(int d=0;d<2;d++){
             int srcSlot=team*2+d;var drv=selected.drivers[d];
             int rank=Array.IndexOf(dOrder,srcSlot)+1;
             int pts=srcSlot<career.driverPoints.Length?career.driverPoints[srcSlot]:0;
             int morale=career.morale[d];
-            float dy=552+d*162;
-            var dBox=Block(screen,284,dy,612,150,F1CardSub);
+            float dy=550+d*164;
+            var dBox=Block(screen,272,dy,620,152,F1CardSub);
             var dBtn=dBox.gameObject.AddComponent<Button>();dBtn.targetGraphic=dBox.GetComponent<Image>();
+            var dCols=dBtn.colors;dCols.highlightedColor=F1CardHi;dCols.pressedColor=F1Card;dBtn.colors=dCols;
             dBtn.onClick.AddListener(RenderHqDrivers);
-            HqLine(284,dy,6,150,teamColor);
-            HqText(screen,"#"+drv.number,304,dy+10,104,58,42,teamColor,TextAnchor.MiddleLeft,true,true);
-            HqText(screen,drv.name.ToUpperInvariant(),412,dy+10,330,36,24,White,TextAnchor.MiddleLeft,true,true);
-            HqText(screen,"CAR "+(d+1)+"  ·  TRAINING LVL "+career.training[d]+"/5",412,dy+46,330,24,16,F1Sub,TextAnchor.MiddleLeft,true);
-            HqText(screen,"P"+(rank>0?rank.ToString():"-"),760,dy+8,118,36,26,White,TextAnchor.MiddleRight,true,true);
-            HqText(screen,pts+" PTS",760,dy+44,118,26,17,F1Teal,TextAnchor.MiddleRight,true);
-            HqLine(304,dy+80,574,1,F1Divider);
-            HqText(screen,"MENTALITY: "+MoraleLabel(morale)+" ("+morale+"%)",304,dy+90,370,24,16,MoraleColor(morale),TextAnchor.MiddleLeft,true);
-            HqText(screen,"SETUP +"+Mathf.RoundToInt(career.setupGain(d)*100f)+"%",690,dy+90,188,24,16,F1Green,TextAnchor.MiddleRight,true);
-            HqBar(304,dy+122,574,12,morale/100f,MoraleColor(morale));
+            HqLine(272,dy,6,152,teamColor);
+            HqText(screen,"#"+drv.number,290,dy+8,104,58,42,teamColor,TextAnchor.MiddleLeft,true,true);
+            HqText(screen,drv.name.ToUpperInvariant(),400,dy+10,330,36,24,White,TextAnchor.MiddleLeft,true,true);
+            HqText(screen,"CAR "+(d+1)+"  ·  COACHING LVL "+career.training[d]+"/5",400,dy+46,330,24,15,F1Sub,TextAnchor.MiddleLeft,true);
+            HqLine(748,dy+10,126,58,F1Card);
+            HqText(screen,"P"+(rank>0?rank.ToString():"-"),748,dy+10,126,32,24,White,TextAnchor.MiddleCenter,true,true);
+            HqText(screen,pts+" PTS",748,dy+40,126,24,15,F1Teal,TextAnchor.MiddleCenter,true);
+            HqLine(290,dy+80,584,1,F1Divider);
+            HqText(screen,"MENTALITY: "+MoraleLabel(morale)+" ("+morale+"%)",290,dy+90,370,24,15,MoraleColor(morale),TextAnchor.MiddleLeft,true);
+            HqText(screen,"SETUP +"+Mathf.RoundToInt(career.setupGain(d)*100f)+"%",680,dy+90,194,24,15,F1Green,TextAnchor.MiddleRight,true);
+            HqBar(290,dy+122,584,12,morale/100f,MoraleColor(morale));
         }
 
-        // BOTTOM-RIGHT: CAR PERFORMANCE & STANDINGS (x=930..1582, y=492..884)
-        HqCard(930,492,652,392,"CAR & STANDINGS",F1Teal,"PACE +"+(career.paceGain()*100f).ToString("0.00")+"%");
+        // BOTTOM-RIGHT: CAR PERFORMANCE & STANDINGS (x=926..1582, y=492..884)
+        HqCard(926,492,656,392,"CAR SPEC & CONSTRUCTORS",F1Teal,"PACE +"+(career.paceGain()*100f).ToString("0.00")+"%");
         for(int i=0;i<Career.PARTS.Length;i++){
-            float py=554+i*62;
-            HqText(screen,Career.PARTS[i].ToUpperInvariant(),948,py,190,26,17,White,TextAnchor.MiddleLeft,true);
-            HqText(screen,"L"+career.parts[i]+"/5",1160,py,96,26,16,career.job==i?F1Amber:F1Teal,TextAnchor.MiddleRight,true);
-            HqSegments(948,py+30,308,16,career.parts[i],5,career.job==i?F1Amber:teamColor);
+            float py=552+i*62;
+            HqText(screen,Career.PARTS[i].ToUpperInvariant(),944,py,200,26,16,White,TextAnchor.MiddleLeft,true);
+            HqText(screen,career.job==i?"UPGRADING":"SPEC "+career.parts[i]+"/5",1140,py,118,26,15,career.job==i?F1Amber:F1Teal,TextAnchor.MiddleRight,true);
+            HqSegments(944,py+30,314,16,career.parts[i],5,career.job==i?F1Amber:teamColor);
         }
-        HqLine(1272,554,1,246,F1Divider);
+        HqLine(1272,552,1,246,F1Divider);
         var cOrder=career.constructorOrder();
         int rowsToShow=Mathf.Min(5,cOrder.Length);
         for(int i=0;i<rowsToShow;i++){
             int tid=cOrder[i];var t=roster.sourceTeam(tid);var tc=TeamTint(t.color);
-            bool isMe=tid==team;float ry=554+i*50;
-            HqLine(1288,ry,276,42,isMe?new Color(tc.r*.38f,tc.g*.38f,tc.b*.38f,.78f):F1CardSub);
+            bool isMe=tid==team;float ry=552+i*50;
+            HqLine(1288,ry,278,42,isMe?new Color(tc.r*.38f,tc.g*.38f,tc.b*.38f,.80f):F1CardSub);
             HqLine(1288,ry,6,42,tc);
-            HqText(screen,(i+1).ToString(),1298,ry,32,42,19,i<3?F1Amber:F1Sub,TextAnchor.MiddleCenter,true,true);
+            HqText(screen,(i+1).ToString(),1298,ry,30,42,19,i<3?F1Amber:F1Sub,TextAnchor.MiddleCenter,true,true);
             HqText(screen,t.code,1334,ry,108,42,19,White,TextAnchor.MiddleLeft,true,isMe);
-            HqText(screen,career.constructorPoints(tid)+" PTS",1444,ry,108,42,18,isMe?F1Teal:White,TextAnchor.MiddleRight,true);
+            HqText(screen,career.constructorPoints(tid)+" PTS",1446,ry,108,42,18,isMe?F1Teal:White,TextAnchor.MiddleRight,true,true);
         }
-        HqButton("CAR DEV",948,814,308,54,Development,false,true,19,"arrow");
-        HqButton("STANDINGS",1272,814,292,54,Standings,false,true,19,"arrow");
+        HqButton("CAR DEVELOPMENT",944,814,314,54,Development,false,true,18,"arrow");
+        HqButton("FULL STANDINGS",1272,814,294,54,Standings,false,true,18,"arrow");
     }
 
     // ────────────────────────────── 2. CARS & DEVELOPMENT ──────────────────────────────
     void RenderHqDevelopment(){
         OpenHqShell("CARS","CAR DEV");
         var teamColor=TeamTint(roster.sourceTeam(team).color);
+        string[] partImpacts={"+0.16% LOW-SPEED CORNERING","+0.15% HIGH-SPEED DOWNFORCE","+0.22% GROUND EFFECT PACE","+1.8°C THERMAL & TYRE COOLING"};
         for(int i=0;i<Career.PARTS.Length;i++){
-            int k=i;float cx=266+(i%2)*666,cy=92+(i/2)*318;
+            int k=i;float cx=254+(i%2)*672,cy=92+(i/2)*318;
             double cost=career.cost(i);bool inProgress=career.job==i;
             bool canAfford=career.balance>=cost&&career.spent+cost<=95&&career.parts[i]<5&&career.job==-1;
-            HqCard(cx,cy,650,302,Career.PARTS[i].ToUpperInvariant(),inProgress?F1Amber:teamColor,inProgress?"DUE R"+(career.due+1):"SPEC "+career.parts[i]+"/5");
-            HqText(screen,"CURRENT SPEC",cx+24,cy+60,260,24,16,F1Sub,TextAnchor.MiddleLeft,true);
-            HqText(screen,"LEVEL "+career.parts[i],cx+24,cy+86,280,54,42,White,TextAnchor.MiddleLeft,true,true);
-            HqText(screen,"UPGRADE COST",cx+360,cy+60,266,24,16,F1Sub,TextAnchor.MiddleRight,true);
-            HqText(screen,"$"+cost.ToString("0.0")+"M",cx+360,cy+86,266,54,38,canAfford?F1Teal:F1Amber,TextAnchor.MiddleRight,true,true);
-            HqSegments(cx+24,cy+164,602,22,career.parts[i],5,inProgress?F1Amber:teamColor);
-            string devBtn=career.parts[i]>=5?"MAX SPECIFICATION":inProgress?"IN PRODUCTION":career.job!=-1?"DESIGN SLOT BUSY":canAfford?"COMMISSION DESIGN":"INSUFFICIENT FUNDS";
-            HqButton(devBtn,cx+24,cy+216,602,64,()=>{if(career.design(k))Save();Development();},canAfford,canAfford,20,canAfford?"play":null);
+            HqCard(cx,cy,656,302,Career.PARTS[i].ToUpperInvariant(),inProgress?F1Amber:teamColor,inProgress?"DUE R"+(career.due+1):"SPEC "+career.parts[i]+"/5");
+            HqText(screen,"CURRENT SPEC",cx+24,cy+56,260,22,15,F1Sub,TextAnchor.MiddleLeft,true);
+            HqText(screen,"LEVEL "+career.parts[i],cx+24,cy+80,280,50,40,White,TextAnchor.MiddleLeft,true,true);
+            HqText(screen,"UPGRADE COST",cx+366,cy+56,266,22,15,F1Sub,TextAnchor.MiddleRight,true);
+            HqText(screen,"$"+cost.ToString("0.0")+"M",cx+366,cy+80,266,50,36,canAfford?F1Teal:F1Amber,TextAnchor.MiddleRight,true,true);
+            HqText(screen,partImpacts[i],cx+24,cy+136,608,24,15,F1Teal,TextAnchor.MiddleLeft,true);
+            HqSegments(cx+24,cy+168,608,20,career.parts[i],5,inProgress?F1Amber:teamColor);
+            string devBtn=career.parts[i]>=5?"MAX SPECIFICATION":inProgress?"IN PRODUCTION · DUE R"+(career.due+1):career.job!=-1?"DESIGN SLOT BUSY":canAfford?"COMMISSION DESIGN ($"+cost.ToString("0.0")+"M)":"INSUFFICIENT FUNDS / CAP";
+            HqButton(devBtn,cx+24,cy+216,608,64,()=>{if(career.design(k))Save();Development();},canAfford,canAfford,19,canAfford?"play":null);
         }
-        HqCard(266,732,1316,152,"DESIGN OFFICE",F1Teal,"PACE +"+(career.paceGain()*100f).ToString("0.00")+"%");
-        HqText(screen,career.news,290,790,1268,42,22,White,TextAnchor.MiddleLeft,false);
-        HqText(screen,"Design Centre Level "+career.facilities[0]+"/5 controls lead time. One upgrade slot at a time.",290,836,1268,32,17,F1Sub,TextAnchor.MiddleLeft,false);
+        HqCard(254,732,1328,152,"DESIGN OFFICE TELEMETRY",F1Teal,"TOTAL CAR PACE +"+(career.paceGain()*100f).ToString("0.00")+"%");
+        HqText(screen,career.news,278,788,1280,42,21,White,TextAnchor.MiddleLeft,false);
+        HqText(screen,"Design Centre Level "+career.facilities[0]+"/5 controls production lead time. Upgrade facilities in STAFF to ship parts faster.",278,834,1280,32,17,F1Sub,TextAnchor.MiddleLeft,false);
     }
 
     // ────────────────────────────── 3. DRIVERS & COACHING ──────────────────────────────
@@ -315,45 +346,45 @@ public sealed partial class Pitwall {
             int pts=srcSlot<career.driverPoints.Length?career.driverPoints[srcSlot]:0;
             int lastPos=srcSlot<career.lastFinish.Length?career.lastFinish[srcSlot]:0;
             int morale=career.morale[d];
-            float cx=266+d*666;
-            HqCard(cx,92,650,792,"CAR "+(d+1)+"  ·  "+drv.name.ToUpperInvariant(),teamColor,"#"+drv.number);
+            float cx=254+d*672;
+            HqCard(cx,92,656,792,"CAR "+(d+1)+"  ·  "+drv.name.ToUpperInvariant(),teamColor,"#"+drv.number);
 
-            HqLine(cx+24,154,602,132,F1CardSub);
-            HqLine(cx+24,154,6,132,teamColor);
-            HqText(screen,"#"+drv.number,cx+44,166,144,98,66,teamColor,TextAnchor.MiddleLeft,true,true);
-            HqText(screen,drv.name.ToUpperInvariant(),cx+194,168,418,46,32,White,TextAnchor.MiddleLeft,true,true);
-            HqText(screen,selected.name.ToUpperInvariant()+"  ·  "+selected.code,cx+194,218,418,30,18,F1Sub,TextAnchor.MiddleLeft,true);
+            HqLine(cx+24,152,608,130,F1CardSub);
+            HqLine(cx+24,152,6,130,teamColor);
+            HqText(screen,"#"+drv.number,cx+44,164,144,98,64,teamColor,TextAnchor.MiddleLeft,true,true);
+            HqText(screen,drv.name.ToUpperInvariant(),cx+194,166,422,46,32,White,TextAnchor.MiddleLeft,true,true);
+            HqText(screen,selected.name.ToUpperInvariant()+"  ·  "+selected.code,cx+194,216,422,30,18,F1Sub,TextAnchor.MiddleLeft,true);
 
             // Key stats row
-            HqLine(cx+24,304,190,108,F1CardSub);
-            HqText(screen,"STANDING",cx+36,314,166,24,15,F1Sub,TextAnchor.MiddleLeft,true);
-            HqText(screen,"P"+(rank>0?rank.ToString():"-"),cx+36,342,166,54,38,White,TextAnchor.MiddleLeft,true,true);
+            HqLine(cx+24,300,192,108,F1CardSub);HqLine(cx+24,300,192,3,F1Border);
+            HqText(screen,"STANDING",cx+36,310,168,24,14,F1Sub,TextAnchor.MiddleLeft,true);
+            HqText(screen,"P"+(rank>0?rank.ToString():"-"),cx+36,338,168,54,38,White,TextAnchor.MiddleLeft,true,true);
 
-            HqLine(cx+230,304,190,108,F1CardSub);
-            HqText(screen,"POINTS",cx+242,314,166,24,15,F1Sub,TextAnchor.MiddleLeft,true);
-            HqText(screen,pts.ToString(),cx+242,342,166,54,38,F1Teal,TextAnchor.MiddleLeft,true,true);
+            HqLine(cx+232,300,192,108,F1CardSub);HqLine(cx+232,300,192,3,F1Teal);
+            HqText(screen,"POINTS",cx+244,310,168,24,14,F1Sub,TextAnchor.MiddleLeft,true);
+            HqText(screen,pts.ToString(),cx+244,338,168,54,38,F1Teal,TextAnchor.MiddleLeft,true,true);
 
-            HqLine(cx+436,304,190,108,F1CardSub);
-            HqText(screen,"LAST RACE",cx+448,314,166,24,15,F1Sub,TextAnchor.MiddleLeft,true);
-            HqText(screen,lastPos>0?"P"+lastPos:"—",cx+448,342,166,54,38,White,TextAnchor.MiddleLeft,true,true);
+            HqLine(cx+440,300,192,108,F1CardSub);HqLine(cx+440,300,192,3,F1Border);
+            HqText(screen,"LAST RACE",cx+452,310,168,24,14,F1Sub,TextAnchor.MiddleLeft,true);
+            HqText(screen,lastPos>0?"P"+lastPos:"—",cx+452,338,168,54,38,White,TextAnchor.MiddleLeft,true,true);
 
             // Mentality / Morale
-            HqText(screen,"MENTALITY",cx+24,440,260,28,18,F1Sub,TextAnchor.MiddleLeft,true);
-            HqText(screen,MoraleLabel(morale)+" ("+morale+"%)",cx+280,440,346,28,18,MoraleColor(morale),TextAnchor.MiddleRight,true);
-            HqBar(cx+24,474,602,18,morale/100f,MoraleColor(morale));
+            HqText(screen,"DRIVER MENTALITY",cx+24,436,260,28,17,F1Sub,TextAnchor.MiddleLeft,true);
+            HqText(screen,MoraleLabel(morale)+" ("+morale+"%)",cx+280,436,352,28,17,MoraleColor(morale),TextAnchor.MiddleRight,true,true);
+            HqBar(cx+24,470,608,18,morale/100f,MoraleColor(morale));
 
             // Training level
-            HqText(screen,"COACHING LEVEL",cx+24,522,280,28,18,F1Sub,TextAnchor.MiddleLeft,true);
-            HqText(screen,"LVL "+career.training[d]+" / 5",cx+320,522,306,28,18,F1Teal,TextAnchor.MiddleRight,true);
-            HqSegments(cx+24,558,602,22,career.training[d],5,teamColor);
+            HqText(screen,"COACHING LEVEL",cx+24,518,280,28,17,F1Sub,TextAnchor.MiddleLeft,true);
+            HqText(screen,"LVL "+career.training[d]+" / 5",cx+320,518,312,28,17,F1Teal,TextAnchor.MiddleRight,true,true);
+            HqSegments(cx+24,554,608,22,career.training[d],5,teamColor);
 
             // Setup Confidence bonus
-            HqLine(cx+24,612,602,94,F1CardSub);
-            HqText(screen,"SETUP CONFIDENCE BONUS",cx+42,624,566,26,16,F1Sub,TextAnchor.MiddleLeft,true);
-            HqText(screen,"+"+Mathf.RoundToInt(career.setupGain(d)*100f)+"% WEEKEND FEEDBACK",cx+42,654,566,38,26,F1Green,TextAnchor.MiddleLeft,true,true);
+            HqLine(cx+24,608,608,96,F1CardSub);HqLine(cx+24,608,5,96,F1Green);
+            HqText(screen,"SETUP CONFIDENCE BONUS",cx+42,620,572,26,15,F1Sub,TextAnchor.MiddleLeft,true);
+            HqText(screen,"+"+Mathf.RoundToInt(career.setupGain(d)*100f)+"% WEEKEND FEEDBACK",cx+42,650,572,40,26,F1Green,TextAnchor.MiddleLeft,true,true);
 
             bool canCoach=career.training[d]<5&&career.balance>=1.5&&career.spent+1.5<=95;
-            HqButton(career.training[d]>=5?"TRAINING MAXED":"COACH DRIVER ($1.5M · +8 MORALE)",cx+24,790,602,68,()=>{if(career.coach(k))Save();RenderHqDrivers();},canCoach,canCoach,19,canCoach?"play":null);
+            HqButton(career.training[d]>=5?"TRAINING MAXED":"COACH DRIVER ($1.5M · +8 MORALE)",cx+24,790,608,68,()=>{if(career.coach(k))Save();RenderHqDrivers();},canCoach,canCoach,19,canCoach?"play":null);
         }
     }
 
@@ -362,113 +393,124 @@ public sealed partial class Pitwall {
         OpenHqShell("STAFF","FACILITIES");
         var teamColor=TeamTint(roster.sourceTeam(team).color);
         for(int i=0;i<3;i++){
-            int k=i;float cx=266+i*444;
+            int k=i;float cx=254+i*448;
             double cost=career.facilityCost(i);
             bool canAfford=career.balance>=cost&&career.spent+cost<=95&&career.facilities[i]<5;
-            HqCard(cx,92,428,376,Career.FACILITIES[i].ToUpperInvariant(),teamColor,"L"+career.facilities[i]+"/5");
-            HqText(screen,"LVL "+career.facilities[i],cx+22,158,190,52,38,White,TextAnchor.MiddleLeft,true,true);
-            HqText(screen,"$"+cost.ToString("0.0")+"M",cx+210,164,196,44,30,canAfford?F1Teal:F1Amber,TextAnchor.MiddleRight,true,true);
-            HqSegments(cx+22,232,384,20,career.facilities[i],5,teamColor);
-            string desc=i==0?"Reduces car part design lead time between rounds.":i==1?"Increases setup confidence gain each weekend.":"Improves pit stop execution and consistency.";
-            HqText(screen,desc,cx+22,270,384,92,18,F1Sub,TextAnchor.UpperLeft,false);
-            HqButton(career.facilities[i]>=5?"MAX LEVEL":canAfford?"UPGRADE FACILITY":"INSUFFICIENT FUNDS",cx+22,386,384,62,()=>{if(career.upgrade(k))Save();Personnel();},canAfford,canAfford,18);
+            HqCard(cx,92,432,376,Career.FACILITIES[i].ToUpperInvariant(),teamColor,"LVL "+career.facilities[i]+"/5");
+            HqText(screen,"LVL "+career.facilities[i],cx+22,156,190,52,38,White,TextAnchor.MiddleLeft,true,true);
+            HqText(screen,"$"+cost.ToString("0.0")+"M",cx+210,162,200,44,30,canAfford?F1Teal:F1Amber,TextAnchor.MiddleRight,true,true);
+            HqSegments(cx+22,230,388,20,career.facilities[i],5,teamColor);
+            string desc=i==0?"Reduces car part design lead time between championship rounds.":i==1?"Boosts driver setup confidence gain during FP1–FP3 practice.":"Improves pit stop execution speed & lowers pit crew errors.";
+            HqText(screen,desc,cx+22,268,388,94,18,F1Sub,TextAnchor.UpperLeft,false);
+            HqButton(career.facilities[i]>=5?"MAX LEVEL":canAfford?"UPGRADE FACILITY":"INSUFFICIENT FUNDS",cx+22,386,388,62,()=>{if(career.upgrade(k))Save();Personnel();},canAfford,canAfford,18);
         }
         double staffCost=2+career.staff*1.5;
         bool canHire=career.staff<5&&career.balance>=staffCost&&career.spent+staffCost<=95;
-        HqCard(266,488,1316,396,"ENGINEERING DEPARTMENT",F1Red,"LVL "+career.staff+" / 5");
-        HqText(screen,"ENGINEERING GROUP LEVEL "+career.staff,294,558,680,54,36,White,TextAnchor.MiddleLeft,true,true);
-        HqText(screen,"COST: $"+staffCost.ToString("0.0")+"M",980,564,572,44,28,canHire?F1Teal:F1Amber,TextAnchor.MiddleRight,true,true);
-        HqSegments(294,634,1260,24,career.staff,5,F1Red);
-        HqText(screen,"Expanding the engineering team directly boosts practice setup feedback and weekend execution across both cars.",294,682,1260,72,21,F1Sub,TextAnchor.UpperLeft,false);
-        HqButton(career.staff>=5?"ENGINEERING MAXED":"EXPAND STAFF ($"+staffCost.ToString("0.0")+"M)",294,788,610,68,()=>{if(career.hire())Save();Personnel();},canHire,canHire,20,canHire?"play":null);
-        HqButton("DRIVER COACHING",934,788,620,68,RenderHqDrivers,false,true,20,"arrow");
+        HqCard(254,488,1328,396,"ENGINEERING DEPARTMENT",F1Red,"LVL "+career.staff+" / 5");
+        HqText(screen,"ENGINEERING GROUP LEVEL "+career.staff,282,556,680,54,36,White,TextAnchor.MiddleLeft,true,true);
+        HqText(screen,"COST: $"+staffCost.ToString("0.0")+"M",984,562,572,44,28,canHire?F1Teal:F1Amber,TextAnchor.MiddleRight,true,true);
+        HqSegments(282,632,1272,24,career.staff,5,F1Red);
+        HqText(screen,"Expanding the engineering team directly boosts practice setup feedback and weekend execution across both cars.",282,680,1272,72,21,F1Sub,TextAnchor.UpperLeft,false);
+        HqButton(career.staff>=5?"ENGINEERING MAXED":"EXPAND STAFF ($"+staffCost.ToString("0.0")+"M)",282,788,616,68,()=>{if(career.hire())Save();Personnel();},canHire,canHire,20,canHire?"play":null);
+        HqButton("DRIVER COACHING",930,788,624,68,RenderHqDrivers,false,true,20,"arrow");
     }
 
     // ────────────────────────────── 5. FINANCES & COST CAP ──────────────────────────────
     void RenderHqFinance(){
         OpenHqShell("FINANCE","FINANCES");
-        HqCard(266,92,428,186,"AVAILABLE BALANCE",F1Teal);
-        HqText(screen,"$"+career.balance.ToString("0.0")+"M",290,154,380,66,46,F1Teal,TextAnchor.MiddleLeft,true,true);
-        HqText(screen,"LAST RACE: +$"+career.lastIncome.ToString("0.0")+"M",290,228,380,30,17,F1Sub,TextAnchor.MiddleLeft,true);
+        HqCard(254,92,432,186,"AVAILABLE BALANCE",F1Teal);
+        HqText(screen,"$"+career.balance.ToString("0.0")+"M",278,152,384,66,46,F1Teal,TextAnchor.MiddleLeft,true,true);
+        HqText(screen,"LAST RACE: +$"+career.lastIncome.ToString("0.0")+"M",278,226,384,30,17,F1Sub,TextAnchor.MiddleLeft,true);
 
-        HqCard(710,92,428,186,"COST CAP",career.spent>80?F1Amber:F1Green,"$95M MAX");
-        HqText(screen,"$"+career.spent.ToString("0.0")+"M",734,150,380,56,40,White,TextAnchor.MiddleLeft,true,true);
-        HqBar(734,214,380,14,(float)(career.spent/95.0),career.spent>80?F1Amber:F1Green);
-        HqText(screen,"$"+Math.Max(0,95.0-career.spent).ToString("0.0")+"M REMAINING",734,236,380,26,16,F1Sub,TextAnchor.MiddleLeft,true);
+        HqCard(702,92,432,186,"SEASON COST CAP",career.spent>80?F1Amber:F1Green,"$95M LIMIT");
+        HqText(screen,"$"+career.spent.ToString("0.0")+"M",726,148,384,56,40,White,TextAnchor.MiddleLeft,true,true);
+        HqBar(726,212,384,14,(float)(career.spent/95.0),career.spent>80?F1Amber:F1Green);
+        HqText(screen,"$"+Math.Max(0,95.0-career.spent).ToString("0.0")+"M REMAINING",726,234,384,26,16,F1Sub,TextAnchor.MiddleLeft,true);
 
-        HqCard(1154,92,428,186,"ACTIVE SPONSOR",F1Red);
-        HqText(screen,Career.SPONSORS[Mathf.Clamp(career.sponsor,0,Career.SPONSORS.Length-1)].ToUpperInvariant(),1178,154,380,56,26,White,TextAnchor.MiddleLeft,true,true);
-        HqText(screen,"+$"+career.sponsorIncome()+".0M PER RACE",1178,224,380,30,17,F1Green,TextAnchor.MiddleLeft,true);
+        HqCard(1150,92,432,186,"TITLE SPONSOR",F1Red);
+        HqText(screen,Career.SPONSORS[Mathf.Clamp(career.sponsor,0,Career.SPONSORS.Length-1)].ToUpperInvariant(),1174,152,384,56,26,White,TextAnchor.MiddleLeft,true,true);
+        HqText(screen,"+$"+career.sponsorIncome()+".0M PER RACE",1174,222,384,30,17,F1Green,TextAnchor.MiddleLeft,true);
 
-        HqCard(266,296,1316,588,"COMMERCIAL PARTNERSHIPS",F1Red,career.round==0?"OPEN":"LOCKED");
+        HqCard(254,296,1328,588,"COMMERCIAL PARTNERSHIPS",F1Red,career.round==0?"OPEN FOR SIGNING":"LOCKED UNTIL NEXT SEASON");
         int[] payouts={0,2,3,5};
         string[] terms={"","Guaranteed +$2.0M per race weekend with no points target.","Guaranteed +$3.0M per race weekend for steady team growth.","+$5.0M per race (-$2.0M penalty if team scores under 12 pts)."};
         for(int i=1;i<Career.SPONSORS.Length;i++){
-            int j=i;float ry=362+(i-1)*168;bool active=career.sponsor==i;
+            int j=i;float ry=360+(i-1)*168;bool active=career.sponsor==i;
             bool canSign=career.sponsor==0&&career.round==0&&!career.seasonComplete();
-            HqLine(290,ry,1268,148,active?F1CardHi:F1CardSub);
-            HqLine(290,ry,6,148,active?F1Teal:F1Border);
-            HqText(screen,Career.SPONSORS[i].ToUpperInvariant(),318,ry+16,580,40,26,White,TextAnchor.MiddleLeft,true,true);
+            HqLine(278,ry,1280,148,active?F1CardHi:F1CardSub);
+            HqLine(278,ry,6,148,active?F1Teal:F1Border);
+            HqText(screen,Career.SPONSORS[i].ToUpperInvariant(),306,ry+16,580,40,26,White,TextAnchor.MiddleLeft,true,true);
             HqText(screen,"+$"+payouts[i]+".0M / RACE",910,ry+16,240,40,26,F1Teal,TextAnchor.MiddleRight,true,true);
-            HqText(screen,terms[i],318,ry+66,830,66,19,F1Sub,TextAnchor.UpperLeft,false);
-            HqButton(active?"ACTIVE":canSign?"SIGN CONTRACT":"UNAVAILABLE",1184,ry+42,350,64,()=>{if(career.sign(j))Save();Finance();},canSign,canSign,19);
+            HqText(screen,terms[i],306,ry+66,836,66,19,F1Sub,TextAnchor.UpperLeft,false);
+            HqButton(active?"ACTIVE":canSign?"SIGN CONTRACT":"UNAVAILABLE",1186,ry+42,350,64,()=>{if(career.sign(j))Save();Finance();},canSign,canSign,19);
         }
     }
 
     // ────────────────────────────── 6. SEASON CALENDAR ──────────────────────────────
     void RenderHqCalendar(){
         OpenHqShell("CALENDAR","CALENDAR");
-        HqCard(266,92,1316,792,career.year+" CHAMPIONSHIP CALENDAR",F1Red,calendar.venues.Length+" ROUNDS");
+        HqCard(254,92,1328,792,career.year+" CHAMPIONSHIP CALENDAR",F1Red,calendar.venues.Length+" GRANDS PRIX");
         int cols=5;
         for(int i=0;i<calendar.venues.Length;i++){
             var ev=calendar.venues[i];
             int c=i%cols,r=i/cols;
-            float cx=284+c*258,cy=152+r*144;
+            float cx=272+c*260,cy=150+r*144;
             bool done=i<career.round,next=i==career.round;
-            HqLine(cx-1,cy-1,248,136,next?F1Red:F1Border);
-            HqLine(cx,cy,246,134,next?F1CardHi:F1CardSub);
-            HqLine(cx,cy,246,5,done?F1Green:next?F1Red:F1Divider);
+            HqLine(cx-1,cy-1,250,136,next?F1Red:F1Border);
+            HqLine(cx,cy,248,134,next?F1CardHi:F1CardSub);
+            HqLine(cx,cy,248,5,done?F1Green:next?F1Red:F1Divider);
             HqText(screen,"R"+(i+1).ToString("00"),cx+10,cy+10,64,24,17,next?F1Red:done?F1Green:F1Sub,TextAnchor.MiddleLeft,true,true);
-            HqText(screen,done?"DONE":next?"NEXT":"OPEN",cx+114,cy+10,120,24,14,done?F1Green:next?F1Teal:F1Sub,TextAnchor.MiddleRight,true);
-            HqText(screen,ev.country.ToUpperInvariant(),cx+10,cy+38,226,32,21,White,TextAnchor.MiddleLeft,true,true);
-            HqText(screen,ev.name,cx+10,cy+72,226,30,15,F1Sub,TextAnchor.MiddleLeft,false);
-            HqText(screen,ev.laps+" LAPS · "+(ev.length/1000f).ToString("0.0")+" KM",cx+10,cy+102,226,24,15,White,TextAnchor.MiddleLeft,true);
+            HqText(screen,done?"DONE":next?"NEXT GP":"UPCOMING",cx+106,cy+10,130,24,13,done?F1Green:next?F1Teal:F1Sub,TextAnchor.MiddleRight,true);
+            HqText(screen,ev.country.ToUpperInvariant(),cx+10,cy+38,228,32,21,White,TextAnchor.MiddleLeft,true,true);
+            HqText(screen,ev.name,cx+10,cy+72,228,30,15,F1Sub,TextAnchor.MiddleLeft,false);
+            HqText(screen,ev.laps+" LAPS · "+(ev.length/1000f).ToString("0.0")+" KM",cx+10,cy+102,228,24,14,White,TextAnchor.MiddleLeft,true);
         }
     }
 
     // ────────────────────────────── 7. STANDINGS (DRIVERS / CONSTRUCTORS) ──────────────────────────────
     void RenderHqStandings(){
         OpenHqShell("STANDINGS","STANDINGS");
-        HqButton("DRIVERS CHAMPIONSHIP",266,90,340,54,()=>{standingsConstructors=false;RenderHqStandings();},!standingsConstructors,true,19);
-        HqButton("CONSTRUCTORS CHAMPIONSHIP",620,90,360,54,()=>{standingsConstructors=true;RenderHqStandings();},standingsConstructors,true,19);
+        HqButton("DRIVERS CHAMPIONSHIP",254,90,348,54,()=>{standingsConstructors=false;RenderHqStandings();},!standingsConstructors,true,19);
+        HqButton("CONSTRUCTORS CHAMPIONSHIP",616,90,368,54,()=>{standingsConstructors=true;RenderHqStandings();},standingsConstructors,true,19);
 
         if(!standingsConstructors){
             var a=career.driverOrder();
-            HqCard(266,156,1316,728,career.year+" DRIVERS STANDINGS",F1Red,"R"+career.round+" / "+calendar.venues.Length);
+            int leaderPts=a.Length>0?career.driverPoints[a[0]]:0;
+            HqCard(254,156,1328,728,career.year+" DRIVERS STANDINGS",F1Red,"ROUND "+career.round+" / "+calendar.venues.Length);
             for(int i=0;i<a.Length;i++){
                 int id=a[i];int col=i/12,row=i%12;
-                float rx=284+col*646,ry=214+row*55;
+                float rx=272+col*652,ry=212+row*55;
                 bool isPlayer=id/2==team;
+                var drv=roster.sourceDriver(id);
                 var tColor=TeamTint(roster.sourceTeam(id/2).color);
-                HqLine(rx,ry,632,48,isPlayer?new Color(tColor.r*.38f,tColor.g*.38f,tColor.b*.38f,.76f):(row%2==0?F1CardSub:F1Card));
+                int pts=career.driverPoints[id];
+                HqLine(rx,ry,638,48,isPlayer?new Color(tColor.r*.38f,tColor.g*.38f,tColor.b*.38f,.78f):(row%2==0?F1CardSub:F1Card));
                 HqLine(rx,ry,6,48,tColor);
-                HqText(screen,(i+1).ToString("00"),rx+16,ry,48,48,21,i<3?F1Amber:F1Sub,TextAnchor.MiddleCenter,true,true);
-                HqText(screen,roster.sourceDriver(id).name.ToUpperInvariant(),rx+72,ry,304,48,20,White,TextAnchor.MiddleLeft,isPlayer,isPlayer);
-                HqText(screen,roster.sourceTeam(id/2).code,rx+382,ry,84,48,17,F1Sub,TextAnchor.MiddleCenter,true);
-                HqText(screen,career.driverPoints[id]+" PTS",rx+472,ry,144,48,21,isPlayer?F1Teal:White,TextAnchor.MiddleRight,true,true);
+                HqText(screen,(i+1).ToString("00"),rx+14,ry,44,48,21,i<3?F1Amber:F1Sub,TextAnchor.MiddleCenter,true,true);
+                HqText(screen,"#"+drv.number,rx+60,ry,50,48,16,tColor,TextAnchor.MiddleCenter,true,true);
+                HqText(screen,drv.name.ToUpperInvariant(),rx+114,ry,236,48,19,White,TextAnchor.MiddleLeft,isPlayer,isPlayer);
+                HqText(screen,roster.sourceTeam(id/2).code,rx+354,ry,68,48,16,F1Sub,TextAnchor.MiddleCenter,true);
+                string gap=i==0?"LDR":pts==leaderPts?"—":"-"+(leaderPts-pts);
+                HqText(screen,gap,rx+426,ry,72,48,15,i==0?F1Amber:F1Sub,TextAnchor.MiddleRight,true);
+                HqText(screen,pts+" PTS",rx+502,ry,122,48,20,isPlayer?F1Teal:White,TextAnchor.MiddleRight,true,true);
             }
         }else{
             var cOrder=career.constructorOrder();
-            HqCard(266,156,1316,728,career.year+" CONSTRUCTORS STANDINGS",F1Red,"R"+career.round+" / "+calendar.venues.Length);
+            int leaderPts=cOrder.Length>0?career.constructorPoints(cOrder[0]):0;
+            HqCard(254,156,1328,728,career.year+" CONSTRUCTORS STANDINGS",F1Red,"ROUND "+career.round+" / "+calendar.venues.Length);
             for(int i=0;i<cOrder.Length;i++){
                 int tid=cOrder[i];var t=roster.sourceTeam(tid);var tc=TeamTint(t.color);
-                bool isMe=tid==team;float ry=214+i*55;
-                HqLine(288,ry,1272,48,isMe?new Color(tc.r*.38f,tc.g*.38f,tc.b*.38f,.78f):(i%2==0?F1CardSub:F1Card));
-                HqLine(288,ry,6,48,tc);
-                HqText(screen,(i+1).ToString("00"),306,ry,54,48,22,i<3?F1Amber:F1Sub,TextAnchor.MiddleCenter,true,true);
-                HqText(screen,t.name.ToUpperInvariant(),374,ry,430,48,22,White,TextAnchor.MiddleLeft,true,isMe);
-                HqText(screen,t.drivers[0].name+"  /  "+t.drivers[1].name,816,ry,460,48,18,F1Sub,TextAnchor.MiddleLeft,false);
-                HqText(screen,career.constructorPoints(tid)+" PTS",1290,ry,250,48,23,isMe?F1Teal:White,TextAnchor.MiddleRight,true,true);
+                bool isMe=tid==team;float ry=212+i*55;
+                int pts=career.constructorPoints(tid);
+                HqLine(276,ry,1284,48,isMe?new Color(tc.r*.38f,tc.g*.38f,tc.b*.38f,.80f):(i%2==0?F1CardSub:F1Card));
+                HqLine(276,ry,6,48,tc);
+                HqText(screen,(i+1).ToString("00"),294,ry,52,48,22,i<3?F1Amber:F1Sub,TextAnchor.MiddleCenter,true,true);
+                HqText(screen,t.code,354,ry,76,48,18,tc,TextAnchor.MiddleCenter,true,true);
+                HqText(screen,t.name.ToUpperInvariant(),438,ry,360,48,22,White,TextAnchor.MiddleLeft,true,isMe);
+                HqText(screen,t.drivers[0].name+"   /   "+t.drivers[1].name,806,ry,410,48,18,F1Sub,TextAnchor.MiddleLeft,false);
+                string gap=i==0?"LEADER":pts==leaderPts?"—":"-"+(leaderPts-pts)+" PTS";
+                HqText(screen,gap,1220,ry,140,48,16,i==0?F1Amber:F1Sub,TextAnchor.MiddleRight,true);
+                HqText(screen,pts+" PTS",1368,ry,176,48,23,isMe?F1Teal:White,TextAnchor.MiddleRight,true,true);
             }
         }
     }

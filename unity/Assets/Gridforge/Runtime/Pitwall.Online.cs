@@ -64,7 +64,7 @@ namespace Gridforge.UnityApp {
 }
 
 public sealed partial class Pitwall {
-    const string OnlineServerUrl="https://gridforge-online-354414447826.us-east1.run.app";
+    const string OnlineServerUrl="https://gridforge-pitwall.cloud.run";
     static readonly string[] OnlineTeamNames={
         "McLaren","Ferrari","Red Bull","Mercedes","Aston Martin","Alpine",
         "Haas","Racing Bulls","Williams","Audi","Cadillac","Apex GP"
