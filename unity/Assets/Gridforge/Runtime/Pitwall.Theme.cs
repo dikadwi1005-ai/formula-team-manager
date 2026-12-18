@@ -185,9 +185,9 @@ public sealed partial class Pitwall {
     void ThemedBackdrop(){
         if(!f1GradLeftSprite)EnsureTheme();
         var photo=Resources.Load<Texture2D>("Gridforge/title-garage-069");
-        if(photo){var rt=Rect(screen,"Cinematic glass backdrop",0,0,W,H);var r=rt.gameObject.AddComponent<RawImage>();r.texture=photo;r.color=new Color(.24f,.29f,.38f,1);r.raycastTarget=false;}
-        var shade=Rect(screen,"Dark overlay",0,0,W,H).gameObject.AddComponent<Image>();shade.color=new Color(.026f,.035f,.056f,.76f);shade.raycastTarget=false;
-        var vig=Rect(screen,"Left vignette",0,0,900,H).gameObject.AddComponent<Image>();vig.sprite=f1GradLeftSprite;vig.color=new Color(.020f,.028f,.046f,.72f);vig.raycastTarget=false;
+        if(photo){var rt=Rect(screen,"Cinematic glass backdrop",-360,0,W+720,H);var r=rt.gameObject.AddComponent<RawImage>();r.texture=photo;r.color=new Color(.26f,.31f,.42f,1);r.raycastTarget=false;}
+        var shade=Rect(screen,"Dark overlay",-360,0,W+720,H).gameObject.AddComponent<Image>();shade.color=new Color(.026f,.035f,.056f,.74f);shade.raycastTarget=false;
+        var vig=Rect(screen,"Left vignette",-360,0,1260,H).gameObject.AddComponent<Image>();vig.sprite=f1GradLeftSprite;vig.color=new Color(.020f,.028f,.046f,.72f);vig.raycastTarget=false;
     }
     void AttachGaragePreview(){
         if(!garagePreview){garagePreview=new GameObject("Two stationary setup bay cameras").AddComponent<GaragePreview>();garagePreview.Build(roster,weekend);}

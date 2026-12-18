@@ -60,31 +60,30 @@ public sealed partial class Pitwall {
         if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
         themedPage=true;EnsureTheme();
         screen=Rect(safe,"RACE PREPARATION",0,0,W,H);
-        PanelBox(screen,0,0,W,H,Ink);
         ThemedBackdrop();
 
         // ── TOP BAR (EXACT IMAGE 4: ←  // RACE PREPARATION   ...   [Start Race / GRAND PRIX] Red Banner) ──
-        PanelBox(screen,0,0,W,78,new Color(.086f,.102f,.146f,.94f));
-        PanelBox(screen,0,78,W,1,HudBorder);
+        PanelBox(screen,-360,0,W+720,80,new Color(.086f,.102f,.146f,.94f));
+        PanelBox(screen,-360,80,W+720,1,HudBorder);
 
-        var backBtn=Block(screen,20,16,46,46,F1SlateHi);Skin(backBtn.GetComponent<Image>());
+        var backBtn=Block(screen,18,12,56,56,F1SlateHi);SkinRound(backBtn.GetComponent<Image>());
         backBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>{if(notStarted)HQ();else PauseQuit();});
-        HqText(backBtn,"←",0,0,W,H,24,White,TextAnchor.MiddleCenter,true);
+        ChildText(backBtn,56,56,"←",0,0,56,56,28,White,TextAnchor.MiddleCenter,true);
 
         // Signature Twin Crimson Slash "//"
-        HqText(screen,"//",78,12,40,54,30,F1Red,TextAnchor.MiddleCenter,true);
-        HqText(screen,weekendFlow.RaceReady?"RACE PREPARATION":"WEEKEND PREPARATION",120,12,440,54,26,White,TextAnchor.MiddleLeft,true);
+        HqText(screen,"//",82,12,38,56,30,F1Red,TextAnchor.MiddleCenter,true);
+        HqText(screen,weekendFlow.RaceReady?"RACE PREPARATION":"WEEKEND PREPARATION",122,12,410,56,26,White,TextAnchor.MiddleLeft,true);
 
         // Compact Session Stepper in top-center (FP1 FP2 FP3 Q1 Q2 Q3)
         for(int s=0;s<WeekendFlow.Names.Length;s++){
             float sx=536+s*64;bool done=s<weekendFlow.Completed,curr=s==weekendFlow.Completed;
-            PanelBox(screen,sx,20,58,38,curr?F1SelWhite:done?new Color(.12f,.28f,.22f,.95f):F1SlateHi);
-            HqText(screen,WeekendFlow.Names[s],sx,20,58,38,13,curr?F1DarkInk:done?F1Green:F1Sub,TextAnchor.MiddleCenter,true);
+            PanelBox(screen,sx,18,58,44,curr?F1SelWhite:done?new Color(.12f,.28f,.22f,.95f):F1SlateHi);
+            HqText(screen,WeekendFlow.Names[s],sx,18,58,44,16,curr?F1DarkInk:done?F1Green:F1Sub,TextAnchor.MiddleCenter,true);
         }
         if(!weekendFlow.RaceReady){
-            var simBtn=Block(screen,936,18,142,42,F1SlateHi);Skin(simBtn.GetComponent<Image>());
+            var simBtn=Block(screen,932,14,152,52,F1SlateHi);SkinRound(simBtn.GetComponent<Image>());
             simBtn.gameObject.AddComponent<Button>().onClick.AddListener(SimulateSession);
-            HqText(simBtn,"SIM "+WeekendFlow.Names[weekendFlow.Completed],0,0,W,H,14,White,TextAnchor.MiddleCenter,true);
+            ChildText(simBtn,152,52,"SIM "+WeekendFlow.Names[weekendFlow.Completed],0,0,152,52,16,White,TextAnchor.MiddleCenter,true);
         }
 
         // Top-Right Signature Crimson Angled "Start Race" Banner (EXACT IMAGE 4!)
@@ -263,43 +262,43 @@ public sealed partial class Pitwall {
                 Image rImg;Text rTxt;MakeTyreBadge(screen,1120,sy+24,52,actDr.compound[s],out rImg,out rTxt,18);
                 HqText(screen,"STINT "+(s+1)+"  ·  LAP "+sLap+" → "+eLap,1186,sy+8,240,26,15,White,TextAnchor.MiddleLeft,true);
                 HqText(screen,"END WEAR "+Mathf.RoundToInt(endW)+"%",1186,sy+34,200,22,13,endW<28?F1Red:F1Green,TextAnchor.MiddleLeft,true);
-                HqButton(RaceSim.TYRES[actDr.compound[s]].ToUpperInvariant()+" ▾",1186,sy+60,164,32,()=>{weekend.cycleTyre(weekendSeat,stint,1);WeekendPage();},false,true,13);
+                HqButton(RaceSim.TYRES[actDr.compound[s]].ToUpperInvariant()+" ▾",1186,sy+54,166,42,()=>{weekend.cycleTyre(weekendSeat,stint,1);WeekendPage();},false,true,16);
                 if(s>0){
-                    HqButton("−1L",1362,sy+60,86,32,()=>{weekend.moveStop(weekendSeat,stint,-1,1);WeekendPage();},false,true,13);
-                    HqButton("+1L",1456,sy+60,86,32,()=>{weekend.moveStop(weekendSeat,stint,1,1);WeekendPage();},false,true,13);
+                    HqButton("−1L",1362,sy+54,88,42,()=>{weekend.moveStop(weekendSeat,stint,-1,1);WeekendPage();},false,true,16);
+                    HqButton("+1L",1458,sy+54,88,42,()=>{weekend.moveStop(weekendSeat,stint,1,1);WeekendPage();},false,true,16);
                 }
             }
         }else if(prepInspectorRow==3){
             // FUEL LOAD INSPECTOR
-            HqText(screen,"FUEL LOAD  ·  "+actDrv.name.ToUpperInvariant(),1108,112,446,34,18,White,TextAnchor.MiddleLeft,true);
+            HqText(screen,"FUEL LOAD  ·  "+actDrv.name.ToUpperInvariant(),1108,112,446,34,19,White,TextAnchor.MiddleLeft,true);
             PanelBox(screen,1108,152,446,1,F1Divider);
             float fuelKg=(weekend.laps+actDr.fuelMargin)*track.length/1000f*.53f*1.45f;
-            HqText(screen,"STARTING FUEL LOAD",1108,176,446,26,14,F1Sub,TextAnchor.MiddleLeft,true);
-            HqText(screen,(weekend.laps+actDr.fuelMargin).ToString("0.0")+" LAPS  ("+fuelKg.ToString("0.0")+" kg)",1108,208,446,40,24,F1Cyan,TextAnchor.MiddleLeft,true);
-            HqText(screen,"MARGIN VS RACE DISTANCE: "+actDr.fuelMargin.ToString("+0.0;-0.0")+" LAPS",1108,256,446,26,15,actDr.fuelMargin<0?F1Red:White,TextAnchor.MiddleLeft,true);
-            HqBar(1108,294,446,16,Mathf.Clamp01((actDr.fuelMargin+1f)/5f),actDr.fuelMargin<0?F1Red:F1Amber);
-            HqButton("−0.5 LAP (LIGHTER CAR)",1108,334,216,54,()=>{weekend.fuel(weekendSeat,-.5f);WeekendPage();},false,true,14);
-            HqButton("+0.5 LAP (PUSH FUEL)",1338,334,216,54,()=>{weekend.fuel(weekendSeat,.5f);WeekendPage();},false,true,14);
-            HqText(screen,"Under-fuelling saves car weight early in the race, requiring Lift & Coast later. Over-fuelling enables sustained Push Fuel mode.",1108,424,446,120,15,F1Sub,TextAnchor.UpperLeft,false);
+            HqText(screen,"STARTING FUEL LOAD",1108,176,446,26,16,F1Sub,TextAnchor.MiddleLeft,true);
+            HqText(screen,(weekend.laps+actDr.fuelMargin).ToString("0.0")+" LAPS  ("+fuelKg.ToString("0.0")+" kg)",1108,208,446,40,25,F1Cyan,TextAnchor.MiddleLeft,true);
+            HqText(screen,"MARGIN VS RACE DISTANCE: "+actDr.fuelMargin.ToString("+0.0;-0.0")+" LAPS",1108,256,446,28,17,actDr.fuelMargin<0?F1Red:White,TextAnchor.MiddleLeft,true);
+            HqBar(1108,294,446,18,Mathf.Clamp01((actDr.fuelMargin+1f)/5f),actDr.fuelMargin<0?F1Red:F1Amber);
+            HqButton("−0.5 LAP (LIGHTER)",1108,334,218,62,()=>{weekend.fuel(weekendSeat,-.5f);WeekendPage();},false,true,16);
+            HqButton("+0.5 LAP (PUSH FUEL)",1336,334,218,62,()=>{weekend.fuel(weekendSeat,.5f);WeekendPage();},false,true,16);
+            HqText(screen,"Under-fuelling saves car weight early in the race, requiring Lift & Coast later. Over-fuelling enables sustained Push Fuel mode.",1108,424,446,120,17,F1Sub,TextAnchor.UpperLeft,false);
         }else{
             // DRIVER OPTIONS & WEEKEND SETTINGS INSPECTOR
-            HqText(screen,"WEEKEND & DRIVER OPTIONS",1108,112,446,34,18,White,TextAnchor.MiddleLeft,true);
+            HqText(screen,"WEEKEND & DRIVER OPTIONS",1108,112,446,34,19,White,TextAnchor.MiddleLeft,true);
             PanelBox(screen,1108,152,446,1,F1Divider);
-            HqText(screen,"RACE DISTANCE (SET BEFORE FP1)",1108,176,446,24,13,F1Sub,TextAnchor.MiddleLeft,true);
-            HqButton("LENGTH: "+(lapMode==0?"12 LAPS":lapMode==1?"HALF GP":"FULL GP"),1108,208,446,52,()=>{lapMode=(lapMode+1)%3;Prepare(careerRace,false);},false,notStarted,16);
-            HqText(screen,"WEATHER CONDITIONS",1108,284,446,24,13,F1Sub,TextAnchor.MiddleLeft,true);
-            HqButton(rain?"WEATHER: DYNAMIC RAIN":"WEATHER: DRY RACE",1108,316,446,52,()=>{rain=!rain;Prepare(careerRace,false);},rain,notStarted,16);
-            HqText(screen,"CAR SETUP & TUNING",1108,402,446,24,13,F1Sub,TextAnchor.MiddleLeft,true);
-            HqButton("OPEN CAR SET-UP SCREEN  ›",1108,434,446,58,()=>ShowCarSetupScreen(weekendSeat,false),true,true,17,"sliders");
+            HqText(screen,"RACE DISTANCE (SET BEFORE FP1)",1108,176,446,26,15,F1Sub,TextAnchor.MiddleLeft,true);
+            HqButton("LENGTH: "+(lapMode==0?"12 LAPS":lapMode==1?"HALF GP":"FULL GP"),1108,208,446,58,()=>{lapMode=(lapMode+1)%3;Prepare(careerRace,false);},false,notStarted,18);
+            HqText(screen,"WEATHER CONDITIONS",1108,288,446,26,15,F1Sub,TextAnchor.MiddleLeft,true);
+            HqButton(rain?"WEATHER: DYNAMIC RAIN":"WEATHER: DRY RACE",1108,320,446,58,()=>{rain=!rain;Prepare(careerRace,false);},rain,notStarted,18);
+            HqText(screen,"CAR SETUP & TUNING",1108,404,446,26,15,F1Sub,TextAnchor.MiddleLeft,true);
+            HqButton("OPEN CAR SET-UP SCREEN  ›",1108,436,446,64,()=>ShowCarSetupScreen(weekendSeat,false),true,true,19,"sliders");
         }
 
         // ── BOTTOM-RIGHT WEATHER & SETTINGS BAR (EXACT IMAGE 4!) ──
-        PanelBox(screen,1194,852,384,40,new Color(.086f,.102f,.146f,.94f));
-        PanelBox(screen,1194,852,384,1,HudBorder);
-        HqText(screen,rain?"Partly Cloudy  |  Dynamic":"Clear Sky  |  0.00 mm",1208,852,300,40,14,White,TextAnchor.MiddleLeft,false);
-        var setMini=Block(screen,1522,854,54,36,F1SlateHi);
+        PanelBox(screen,1194,846,384,46,new Color(.086f,.102f,.146f,.94f));
+        PanelBox(screen,1194,846,384,1,HudBorder);
+        HqText(screen,rain?"Partly Cloudy  |  Dynamic":"Clear Sky  |  0.00 mm",1208,846,304,46,16,White,TextAnchor.MiddleLeft,false);
+        var setMini=Block(screen,1520,848,56,42,F1SlateHi);SkinRound(setMini.GetComponent<Image>());
         setMini.gameObject.AddComponent<Button>().onClick.AddListener(()=>{settingsReturn=WeekendPage;Settings();});
-        HqIcon(setMini,"gear",480,180,640,640,White);
+        ChildIcon(setMini,56,42,"gear",16,9,24,24,White);
     }
 
     // ────────────────────────────── 1:1 IMAGE 3 (TOP-LEFT): CAR SET-UP SCREEN ──────────────────────────────
@@ -322,89 +321,89 @@ public sealed partial class Pitwall {
             if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
             themedPage=true;EnsureTheme();
             screen=Rect(safe,"CAR SETUP",0,0,W,H);
-            PanelBox(screen,0,0,W,H,Ink);ThemedBackdrop();
+            ThemedBackdrop();
             root=screen;
         }
 
         // Top Bar: ←  // P1 / CAR 1   [SWITCH CAR]
-        PanelBox(root,0,0,W,74,new Color(.086f,.102f,.146f,.95f));
-        PanelBox(root,0,74,W,1,HudBorder);
-        var backBtn=Block(root,22,14,46,46,F1SlateHi);Skin(backBtn.GetComponent<Image>());
+        PanelBox(root,-360,0,W+720,78,new Color(.086f,.102f,.146f,.95f));
+        PanelBox(root,-360,78,W+720,1,HudBorder);
+        var backBtn=Block(root,20,12,56,54,F1SlateHi);SkinRound(backBtn.GetComponent<Image>());
         backBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
             if(live){ResumeCurrent();RefreshManaged();}else WeekendPage();
         });
-        HqText(backBtn,"←",0,0,W,H,24,White,TextAnchor.MiddleCenter,true);
-        HqText(root,"//",78,10,36,54,28,F1Red,TextAnchor.MiddleCenter,true);
-        HqText(root,sessionTag+" / CAR "+(weekendSeat+1)+"  ·  "+roster.slotDriver(roster.playerSlot(weekendSeat)).name.ToUpperInvariant(),118,10,640,54,23,White,TextAnchor.MiddleLeft,true);
+        ChildText(backBtn,56,54,"←",0,0,56,54,28,White,TextAnchor.MiddleCenter,true);
+        HqText(root,"//",84,10,36,58,30,F1Red,TextAnchor.MiddleCenter,true);
+        HqText(root,sessionTag+" / CAR "+(weekendSeat+1)+"  ·  "+roster.slotDriver(roster.playerSlot(weekendSeat)).name.ToUpperInvariant(),124,10,720,58,25,White,TextAnchor.MiddleLeft,true);
 
-        var swBtn=Block(root,1310,15,264,44,F1SlateHi);Skin(swBtn.GetComponent<Image>());
+        var swBtn=Block(root,1280,12,296,54,F1SlateHi);SkinRound(swBtn.GetComponent<Image>());
         swBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>{ShowCarSetupScreen(1-weekendSeat,live);});
-        HqText(swBtn,"SWITCH TO CAR "+(2-weekendSeat)+"  ⇄",0,0,W,H,15,White,TextAnchor.MiddleCenter,true);
+        ChildText(swBtn,296,54,"SWITCH TO CAR "+(2-weekendSeat)+"  ⇄",0,0,296,54,18,White,TextAnchor.MiddleCenter,true);
 
-        // ── LEFT ACCORDION COLUMN (EXACT IMAGE 3 TOP-LEFT: x=24..516, y=92..876) ──
-        PanelBox(root,24,92,492,46,new Color(.110f,.128f,.178f,.92f));
-        HqText(root,"›  Compounds",40,92,260,46,16,F1Sub,TextAnchor.MiddleLeft,false);
-        HqText(root,RaceSim.TYRES[d.compound[0]],300,92,198,46,15,White,TextAnchor.MiddleRight,true);
+        // ── LEFT ACCORDION COLUMN (EXACT IMAGE 3 TOP-LEFT: x=24..516, y=92..880) ──
+        PanelBox(root,24,90,492,46,new Color(.110f,.128f,.178f,.92f));
+        HqText(root,"›  Compounds",40,90,260,46,17,F1Sub,TextAnchor.MiddleLeft,false);
+        HqText(root,RaceSim.TYRES[d.compound[0]],300,90,198,46,17,White,TextAnchor.MiddleRight,true);
 
-        PanelBox(root,24,144,492,46,new Color(.110f,.128f,.178f,.92f));
-        HqText(root,"›  Car Parts",40,144,240,46,16,F1Sub,TextAnchor.MiddleLeft,false);
-        HqText(root,canTune?"All Car Parts Fitted":"Parc Fermé",280,144,218,46,14,F1Sub,TextAnchor.MiddleRight,false);
+        PanelBox(root,24,142,492,46,new Color(.110f,.128f,.178f,.92f));
+        HqText(root,"›  Car Parts",40,142,240,46,17,F1Sub,TextAnchor.MiddleLeft,false);
+        HqText(root,canTune?"All Car Parts Fitted":"Parc Fermé",280,142,218,46,16,F1Sub,TextAnchor.MiddleRight,false);
 
         // Expanded Car Set-Up Box with bright blue/white active header
-        PanelBox(root,22,198,496,556,F1Cyan);
-        PanelBox(root,24,200,492,552,new Color(.102f,.122f,.176f,.96f));
-        PanelBox(root,24,200,492,46,new Color(.175f,.235f,.395f,.98f));
-        HqText(root,"⌄  Car Set-Up",40,200,260,46,17,White,TextAnchor.MiddleLeft,true);
-        HqText(root,d.feedbackLaps==0?"Untested":Mathf.RoundToInt(d.confidence*100)+"% Fit",300,200,198,46,15,F1Cyan,TextAnchor.MiddleRight,true);
+        PanelBox(root,22,194,496,586,F1Cyan);
+        PanelBox(root,24,196,492,582,new Color(.102f,.122f,.176f,.96f));
+        PanelBox(root,24,196,492,48,new Color(.175f,.235f,.395f,.98f));
+        HqText(root,"⌄  Car Set-Up",40,196,260,48,19,White,TextAnchor.MiddleLeft,true);
+        HqText(root,d.feedbackLaps==0?"Untested":Mathf.RoundToInt(d.confidence*100)+"% Fit",300,196,198,48,17,F1Cyan,TextAnchor.MiddleRight,true);
 
-        HqText(root,"Adjust the car's set-up to improve your driver's satisfaction with their car. Testing on track will narrow the optimal range.",40,254,460,54,13,F1Sub,TextAnchor.UpperLeft,false);
+        HqText(root,"Adjust the car's set-up to improve your driver's satisfaction with their car.",40,248,460,46,15,F1Sub,TextAnchor.UpperLeft,false);
 
-        // 5 Compact Inline Slider Rows (EXACT IMAGE 3 TOP-LEFT!)
+        // 5 Large Touch-Friendly Inline Slider Rows (h=66 with big 78x50 -/+ buttons!)
         for(int k=0;k<5;k++){
             int part=k;
-            float ry=316+k*64;
+            float ry=298+k*70;
             bool sel=setupSelectedParam==k;
             int val=d.setup[k];
             float frac=(val+10f)/20f;
 
-            PanelBox(root,34,ry,472,56,sel?F1SelWhite:HudBorder);
-            var rowBg=Block(root,36,ry+2,468,52,sel?new Color(.165f,.215f,.345f,.98f):new Color(.128f,.148f,.206f,.95f));
+            PanelBox(root,32,ry,476,64,sel?F1SelWhite:HudBorder);
+            var rowBg=Block(root,34,ry+2,472,60,sel?new Color(.165f,.215f,.345f,.98f):new Color(.128f,.148f,.206f,.95f));
             rowBg.gameObject.AddComponent<Button>().onClick.AddListener(()=>{setupSelectedParam=part;ShowCarSetupScreen(weekendSeat,live);});
 
-            HqText(root,SetupFullNames[k],46,ry+4,196,26,14,White,TextAnchor.MiddleLeft,sel);
-            HqText(root,weekend.SetupValue(weekendSeat,k),244,ry+4,76,26,14,F1Cyan,TextAnchor.MiddleRight,true);
+            HqText(root,SetupFullNames[k],44,ry+4,200,30,16,White,TextAnchor.MiddleLeft,true);
+            HqText(root,weekend.SetupValue(weekendSeat,k),244,ry+4,80,30,16,F1Cyan,TextAnchor.MiddleRight,true);
 
-            // Clean thin white horizontal slider track + bright marker
-            float tx=48,tw=268,ty=ry+38;
-            PanelBox(root,tx,ty,tw,4,new Color(.32f,.38f,.50f,1f));
-            PanelBox(root,tx+tw*.5f-1,ty-3,2,10,F1Sub);
-            PanelBox(root,tx+tw*frac-3,ty-5,6,14,White);
+            // Clean horizontal slider track + bright marker
+            float tx=46,tw=272,ty=ry+44;
+            PanelBox(root,tx,ty,tw,5,new Color(.32f,.38f,.50f,1f));
+            PanelBox(root,tx+tw*.5f-1,ty-4,2,13,F1Sub);
+            PanelBox(root,tx+tw*frac-4,ty-6,8,17,White);
 
-            // Compact − / + steppers on right side of row
-            var bm=Block(root,336,ry+9,74,38,F1SlateHi);Skin(bm.GetComponent<Image>());
+            // Large thumb-friendly − / + steppers (78 x 50!)
+            var bm=Block(root,332,ry+7,78,50,F1SlateHi);SkinRound(bm.GetComponent<Image>());
             var btnM=bm.gameObject.AddComponent<Button>();btnM.interactable=canTune&&val>-10;
             btnM.onClick.AddListener(()=>{
                 setupSelectedParam=part;
                 if(live)weekendFlow.Active.TuneSetup(roster.playerSlot(weekendSeat),part,-1);else weekend.Tune(weekendSeat,part,-1);
                 ShowCarSetupScreen(weekendSeat,live);
             });
-            HqText(bm,"−",0,0,W,H,22,White,TextAnchor.MiddleCenter,true);
+            ChildText(bm,78,50,"−",0,0,78,50,28,White,TextAnchor.MiddleCenter,true);
 
-            var bp=Block(root,418,ry+9,74,38,F1SlateHi);Skin(bp.GetComponent<Image>());
+            var bp=Block(root,418,ry+7,78,50,F1SlateHi);SkinRound(bp.GetComponent<Image>());
             var btnP=bp.gameObject.AddComponent<Button>();btnP.interactable=canTune&&val<10;
             btnP.onClick.AddListener(()=>{
                 setupSelectedParam=part;
                 if(live)weekendFlow.Active.TuneSetup(roster.playerSlot(weekendSeat),part,1);else weekend.Tune(weekendSeat,part,1);
                 ShowCarSetupScreen(weekendSeat,live);
             });
-            HqText(bp,"+",0,0,W,H,22,White,TextAnchor.MiddleCenter,true);
+            ChildText(bp,78,50,"+",0,0,78,50,28,White,TextAnchor.MiddleCenter,true);
         }
 
         // Highest Satisfaction Set-Up + Revert button (EXACT IMAGE 3!)
-        HqText(root,"Highest Satisfaction Set-Up",40,646,320,28,15,F1Sub,TextAnchor.MiddleLeft,false);
-        HqText(root,bestSetupPct[weekendSeat]+"%",380,646,118,28,16,F1Cyan,TextAnchor.MiddleRight,true);
+        HqText(root,"Highest Satisfaction Set-Up",40,656,320,30,17,F1Sub,TextAnchor.MiddleLeft,false);
+        HqText(root,bestSetupPct[weekendSeat]+"%",380,656,118,30,18,F1Cyan,TextAnchor.MiddleRight,true);
 
-        var revBtn=Block(root,36,686,468,48,F1SlateHi);Skin(revBtn.GetComponent<Image>());
+        var revBtn=Block(root,34,696,472,56,F1SlateHi);SkinRound(revBtn.GetComponent<Image>());
         var rb=revBtn.gameObject.AddComponent<Button>();rb.interactable=canTune;
         rb.onClick.AddListener(()=>{
             for(int k=0;k<5;k++){
@@ -413,15 +412,15 @@ public sealed partial class Pitwall {
             }
             ShowCarSetupScreen(weekendSeat,live);
         });
-        HqText(revBtn,"↩  Revert to Baseline",0,0,W,H,16,White,TextAnchor.MiddleCenter,true);
+        ChildText(revBtn,472,56,"↩  Revert to Baseline",0,0,472,56,18,White,TextAnchor.MiddleCenter,true);
 
         // Collapsed lower accordion items matching Image 3
-        PanelBox(root,24,764,492,46,new Color(.110f,.128f,.178f,.92f));
-        HqText(root,"›  Run Plan",40,764,240,46,16,F1Sub,TextAnchor.MiddleLeft,false);
-        HqText(root,weekend.laps+" Laps",300,764,198,46,15,White,TextAnchor.MiddleRight,false);
+        PanelBox(root,24,786,492,46,new Color(.110f,.128f,.178f,.92f));
+        HqText(root,"›  Run Plan",40,786,240,46,17,F1Sub,TextAnchor.MiddleLeft,false);
+        HqText(root,weekend.laps+" Laps",300,786,198,46,16,White,TextAnchor.MiddleRight,false);
 
-        PanelBox(root,24,818,492,46,new Color(.110f,.128f,.178f,.92f));
-        HqText(root,"›  Driving Options",40,818,280,46,16,F1Sub,TextAnchor.MiddleLeft,false);
+        PanelBox(root,24,838,492,46,new Color(.110f,.128f,.178f,.92f));
+        HqText(root,"›  Driving Options",40,838,280,46,17,F1Sub,TextAnchor.MiddleLeft,false);
 
         // ── RIGHT SIDE TOP PANEL: DRIVER SET-UP SATISFACTION (EXACT IMAGE 3 TOP-LEFT!) ──
         PanelBox(root,538,92,1038,492,HudBorder);

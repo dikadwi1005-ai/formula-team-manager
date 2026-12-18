@@ -30,34 +30,51 @@ public sealed partial class Pitwall : MonoBehaviour {
     }catch(Exception e){Debug.LogException(e);status=e.Message;if(safe!=null){NewPage("IMPORT ERROR","Check asset preparation");Label(screen,status,60,140,1480,120,28,White);}}}
     T Load<T>(string n){var asset=Resources.Load<TextAsset>("Gridforge/"+n);if(!asset)throw new InvalidOperationException("Missing packaged data "+n);return JsonUtility.FromJson<T>(asset.text);}
     void Fit(){if(safe==null)return;var a=Screen.safeArea;var b=SafeLayout.Bounds(Screen.width,Screen.height,a.x,a.y,a.width,a.height);
-        safe.anchorMin=new Vector2(b[0],b[1]);safe.anchorMax=new Vector2(b[2],b[3]);safe.offsetMin=safe.offsetMax=Vector2.zero;
-        previousWidth=Screen.width;previousHeight=Screen.height;lastSafeArea=a;var scaler=fullRoot.GetComponentInParent<CanvasScaler>();if(scaler)scaler.scaleFactor=Mathf.Max(.1f,(b[3]-b[1])*Screen.height/H);
+        float sw=(b[2]-b[0])*Screen.width,sh=(b[3]-b[1])*Screen.height,targetAspect=W/H;
+        float left=b[0],bottom=b[1],right=b[2],top=b[3];
+        if(sh>1f&&sw/sh>targetAspect){
+            float normW=(sh*targetAspect)/Mathf.Max(1f,Screen.width);
+            float mid=(left+right)*.5f;left=mid-normW*.5f;right=mid+normW*.5f;
+        }else if(sw>1f&&sw/sh<targetAspect){
+            float normH=(sw/targetAspect)/Mathf.Max(1f,Screen.height);
+            float mid=(bottom+top)*.5f;bottom=mid-normH*.5f;top=mid+normH*.5f;
+        }
+        safe.anchorMin=new Vector2(left,bottom);safe.anchorMax=new Vector2(right,top);safe.offsetMin=safe.offsetMax=Vector2.zero;
+        previousWidth=Screen.width;previousHeight=Screen.height;lastSafeArea=a;var scaler=fullRoot.GetComponentInParent<CanvasScaler>();if(scaler)scaler.scaleFactor=Mathf.Max(.1f,(top-bottom)*Screen.height/H);
         foreach(var glass in safe.GetComponentsInChildren<MenuGlassGraphic>(true))glass.SetVerticesDirty();
     }
     RectTransform Rect(Transform parent,string name,float x,float y,float w,float h){var rt=new GameObject(name,typeof(RectTransform)).GetComponent<RectTransform>();rt.SetParent(parent,false);rt.anchorMin=new Vector2(x/W,1-(y+h)/H);rt.anchorMax=new Vector2((x+w)/W,1-y/H);rt.offsetMin=rt.offsetMax=Vector2.zero;return rt;}
-    // All layout coordinates are normalized against the safe-area canvas, including nested controls via a virtual 1600x900 child space.
+    // All layout coordinates are normalized against the true 16:9 safe-area canvas (1:1 square pixels on every screen).
     RectTransform Block(Transform p,float x,float y,float w,float h,Color c){var rt=Rect(p,"Panel",x,y,w,h);var im=rt.gameObject.AddComponent<Image>();im.color=c;if(c==Panel||c==Panel2)Skin(im);return rt;}
     Text Label(Transform p,string value,float x,float y,float w,float h,int size,Color c,TextAnchor align=TextAnchor.MiddleLeft){var rt=Rect(p,"Text",x,y,w,h);var t=rt.gameObject.AddComponent<Text>();t.font=themedPage&&menuFont?menuFont:font;t.text=value;t.fontSize=size;t.color=c;t.alignment=align;t.verticalOverflow=VerticalWrapMode.Truncate;t.horizontalOverflow=HorizontalWrapMode.Wrap;t.raycastTarget=false;return t;}
-    Button Btn(Transform p,string value,float x,float y,float w,float h,Action action,bool active=false){var rt=Block(p,x,y,w,h,active?Accent:Panel2);var im=rt.GetComponent<Image>();SkinChamfer(im);var btn=rt.gameObject.AddComponent<Button>();var colors=btn.colors;colors.highlightedColor=active?new Color(1.12f,.24f,.18f):new Color(1.22f,1.26f,1.35f);colors.pressedColor=active?new Color(.70f,.02f,0):new Color(.74f,.78f,.86f);btn.colors=colors;btn.targetGraphic=im;var lbl=Label(rt,value,40,0,1520,900,22,White,TextAnchor.MiddleCenter);if(menuBold)lbl.font=menuBold;btn.onClick.AddListener(()=>action());return btn;}
+    Button Btn(Transform p,string value,float x,float y,float w,float h,Action action,bool active=false){var rt=Block(p,x,y,w,h,active?Accent:Panel2);var im=rt.GetComponent<Image>();SkinChamfer(im);var btn=rt.gameObject.AddComponent<Button>();var colors=btn.colors;colors.highlightedColor=active?new Color(1.12f,.24f,.18f):new Color(1.22f,1.26f,1.35f);colors.pressedColor=active?new Color(.70f,.02f,0):new Color(.74f,.78f,.86f);btn.colors=colors;btn.targetGraphic=im;var lbl=Label(rt,value,40,0,1520,900,24,White,TextAnchor.MiddleCenter);if(menuBold)lbl.font=menuBold;btn.onClick.AddListener(()=>action());return btn;}
     void NewPage(string name,string sub,bool racePage=false){
         ClearPauseOverlay();CloseMainMenu();if(name!="WEEKEND PREPARATION")EndGaragePreview();
         if(fullBackdrop)fullBackdrop.SetActive(!racePage);if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
         themedPage=true;EnsureTheme();
         screen=Rect(safe,name,0,0,W,H);
-        if(!racePage){Block(screen,0,0,W,H,Ink);ThemedBackdrop();}
+        if(!racePage){ThemedBackdrop();}
         if(racePage)return;
-        Block(screen,0,0,W,78,F1TopBar).GetComponent<Image>().raycastTarget=false;
-        Block(screen,0,78,W,2,F1Border).GetComponent<Image>().raycastTarget=false;
-        Block(screen,0,0,7,78,F1Red).GetComponent<Image>().raycastTarget=false;Block(screen,7,0,340,3,F1Red).GetComponent<Image>().raycastTarget=false;
-        var h=Label(screen,name,26,6,860,66,27,White);if(menuBold)h.font=menuBold;
-        Label(screen,sub,890,6,686,66,18,F1Teal,TextAnchor.MiddleRight);
+        Block(screen,-320,0,W+640,80,F1TopBar).GetComponent<Image>().raycastTarget=false;
+        Block(screen,-320,80,W+640,2,F1Border).GetComponent<Image>().raycastTarget=false;
+        Block(screen,0,0,7,80,F1Red).GetComponent<Image>().raycastTarget=false;Block(screen,7,0,340,3,F1Red).GetComponent<Image>().raycastTarget=false;
+        var h=Label(screen,name,26,6,860,68,28,White);if(menuBold)h.font=menuBold;
+        Label(screen,sub,890,6,686,68,19,F1Teal,TextAnchor.MiddleRight);
     }
     void ChooseTeam(int id){team=id;roster=id==11?standard.withCustom(custom):standard.standard(id);PlayerPrefs.SetInt("team",id);PlayerPrefs.Save();saveLocked=false;try{career=SaveFile.Load(roster,calendar.venues.Length);status=SaveFile.RecoveredBackup?"CAREER RECOVERED FROM BACKUP — latest save was unreadable":"";}catch(Exception e){career=new Career(roster,calendar.venues.Length);saveLocked=true;status="SAVE LOCKED — original retained: "+e.Message;}venue=Mathf.Min(career.round,calendar.venues.Length-1);}
     void Save(){if(saveLocked)return;try{SaveFile.Save(career);}catch(Exception e){saveLocked=true;status="Could not write save; original retained: "+e.Message;}}
     void HQ(){onlineScreenOpen=false;RestoreOfflineRosterIfNeeded();RenderHqHome();}
     void Teams(){NewPage("DRIVER & TEAM SELECT","2026 OPENING ROSTER");for(int i=0;i<11;i++){int id=i;var t=rosterData.teams[i];float x=24+(i%3)*520,y=102+(i/3)*156;var b=Btn(screen,t.name.ToUpperInvariant()+"\n"+t.drivers[0].name+"  /  "+t.drivers[1].name,x,y,496,138,()=>{ChooseTeam(id);HQ();},team==i);Block(screen,x+2,y+2,8,134,TeamTint(t.color)).GetComponent<Image>().raycastTarget=false;}
         Btn(screen,custom==null?"＋ CREATE TEAM 12":"CUSTOM  /  "+custom.name.ToUpperInvariant(),1064,570,496,138,()=>{if(custom==null)Creator();else{ChooseTeam(11);HQ();}},team==11);Btn(screen,"BACK",24,804,300,72,HQ);}
-    InputField Entry(string prompt,string initial,float y,float x,float w){Label(screen,prompt,x,y,w,30,18,F1Sub);var rect=Block(screen,x,y+32,w,58,Panel2);Skin(rect.GetComponent<Image>());var input=rect.gameObject.AddComponent<InputField>();input.textComponent=Label(rect,initial,35,0,1530,900,23,White);input.text=initial;return input;}
+    InputField Entry(string prompt,string initial,float y,float x,float w){
+        Label(screen,prompt,x,y,w,30,19,F1Sub);
+        var border=Block(screen,x,y+32,w,68,new Color(.34f,.44f,.60f,.90f));SkinRound(border.GetComponent<Image>());border.GetComponent<Image>().raycastTarget=false;
+        var rect=Block(screen,x+2,y+34,w-4,64,new Color(.088f,.116f,.178f,1f));SkinRound(rect.GetComponent<Image>());
+        var input=rect.gameObject.AddComponent<InputField>();
+        var txt=ChildText(rect,w-4,64,initial,18,0,w-40,64,26,White,TextAnchor.MiddleLeft,true);
+        input.textComponent=txt;input.text=initial;
+        return input;
+    }
     void Creator(){NewPage("CREATE YOUR TEAM","24-CAR CAREER");HqCard(36,96,1528,620,"CONSTRUCTOR IDENTITY & DRIVER LINEUP",F1Red,"12TH TEAM");var n=Entry("Team name","Apex GP",154,64,700);var code=Entry("Team code","APX",256,64,700);var color=Entry("Paint hex","30B49A",358,64,700);var d1=Entry("Driver 1","A. Morgan",154,830,480);var num1=Entry("Number","2",154,1336,200);var d2=Entry("Driver 2","R. Silva",256,830,480);var num2=Entry("Number","4",256,1336,200);var error=Label(screen,"",64,495,1470,85,22,new Color(1,.55f,.4f));
         Btn(screen,"CREATE CAREER  ›",830,610,706,82,()=>{try{var t=SeasonRoster.createCustom(tuning,n.text,code.text,color.text,d1.text,int.Parse(num1.text),d2.text,int.Parse(num2.text));standard.withCustom(t);SaveFile.SaveCustom(t);custom=t;ChooseTeam(11);Save();HQ();}catch(Exception e){error.text=e.Message;}},true);Btn(screen,"BACK",64,610,700,82,creatorReturn??(Action)Teams);}
     void Prepare(bool careerMode,bool resetWeather=true){EndGaragePreview();DestroySessionWorld();careerRace=careerMode;track=new Track(calendar.venues[venue].key,Load<VenueData>("Tracks/"+calendar.venues[venue].key),tuning.bahrainLine);if(resetWeather)rain=track.key!="bahrain";int laps=lapMode==0?12:lapMode==1?Math.Max(12,track.laps/2):track.laps;weekend=new Weekend(track,laps,rain,roster);
@@ -112,16 +129,16 @@ public sealed partial class Pitwall : MonoBehaviour {
     void ManagedSessionPage(){
         var a=weekendFlow.Active;managedSpeed=1;managedAccum=managedRefresh=0;managedPage=0;
         NewPage(WeekendFlow.Names[a.index]+"  /  PITWALL",track.name,true);ResetCompactHud(sessionWorld);
-        sessionTower=BuildTower(14,14,BroadcastHudLayout.TowerWidth,WeekendFlow.Names[a.index],row=>{var ids=a.Ranked();int rank=row;if(rank<ids.Length){managedFocus=ids[rank];if(ids[rank]==roster.playerSlot(0))hudFocusSeat=0;else if(ids[rank]==roster.playerSlot(1))hudFocusSeat=1;UpdateManagedWorld();RefreshDriverCardHighlights();}},null,out sessionTowerFooter,out sessionTowerTitle);
+        sessionTower=BuildTower(10,10,BroadcastHudLayout.TowerWidth,WeekendFlow.Names[a.index],row=>{var ids=a.Ranked();int rank=row;if(rank<ids.Length){managedFocus=ids[rank];if(ids[rank]==roster.playerSlot(0))hudFocusSeat=0;else if(ids[rank]==roster.playerSlot(1))hudFocusSeat=1;UpdateManagedWorld();RefreshDriverCardHighlights();}},null,out sessionTowerFooter,out sessionTowerTitle);
         managedClock=sessionTowerLapText;
-        var map=Rect(screen,"Floating Session Map",1308,304,274,212);compactMapRoot=map.gameObject;
+        var map=Rect(screen,"Floating Session Map",1252,370,332,274);compactMapRoot=map.gameObject;
         managedMap=map.gameObject.AddComponent<SessionTrackGraphic>();managedMap.raycastTarget=false;managedMap.Bind(a);
         BuildRadio();CompactControls(sessionWorld,()=>managedSpeed,rate=>{managedSpeed=rate;RefreshManaged();},new[]{0,1,4,16,64},false);
         managedDrivers=new Text[2];managedTyre=new Text[2];managedProgram=new Text[2];managedPace=new Text[2];
         managedRelease=new Button[2];managedBox=new Button[2];managedTyreBtn=new Button[2];managedProgramBtn=new Button[2];managedPaceBtn=new Button[2];managedSetupBtn=new Button[2];
         for(int i=0;i<2;i++){
-            int iCaptured=i;int id=roster.playerSlot(i);float x=i==0?16:1080;Color tCol=TeamTint(roster.slotTeam(id/2).color);
-            var p=Block(screen,x,476,504,224,HudCardBg);SkinRound(p.GetComponent<Image>());managementPanels[i]=p.gameObject;
+            int iCaptured=i;int id=roster.playerSlot(i);float x=i==0?10:1000;Color tCol=TeamTint(roster.slotTeam(id/2).color);
+            var p=Block(screen,x,422,590,228,HudCardBg);SkinRound(p.GetComponent<Image>());managementPanels[i]=p.gameObject;
             Block(p,8,4,W-16,18,tCol).GetComponent<Image>().raycastTarget=false;
             managedDrivers[i]=TimingText(p,"",46,34,1518,240,17,White);
             managedTyreBtn[i]=HudButton(p,"TYRE",42,290,372,240,()=>OpenSessionCommand(iCaptured,0),false,15);

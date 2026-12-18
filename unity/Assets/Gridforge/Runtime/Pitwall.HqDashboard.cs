@@ -97,63 +97,63 @@ public sealed partial class Pitwall {
         var teamColor=TeamTint(selected.color);
         var ev=calendar.venues[Mathf.Clamp(venue,0,calendar.venues.Length-1)];
 
-        // Subtle F1M24 top-left team ambient glow stripe
-        HqLine(0,0,W,76,F1TopBar);
-        HqLine(0,76,W,2,F1Border);
-        HqLine(0,0,8,76,teamColor);
+        // Subtle F1M24 top-left team ambient glow stripe (full-bleed edge-to-edge on ultrawide phones)
+        HqLine(-360,0,W+720,78,F1TopBar);
+        HqLine(-360,78,W+720,2,F1Border);
+        HqLine(0,0,8,78,teamColor);
         HqLine(8,0,360,3,teamColor);
 
         // Team crest + name + championship badge
-        HqLine(18,12,56,52,new Color(teamColor.r*.28f,teamColor.g*.28f,teamColor.b*.28f,.96f));
+        HqLine(18,12,56,54,new Color(teamColor.r*.28f,teamColor.g*.28f,teamColor.b*.28f,.96f));
         HqLine(18,12,56,4,teamColor);
-        HqText(screen,selected.code,18,14,56,48,18,White,TextAnchor.MiddleCenter,true,true);
-        HqText(screen,selected.name.ToUpperInvariant(),84,8,292,34,23,White,TextAnchor.MiddleLeft,true,true);
-        HqText(screen,"P"+career.constructorRank(team)+"  ·  "+career.constructorPoints(team)+" PTS  ·  "+pageTitle,84,42,300,26,15,F1Sub,TextAnchor.MiddleLeft,true);
+        HqText(screen,selected.code,18,14,56,50,20,White,TextAnchor.MiddleCenter,true);
+        HqText(screen,selected.name.ToUpperInvariant(),84,8,292,36,24,White,TextAnchor.MiddleLeft,true);
+        HqText(screen,"P"+career.constructorRank(team)+"  ·  "+career.constructorPoints(team)+" PTS  ·  "+pageTitle,84,44,300,26,16,F1Sub,TextAnchor.MiddleLeft,true);
 
         // Balance KPI
-        HqLine(390,14,1,48,F1Divider);
-        HqText(screen,"BALANCE",404,8,150,22,13,F1Sub,TextAnchor.MiddleLeft,true);
-        HqText(screen,"$"+career.balance.ToString("0.0")+"M",404,29,164,38,27,F1Teal,TextAnchor.MiddleLeft,true,true);
+        HqLine(390,14,1,50,F1Divider);
+        HqText(screen,"BALANCE",404,8,150,22,15,F1Sub,TextAnchor.MiddleLeft,true);
+        HqText(screen,"$"+career.balance.ToString("0.0")+"M",404,30,164,38,28,F1Teal,TextAnchor.MiddleLeft,true);
 
         // Cost Cap KPI + live progress bar
-        HqLine(572,14,1,48,F1Divider);
-        HqText(screen,"COST CAP",586,8,194,20,13,F1Sub,TextAnchor.MiddleLeft,true);
-        HqText(screen,"$"+career.spent.ToString("0.0")+"M / 95M",586,27,194,28,19,career.spent>80?F1Amber:White,TextAnchor.MiddleLeft,true,true);
-        HqBar(586,58,184,6,(float)(career.spent/95.0),career.spent>80?F1Amber:F1Green);
+        HqLine(572,14,1,50,F1Divider);
+        HqText(screen,"COST CAP",586,8,194,22,15,F1Sub,TextAnchor.MiddleLeft,true);
+        HqText(screen,"$"+career.spent.ToString("0.0")+"M / 95M",586,28,194,28,20,career.spent>80?F1Amber:White,TextAnchor.MiddleLeft,true);
+        HqBar(586,60,184,6,(float)(career.spent/95.0),career.spent>80?F1Amber:F1Green);
 
         // Mentality / Board KPI (authentic F1 Manager 24 header indicator)
         int avgMorale=(career.morale[0]+career.morale[1])/2;
-        HqLine(790,14,1,48,F1Divider);
-        HqText(screen,"MENTALITY",804,8,176,20,13,F1Sub,TextAnchor.MiddleLeft,true);
-        HqText(screen,MoraleLabel(avgMorale)+" "+avgMorale+"%",804,29,182,34,17,MoraleColor(avgMorale),TextAnchor.MiddleLeft,true,true);
+        HqLine(790,14,1,50,F1Divider);
+        HqText(screen,"MENTALITY",804,8,176,22,15,F1Sub,TextAnchor.MiddleLeft,true);
+        HqText(screen,MoraleLabel(avgMorale)+" "+avgMorale+"%",804,30,182,34,18,MoraleColor(avgMorale),TextAnchor.MiddleLeft,true);
 
         // Next GP KPI
-        HqLine(994,14,1,48,F1Divider);
-        HqText(screen,"R"+(career.seasonComplete()?calendar.venues.Length:career.round+1).ToString("00")+"/"+calendar.venues.Length+"  ·  "+career.year,1008,8,196,20,13,F1Sub,TextAnchor.MiddleLeft,true);
-        HqText(screen,ev.country.ToUpperInvariant()+" GP",1008,29,198,36,22,White,TextAnchor.MiddleLeft,true,true);
+        HqLine(994,14,1,50,F1Divider);
+        HqText(screen,"R"+(career.seasonComplete()?calendar.venues.Length:career.round+1).ToString("00")+"/"+calendar.venues.Length+"  ·  "+career.year,1008,8,196,22,15,F1Sub,TextAnchor.MiddleLeft,true);
+        HqText(screen,ev.country.ToUpperInvariant()+" GP",1008,30,198,36,23,White,TextAnchor.MiddleLeft,true);
 
         // F1M24 signature Red CONTINUE button (top-right)
         string ctaLabel=career.seasonComplete()?"NEXT SEASON":"CONTINUE";
-        HqButton(ctaLabel,1214,10,236,56,()=>{
+        HqButton(ctaLabel,1214,10,236,58,()=>{
             if(career.seasonComplete()){if(career.nextSeason())Save();venue=0;HQ();return;}
             venue=career.round;Prepare(true);
-        },true,true,21,"play");
+        },true,true,22,"play");
 
         // Manager Profile icon button (top-right)
-        var profBg=Block(screen,1460,10,56,56,F1CardHi);SkinChamfer(profBg.GetComponent<Image>());
+        var profBg=Block(screen,1460,10,58,58,F1CardHi);SkinChamfer(profBg.GetComponent<Image>());
         var profBtn=profBg.gameObject.AddComponent<Button>();profBtn.targetGraphic=profBg.GetComponent<Image>();
         profBtn.onClick.AddListener(()=>{profileReturn=HQ;OpenProfile();});
-        HqIcon(screen,"user",1474,24,28,28,TeamTint(ManagerHelmetHex()));
+        HqIcon(screen,"user",1475,25,28,28,TeamTint(ManagerHelmetHex()));
 
         // Settings gear icon button (far top-right)
-        var gearBg=Block(screen,1526,10,56,56,F1CardHi);SkinChamfer(gearBg.GetComponent<Image>());
+        var gearBg=Block(screen,1526,10,58,58,F1CardHi);SkinChamfer(gearBg.GetComponent<Image>());
         var gearBtn=gearBg.gameObject.AddComponent<Button>();gearBtn.targetGraphic=gearBg.GetComponent<Image>();
         gearBtn.onClick.AddListener(()=>{settingsReturn=HQ;Settings();});
-        HqIcon(screen,"gear",1540,24,28,28,White);
+        HqIcon(screen,"gear",1541,25,28,28,White);
 
         // ── LEFT NAVIGATION SIDEBAR (1:1 F1M24 9-Tab Rail) ──
-        HqLine(0,78,236,H-78,F1Rail);
-        HqLine(236,78,1,H-78,F1Border);
+        HqLine(-360,80,596,H-80,F1Rail);
+        HqLine(236,80,1,H-80,F1Border);
 
         string[] navIds={"HOME","INBOX","CARS","DRIVERS","STAFF","FINANCE","CALENDAR","STANDINGS","ONLINE"};
         string[] navLabels={"HOME","INBOX","CARS","DRIVERS","FACILITIES","FINANCES","CALENDAR","STANDINGS","ONLINE"};

@@ -90,15 +90,13 @@ public sealed class MenuCinematic : MonoBehaviour {
     void LateUpdate(){
         if(camera==null)return;clock+=Math.Min(Time.unscaledDeltaTime,.1f);Pose(clock);
         if(!heroPhoto||!composite||!SceneTexture)return;
-        // Keep the approved full-bleed garage composition as the primary shot. Alternate
-        // with real moving model shots, fading instead of abrupt cuts. This is not actor video.
-        float cycle=clock%32;float blend=0;
-        if(Ready&&cycle>=20&&cycle<=30)blend=Mathf.Min(Mathf.Clamp01((cycle-20)/1.4f),Mathf.Clamp01((30-cycle)/1.4f));
-        float phase=.5f-.5f*Mathf.Cos(clock*.20f);float zoom=1.015f+.034f*phase;
+        // Always showcase the high-resolution F1 Manager 24 studio backdrop with smooth, aspect-correct slow parallax.
+        float blend=0f;
+        float phase=.5f-.5f*Mathf.Cos(clock*.18f);float zoom=1.012f+.028f*phase;
         float width=1/zoom,height=width;
         float photoAspect=(float)heroPhoto.width/heroPhoto.height,targetAspect=(float)SceneTexture.width/SceneTexture.height;
         if(targetAspect>photoAspect)height*=photoAspect/targetAspect;else width*=targetAspect/photoAspect;
-        float x=(1-width)*(.36f+.25f*phase),y=(1-height)*.5f;
+        float x=(1-width)*(.40f+.20f*phase),y=(1-height)*.5f;
         composite.SetVector("_Crop",new Vector4(width,height,x,y));composite.SetFloat("_Mix",blend);
         Graphics.Blit(heroPhoto,SceneTexture,composite);
     }

@@ -149,113 +149,113 @@ public sealed partial class Pitwall {
             if(source){menuGlass=new Material(source);menuGlass.SetTexture("_SceneTex",menuFilm.SceneTexture);}
         }catch(Exception e){Debug.LogException(e);if(menuFilm){menuFilm.gameObject.SetActive(false);Destroy(menuFilm.gameObject);menuFilm=null;}menuVideo.texture=photo;}
 
-        // Smooth F1 Manager 24 cinematic gradient scrims (leaves 3D garage brightly showcased on right!)
-        var leftGrad=Rect(screen,"Left gradient scrim",0,0,1040,H).gameObject.AddComponent<Image>();
-        leftGrad.sprite=f1GradLeftSprite;leftGrad.color=new Color(.028f,.038f,.064f,.88f);leftGrad.raycastTarget=false;
-        var botGrad=Rect(screen,"Bottom gradient scrim",0,740,W,160).gameObject.AddComponent<Image>();
-        botGrad.sprite=f1GradTopSprite;botGrad.color=new Color(.025f,.034f,.058f,.92f);botGrad.raycastTarget=false;
+        // Smooth F1 Manager 24 left-only gradient scrim (keeps the new F1 studio car on the right crystal clear!)
+        var leftGrad=Rect(screen,"Left gradient scrim",-360,0,1260,H).gameObject.AddComponent<Image>();
+        leftGrad.sprite=f1GradLeftSprite;leftGrad.color=new Color(.024f,.034f,.058f,.84f);leftGrad.raycastTarget=false;
+        var botGrad=Rect(screen,"Bottom gradient scrim",-360,760,W+720,140).gameObject.AddComponent<Image>();
+        botGrad.sprite=f1GradTopSprite;botGrad.color=new Color(.022f,.030f,.052f,.90f);botGrad.raycastTarget=false;
 
-        // ── TOP SLEEK F1 MANAGER 24 BROADCAST BAR (y=0..76) ──
-        MenuLine(0,0,W,76,new Color(.043f,.056f,.090f,.90f));
-        MenuLine(0,76,W,1,new Color(.26f,.33f,.46f,.55f));
-        MenuLine(0,0,7,76,F1Red);
+        // ── TOP SLEEK F1 MANAGER 24 BROADCAST BAR (y=0..84, full-bleed edge-to-edge) ──
+        MenuLine(-360,0,W+720,84,new Color(.043f,.056f,.090f,.92f));
+        MenuLine(-360,84,W+720,1.5f,new Color(.30f,.38f,.52f,.60f));
+        MenuLine(0,0,7,84,F1Red);
 
         // Brand Lockup
-        MenuIcon(screen,"brand",24,18,62,38,White);
-        var brandRect=Rect(screen,"Original Gridforge wordmark",94,18,286,36);
+        MenuIcon(screen,"brand",22,20,66,42,White);
+        var brandRect=Rect(screen,"Original Gridforge wordmark",98,22,292,38);
         var brandImage=brandRect.gameObject.AddComponent<RawImage>();
         brandImage.texture=Resources.Load<Texture2D>("Gridforge/title-wordmark-069");brandImage.raycastTarget=false;
-        var mgrBadge=Block(screen,392,22,126,30,F1Red);SkinChamfer(mgrBadge.GetComponent<Image>());mgrBadge.GetComponent<Image>().raycastTarget=false;
-        MenuText(screen,"MANAGER 26",392,22,126,30,15,White,TextAnchor.MiddleCenter,true);
+        var mgrBadge=Block(screen,402,24,148,36,F1Red);SkinRound(mgrBadge.GetComponent<Image>());mgrBadge.GetComponent<Image>().raycastTarget=false;
+        MenuText(screen,"MANAGER 26",402,24,148,36,18,White,TextAnchor.MiddleCenter,true);
 
-        // Top-Right Manager Profile Pill + Updates + Settings (Clean F1M24 header, no redundant Credits clutter)
+        // Top-Right Manager Profile Pill + Updates + Settings (Large 60px mobile touch targets!)
         Color hCol=TeamTint(ManagerHelmetHex());
-        var profPill=GlassPanel("Profile pill",926,12,314,52,()=>{profileReturn=MainMenu;OpenProfile();},true);
-        MenuLine(926,12,6,52,hCol);
-        MenuIcon(screen,"user",942,24,26,26,hCol);
-        MenuText(screen,ManagerName().ToUpperInvariant(),976,14,204,26,16,White,TextAnchor.MiddleLeft,true);
-        MenuText(screen,ManagerNat()+"  ·  "+ManagerRankTitle(),976,38,214,20,12,F1Teal,TextAnchor.MiddleLeft,true);
-        MenuIcon(screen,"shield",1206,25,22,22,F1Green);
+        GlassPanel("Profile pill",890,12,334,60,()=>{profileReturn=MainMenu;OpenProfile();},true);
+        MenuLine(890,12,6,60,hCol);
+        MenuIcon(screen,"user",908,26,28,28,hCol);
+        MenuText(screen,ManagerName().ToUpperInvariant(),944,14,234,30,19,White,TextAnchor.MiddleLeft,true);
+        MenuText(screen,ManagerNat()+"  ·  "+ManagerRankTitle(),944,44,234,22,15,F1Teal,TextAnchor.MiddleLeft,true);
+        MenuIcon(screen,"shield",1186,27,24,24,F1Green);
 
-        var updBtn=GlassPanel("Updates pill",1254,12,156,52,()=>{settingsReturn=MainMenu;UpdateSettings();},true);
-        MenuLine(1254,12,146,3,F1Teal);
-        MenuIcon(screen,"info",1268,25,24,24,F1Teal);
-        MenuText(screen,"UPDATES",1300,12,102,52,16,White,TextAnchor.MiddleLeft,true);
+        GlassPanel("Updates pill",1238,12,166,60,()=>{settingsReturn=MainMenu;UpdateSettings();},true);
+        MenuLine(1238,12,156,3,F1Teal);
+        MenuIcon(screen,"info",1252,27,26,26,F1Teal);
+        MenuText(screen,"UPDATES",1286,12,110,60,18,White,TextAnchor.MiddleLeft,true);
 
-        var setBtn=GlassPanel("Settings pill",1424,12,152,52,()=>{settingsReturn=MainMenu;Settings();},true);
-        MenuIcon(screen,"gear",1438,25,24,24,White);
-        MenuText(screen,"SETTINGS",1468,12,100,52,16,White,TextAnchor.MiddleLeft,true);
+        GlassPanel("Settings pill",1416,12,164,60,()=>{settingsReturn=MainMenu;Settings();},true);
+        MenuIcon(screen,"gear",1430,27,26,26,White);
+        MenuText(screen,"SETTINGS",1464,12,108,60,18,White,TextAnchor.MiddleLeft,true);
 
-        // ── FLOATING TOP-RIGHT NEXT GRAND PRIX CARD (compact, leaves 3D car showcase clean!) ──
+        // ── FLOATING TOP-RIGHT NEXT GRAND PRIX CARD (compact, leaves F1 studio car unobstructed!) ──
         var ev=calendar.venues[Mathf.Clamp(career.round,0,calendar.venues.Length-1)];
-        GlassPanel("Next event",1180,96,396,110);
-        MenuLine(1182,96,392,3,F1Red);
-        var eventMap=Rect(screen,"Next event circuit",1194,112,94,78);
+        GlassPanel("Next event",1140,100,440,124);
+        MenuLine(1142,100,436,4,F1Red);
+        var eventMap=Rect(screen,"Next event circuit",1154,116,108,92);
         var map=eventMap.gameObject.AddComponent<TitleCircuitGraphic>();map.color=F1Teal;map.raycastTarget=false;
         var venueData=Load<VenueData>("Tracks/"+ev.key);map.Bind(venueData.path);
-        MenuLine(1298,112,1,78,F1Divider);
-        MenuText(screen,"NEXT GP  ·  ROUND "+(career.seasonComplete()?calendar.venues.Length:career.round+1).ToString("00")+"/"+calendar.venues.Length,1312,104,252,22,13,F1Red,TextAnchor.MiddleLeft,true,true);
-        MenuText(screen,ev.country.ToUpperInvariant(),1312,128,252,36,28,White,TextAnchor.MiddleLeft,true,true);
-        MenuText(screen,ev.name.ToUpperInvariant(),1312,166,252,24,13,F1Sub,TextAnchor.MiddleLeft,true);
+        MenuLine(1274,116,1,92,F1Divider);
+        MenuText(screen,"NEXT GP  ·  R"+(career.seasonComplete()?calendar.venues.Length:career.round+1).ToString("00")+"/"+calendar.venues.Length,1288,108,280,26,16,F1Red,TextAnchor.MiddleLeft,true);
+        MenuText(screen,ev.country.ToUpperInvariant(),1288,136,280,44,32,White,TextAnchor.MiddleLeft,true);
+        MenuText(screen,ev.name.ToUpperInvariant(),1288,182,280,28,16,F1Sub,TextAnchor.MiddleLeft,true);
 
-        // ── LEFT F1 MANAGER 24 VERTICAL MENU BENTO (x=42..834) ──
+        // ── LEFT F1 MANAGER 24 VERTICAL MENU BENTO (x=34..860 — large thumb-friendly cards!) ──
         bool savedWeekend=CheckpointFile.Exists(team);
         bool has=(SaveFile.HasCareer(selected)||savedWeekend)&&!saveLocked;
 
-        // 1. HERO CONTINUE CAREER CARD
-        var resume=GlassPanel("CONTINUE CAREER",42,104,792,146,()=>{if(savedWeekend)ResumeCheckpoint();else HQ();},true).GetComponent<Button>();
+        // 1. HERO CONTINUE CAREER CARD (826 x 154)
+        var resume=GlassPanel("CONTINUE CAREER",34,104,826,154,()=>{if(savedWeekend)ResumeCheckpoint();else HQ();},true).GetComponent<Button>();
         resume.interactable=has;
-        MenuLine(44,104,778,4,F1Red);
-        MenuLine(42,106,9,134,has?teamCol:F1Border);
-        var crestBox=Block(screen,68,132,86,88,has?new Color(teamCol.r*.26f,teamCol.g*.26f,teamCol.b*.26f,.95f):F1CardSub);
-        SkinChamfer(crestBox.GetComponent<Image>());crestBox.GetComponent<Image>().raycastTarget=false;
-        MenuLine(68,132,76,4,has?teamCol:F1Border);
-        MenuText(screen,has?selected.code:"F1",68,136,86,80,26,White,TextAnchor.MiddleCenter,true,true);
-        MenuLine(170,132,1,88,F1Divider);
-        MenuText(screen,savedWeekend?"RESUME RACE WEEKEND":"CONTINUE CAREER",190,122,530,52,38,White,TextAnchor.MiddleLeft,true,true);
+        MenuLine(36,104,812,4,F1Red);
+        MenuLine(34,106,9,142,has?teamCol:F1Border);
+        var crestBox=Block(screen,60,132,94,96,has?new Color(teamCol.r*.28f,teamCol.g*.28f,teamCol.b*.28f,.96f):F1CardSub);
+        SkinRound(crestBox.GetComponent<Image>());crestBox.GetComponent<Image>().raycastTarget=false;
+        MenuLine(60,132,94,4,has?teamCol:F1Border);
+        MenuText(screen,has?selected.code:"F1",60,136,94,88,30,White,TextAnchor.MiddleCenter,true);
+        MenuLine(170,132,1,96,F1Divider);
+        MenuText(screen,savedWeekend?"RESUME RACE WEEKEND":"CONTINUE CAREER",190,122,550,56,42,White,TextAnchor.MiddleLeft,true);
         string heroSub=has
-            ?(selected.name.ToUpperInvariant()+"   ·   P"+career.constructorRank(team)+"   ·   $"+career.balance.ToString("0.0")+"M   ·   R"+(career.round+1))
-            :"NO SAVED CAREER  ·  SELECT NEW CAREER BELOW";
-        MenuText(screen,heroSub,190,180,530,36,18,has?F1Teal:F1Sub,TextAnchor.MiddleLeft,true);
-        var ctaBlock=Block(screen,744,104,90,146,has?F1Red:new Color(.14f,.18f,.26f,.72f));
+            ?(selected.name.ToUpperInvariant()+"  ·  P"+career.constructorRank(team)+"  ·  $"+career.balance.ToString("0.0")+"M  ·  R"+(career.round+1))
+            :"NO SAVED CAREER  ·  START NEW CAREER BELOW";
+        MenuText(screen,heroSub,190,184,554,38,20,has?F1Teal:F1Sub,TextAnchor.MiddleLeft,true);
+        var ctaBlock=Block(screen,762,104,98,154,has?F1Red:new Color(.14f,.18f,.26f,.72f));
         SkinChamfer(ctaBlock.GetComponent<Image>());ctaBlock.GetComponent<Image>().raycastTarget=false;
-        MenuIcon(screen,"play",774,160,32,32,White);
+        MenuIcon(screen,"play",795,164,34,34,White);
 
-        // 2. NEW CAREER / LOAD CAREER
-        GlassAction("NEW CAREER","START 2026 CHAMPIONSHIP","plus",42,266,388,88,()=>CareerPicker(true));
-        GlassAction("LOAD CAREER","OPEN SAVED TEAM HQ","folder",446,266,388,88,()=>CareerPicker(false));
+        // 2. NEW CAREER / LOAD CAREER (405 x 94 each!)
+        GlassAction("NEW CAREER","START 2026 CHAMPIONSHIP","plus",34,272,405,94,()=>CareerPicker(true));
+        GlassAction("LOAD CAREER","OPEN SAVED TEAM HQ","folder",455,272,405,94,()=>CareerPicker(false));
 
-        // 3. CREATE A TEAM & QUICK RACE PHOTO SHOWCASE TILES
-        menuTeamTile=GlassTile(custom==null?"CREATE A TEAM":"YOUR TEAM",custom==null?"12TH TEAM ON THE GRID":"CUSTOM CONSTRUCTOR · "+custom.code,F1Red,"wrench",42,370,388,242,()=>{
+        // 3. CREATE A TEAM & QUICK RACE PHOTO SHOWCASE TILES (405 x 244 each!)
+        menuTeamTile=GlassTile(custom==null?"CREATE A TEAM":"YOUR TEAM",custom==null?"12TH TEAM ON THE GRID":"CUSTOM CONSTRUCTOR · "+custom.code,F1Red,"wrench",34,380,405,244,()=>{
             if(custom!=null){ChooseTeam(11);HQ();}else{creatorReturn=MainMenu;Creator();}
         });
-        menuRaceTile=GlassTile("QUICK RACE","RACE REPLAY · 24 CIRCUITS",F1Teal,"flag",446,370,388,242,()=>{venueReturn=MainMenu;Venues();});
+        menuRaceTile=GlassTile("QUICK RACE","RACE REPLAY · 24 CIRCUITS",F1Teal,"flag",455,380,405,244,()=>{venueReturn=MainMenu;Venues();});
         RefreshMenuTiles();
         if(!menuFilm){
             menuTeamTile.texture=Resources.Load<Texture2D>("Gridforge/title-team-069");menuTeamTile.enabled=menuTeamTile.texture;
             menuRaceTile.texture=Resources.Load<Texture2D>("Gridforge/title-race-069");menuRaceTile.enabled=menuRaceTile.texture;
         }
 
-        // 4. ONLINE 12-TEAM LEAGUE + MANAGER PROFILE ROW
-        GlassPanel("ONLINE 12-TEAM LEAGUE",42,628,554,116,()=>{onlineReturn=MainMenu;OpenOnlineLeague();},true);
-        MenuLine(44,628,540,3,F1Teal);MenuLine(42,630,9,104,F1Teal);
-        MenuIcon(screen,"trophy",68,664,42,42,F1Teal);
-        MenuLine(126,652,1,66,F1Divider);
-        MenuText(screen,"ONLINE 12-TEAM LEAGUE",144,642,370,42,26,White,TextAnchor.MiddleLeft,true,true);
-        MenuText(screen,"2 HUMAN + 10 AI  ·  INSTANT IN-GAME LOBBY",144,688,390,30,15,F1Teal,TextAnchor.MiddleLeft,true);
-        MenuIcon(screen,"arrow",554,672,26,26,F1Teal);
+        // 4. ONLINE 12-TEAM LEAGUE + MANAGER PROFILE ROW (h=126!)
+        GlassPanel("ONLINE 12-TEAM LEAGUE",34,638,572,126,()=>{onlineReturn=MainMenu;OpenOnlineLeague();},true);
+        MenuLine(36,638,558,3,F1Teal);MenuLine(34,640,9,114,F1Teal);
+        MenuIcon(screen,"trophy",62,676,46,46,F1Teal);
+        MenuLine(124,662,1,76,F1Divider);
+        MenuText(screen,"ONLINE 12-TEAM LEAGUE",142,652,400,46,28,White,TextAnchor.MiddleLeft,true);
+        MenuText(screen,"2 HUMAN + 10 AI  ·  INSTANT IN-GAME LOBBY",142,702,412,34,17,F1Teal,TextAnchor.MiddleLeft,true);
+        MenuIcon(screen,"arrow",566,686,26,26,F1Teal);
 
-        GlassPanel("PROFILE CARD",610,628,224,116,()=>{profileReturn=MainMenu;OpenProfile();},true);
-        MenuLine(612,628,210,3,hCol);MenuLine(610,630,7,104,hCol);
-        MenuIcon(screen,"user",630,644,28,28,hCol);
-        MenuText(screen,"PROFILE",666,644,154,28,19,White,TextAnchor.MiddleLeft,true,true);
-        MenuText(screen,ManagerName().ToUpperInvariant(),630,680,188,26,16,F1Teal,TextAnchor.MiddleLeft,true);
-        MenuText(screen,"ELO "+ManagerRating()+" · "+ManagerNat(),630,708,188,22,13,F1Sub,TextAnchor.MiddleLeft,true);
+        GlassPanel("PROFILE CARD",620,638,240,126,()=>{profileReturn=MainMenu;OpenProfile();},true);
+        MenuLine(622,638,226,3,hCol);MenuLine(620,640,7,114,hCol);
+        MenuIcon(screen,"user",640,654,30,30,hCol);
+        MenuText(screen,"PROFILE",678,654,170,30,22,White,TextAnchor.MiddleLeft,true);
+        MenuText(screen,ManagerName().ToUpperInvariant(),640,692,208,30,19,F1Teal,TextAnchor.MiddleLeft,true);
+        MenuText(screen,"ELO "+ManagerRating()+" · "+ManagerNat(),640,724,208,26,16,F1Sub,TextAnchor.MiddleLeft,true);
 
         // ── BOTTOM STATUS TICKER ──
-        menuLoadText=MenuText(screen,"",42,824,460,46,16,F1Sub);
-        menuUpdateStatus=MenuText(screen,"",540,824,680,46,18,F1Teal,TextAnchor.MiddleRight,true,true);
-        MenuText(screen,"v"+Application.version+"  ·  GRIDFORGE PITWALL 26",1236,824,336,46,16,F1Sub,TextAnchor.MiddleRight,true);
+        menuLoadText=MenuText(screen,"",34,826,480,48,18,F1Sub);
+        menuUpdateStatus=MenuText(screen,"",520,826,700,48,19,F1Teal,TextAnchor.MiddleRight,true);
+        MenuText(screen,"v"+Application.version+"  ·  GRIDFORGE PITWALL 26",1224,826,356,48,18,F1Sub,TextAnchor.MiddleRight,true);
     }
     void CareerPicker(bool startNew){
         NewPage(startNew?"NEW CAREER  ·  SELECT CONSTRUCTOR":"LOAD CAREER",startNew?"SELECT 1 OF THE 2026 FORMULA TEAMS":"SELECT YOUR SAVED TEAM HEADQUARTERS");
