@@ -315,7 +315,7 @@ public sealed partial class Pitwall {
             var dim=Block(fullRoot,0,0,W,H,new Color(.052f,.068f,.108f,.96f));
             pauseOverlay=dim.gameObject;dim.SetAsLastSibling();
             var frame=new GameObject("LiveSetupFrame",typeof(RectTransform)).GetComponent<RectTransform>();
-            frame.SetParent(dim,false);frame.anchorMin=frame.anchorMax=frame.pivot=new Vector2(.5f,.5f);frame.anchoredPosition=Vector2.zero;frame.sizeDelta=new Vector2(W,H);
+            frame.SetParent(dim,false);frame.anchorMin=safe.anchorMin;frame.anchorMax=safe.anchorMax;frame.offsetMin=frame.offsetMax=Vector2.zero;
             root=frame;
         }else{
             ClearPauseOverlay();CloseMainMenu();EndGaragePreview();

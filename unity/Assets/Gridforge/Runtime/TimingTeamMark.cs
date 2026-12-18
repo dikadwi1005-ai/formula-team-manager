@@ -5,7 +5,13 @@ namespace Gridforge.UnityApp {
 public sealed class TimingTeamMark : Graphic {
     int kind;
     public void SetIdentity(int team,Color tint){if(kind!=team){kind=team;SetVerticesDirty();}if(color!=tint)color=tint;}
-    Vector2 P(float x,float y){var r=rectTransform.rect;return new Vector2(r.xMin+x*r.width,r.yMin+y*r.height);}
+    Vector2 P(float x,float y){
+        var r=rectTransform.rect;
+        float aspect=1.15f,w=r.width,h=r.height;
+        if(h>0.01f&&w/h>aspect)w=h*aspect;
+        else if(w>0.01f)h=w/aspect;
+        return new Vector2(r.center.x+(x-.5f)*w,r.center.y+(y-.5f)*h);
+    }
     void Shape(VertexHelper vh,Color tint,params Vector2[] points){
         int first=vh.currentVertCount;foreach(var p in points){var v=UIVertex.simpleVert;v.position=P(p.x,p.y);v.color=tint;vh.AddVert(v);}
         for(int i=1;i<points.Length-1;i++)vh.AddTriangle(first,first+i,first+i+1);

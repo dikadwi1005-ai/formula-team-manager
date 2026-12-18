@@ -71,8 +71,8 @@ public sealed partial class Pitwall {
     }
     void RefreshMenuTiles(){
         if(!menuFilm)return;
-        if(menuTeamTile&&menuFilm.CreateTeamTile){menuTeamTile.texture=menuFilm.CreateTeamTile;menuTeamTile.enabled=true;}
-        if(menuRaceTile&&menuFilm.QuickRaceTile){menuRaceTile.texture=menuFilm.QuickRaceTile;menuRaceTile.enabled=true;}
+        if(menuTeamTile&&menuFilm.CreateTeamTile){menuTeamTile.texture=menuFilm.CreateTeamTile;menuTeamTile.enabled=true;CoverCrop(menuTeamTile,399f,170f);}
+        if(menuRaceTile&&menuFilm.QuickRaceTile){menuRaceTile.texture=menuFilm.QuickRaceTile;menuRaceTile.enabled=true;CoverCrop(menuRaceTile,399f,170f);}
     }
     bool bootSplashActive;
     void ShowBootSplash(){
@@ -80,27 +80,28 @@ public sealed partial class Pitwall {
         if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
         if(fullBackdrop)fullBackdrop.SetActive(true);
         screen=Rect(safe,"Boot Splash",0,0,W,H);
-        var bg=Block(screen,0,0,W,H,new Color(.024f,.032f,.052f,1f));
+        var bg=Block(screen,-160,-40,W+320,H+80,new Color(.024f,.032f,.052f,1f));
         var skipBtn=bg.gameObject.AddComponent<Button>();skipBtn.targetGraphic=bg.GetComponent<Image>();
         skipBtn.onClick.AddListener(()=>{if(bootSplashActive){bootSplashActive=false;MainMenu();}});
 
-        // Subtle motorsport carbon gradient & top/bottom accent lines
-        var topFade=Rect(screen,"Splash top glow",0,0,W,260).gameObject.AddComponent<Image>();
+        // Subtle motorsport carbon gradient & top/bottom accent lines (edge-to-edge past cutouts)
+        var topFade=Rect(screen,"Splash top glow",-160,-40,W+320,300).gameObject.AddComponent<Image>();
         topFade.sprite=f1GradTopSprite;topFade.color=new Color(.12f,.02f,.03f,.26f);topFade.raycastTarget=false;
-        MenuLine(0,0,W,5,F1Red);
-        MenuLine(0,H-4,W,4,F1Teal);
+        MenuLine(-160,0,W+320,5,F1Red);
+        MenuLine(-160,H-4,W+320,4,F1Teal);
 
-        // Centered Logo Emblem Frame
-        var frame=Block(screen,700,186,200,200,new Color(.055f,.075f,.118f,.98f));
-        SkinChamfer(frame.GetComponent<Image>());frame.GetComponent<Image>().raycastTarget=false;
-        MenuLine(704,186,184,4,F1Red);
-        MenuLine(704,382,192,3,F1Teal);
+        // Centered True 1:1 Square Logo Emblem Frame (200x200 exact square pixels!)
+        var frame=HudEdgeRect("SplashLogoFrame",.5f,1f,0f,-186f,200f,200f);
+        var frameBg=ChildBox(frame,200,200,0,0,200,200,new Color(.055f,.075f,.118f,.98f),false,false);
+        SkinChamfer(frameBg);
+        ChildBox(frame,200,200,4,0,184,4,F1Red,false,false);
+        ChildBox(frame,200,200,4,196,192,3,F1Teal,false,false);
         var iconTex=Resources.Load<Texture2D>("Gridforge/app-icon");
         if(iconTex){
-            var ic=Rect(screen,"App Logo",714,200,172,172).gameObject.AddComponent<RawImage>();
+            var ic=ChildRect(frame,200,200,14,14,172,172,"App Logo").gameObject.AddComponent<RawImage>();
             ic.texture=iconTex;ic.raycastTarget=false;
         }else{
-            MenuIcon(screen,"brand",734,228,132,116,White);
+            ChildIcon(frame,200,200,"brand",34,42,132,116,White);
         }
 
         // Game Title & Subtitle (Crisp upright typography)
@@ -138,35 +139,36 @@ public sealed partial class Pitwall {
         screen.GetComponentInParent<Canvas>().additionalShaderChannels|=AdditionalCanvasShaderChannels.TexCoord1|AdditionalCanvasShaderChannels.TexCoord2;
         var filmRect=Rect(fullRoot,"Full display studio background",0,0,W,H);filmRect.SetSiblingIndex(1);
         menuVideo=filmRect.gameObject.AddComponent<RawImage>();menuVideo.color=Color.white;menuVideo.raycastTarget=false;
-        var photo=Resources.Load<Texture2D>("Gridforge/title-garage-069");if(photo)menuVideo.texture=photo;
+        var photo=Resources.Load<Texture2D>("Gridforge/title-garage-069");if(photo){menuVideo.texture=photo;CoverCropAspect(menuVideo,Screen.width/Mathf.Max(1f,Screen.height));}
         var selected=roster.sourceTeam(team);
         var teamCol=TeamTint(selected.color);
         try{
             menuFilm=new GameObject("Gridforge title cinema").AddComponent<MenuCinematic>();
             menuFilm.Begin(quality,teamCol,Screen.width/Mathf.Max(1f,Screen.height),message=>{if(menuLoadText)menuLoadText.text=message;RefreshMenuTiles();},selected.id);
-            menuVideo.texture=menuFilm.SceneTexture;
+            menuVideo.texture=menuFilm.SceneTexture;menuVideo.uvRect=new UnityEngine.Rect(0f,0f,1f,1f);
             var source=Resources.Load<Material>("Gridforge/MenuGlass");
             if(source){menuGlass=new Material(source);menuGlass.SetTexture("_SceneTex",menuFilm.SceneTexture);}
-        }catch(Exception e){Debug.LogException(e);if(menuFilm){menuFilm.gameObject.SetActive(false);Destroy(menuFilm.gameObject);menuFilm=null;}menuVideo.texture=photo;}
+        }catch(Exception e){Debug.LogException(e);if(menuFilm){menuFilm.gameObject.SetActive(false);Destroy(menuFilm.gameObject);menuFilm=null;}menuVideo.texture=photo;CoverCropAspect(menuVideo,Screen.width/Mathf.Max(1f,Screen.height));}
 
-        // Smooth F1 Manager 24 left-only gradient scrim (keeps the new F1 studio car on the right crystal clear!)
-        var leftGrad=Rect(screen,"Left gradient scrim",-360,0,1260,H).gameObject.AddComponent<Image>();
+        // Smooth F1 Manager 24 left-only gradient scrim (keeps the F1 studio car on the right crystal clear!)
+        var leftGrad=Rect(screen,"Left gradient scrim",-160,-40,1080,H+80).gameObject.AddComponent<Image>();
         leftGrad.sprite=f1GradLeftSprite;leftGrad.color=new Color(.024f,.034f,.058f,.84f);leftGrad.raycastTarget=false;
-        var botGrad=Rect(screen,"Bottom gradient scrim",-360,760,W+720,140).gameObject.AddComponent<Image>();
+        var botGrad=Rect(screen,"Bottom gradient scrim",-160,760,W+320,180).gameObject.AddComponent<Image>();
         botGrad.sprite=f1GradTopSprite;botGrad.color=new Color(.022f,.030f,.052f,.90f);botGrad.raycastTarget=false;
 
         // ── TOP SLEEK F1 MANAGER 24 BROADCAST BAR (y=0..84, full-bleed edge-to-edge) ──
-        MenuLine(-360,0,W+720,84,new Color(.043f,.056f,.090f,.92f));
-        MenuLine(-360,84,W+720,1.5f,new Color(.30f,.38f,.52f,.60f));
+        MenuLine(-160,-40,W+320,124,new Color(.043f,.056f,.090f,.92f));
+        MenuLine(-160,84,W+320,1.5f,new Color(.30f,.38f,.52f,.60f));
         MenuLine(0,0,7,84,F1Red);
 
-        // Brand Lockup
-        MenuIcon(screen,"brand",22,20,66,42,White);
-        var brandRect=Rect(screen,"Original Gridforge wordmark",98,22,292,38);
+        // True 1:1 Brand Lockup pinned to far top-left (zero wordmark stretch on ultrawide phones!)
+        var brandLock=HudEdgeRect("BrandLockup",0f,1f,20f,-18f,540f,48f);
+        ChildIcon(brandLock,540,48,"brand",0,3,66,42,White);
+        var brandRect=ChildRect(brandLock,540,48,76,5,292,38,"Original Gridforge wordmark");
         var brandImage=brandRect.gameObject.AddComponent<RawImage>();
         brandImage.texture=Resources.Load<Texture2D>("Gridforge/title-wordmark-069");brandImage.raycastTarget=false;
-        var mgrBadge=Block(screen,402,24,148,36,F1Red);SkinRound(mgrBadge.GetComponent<Image>());mgrBadge.GetComponent<Image>().raycastTarget=false;
-        MenuText(screen,"MANAGER 26",402,24,148,36,18,White,TextAnchor.MiddleCenter,true);
+        ChildBox(brandLock,540,48,382,6,148,36,F1Red,true,false);
+        ChildText(brandLock,540,48,"MANAGER 26",382,6,148,36,18,White,TextAnchor.MiddleCenter,true);
 
         // Top-Right Manager Profile Pill + Updates + Settings (Large 60px mobile touch targets!)
         Color hCol=TeamTint(ManagerHelmetHex());
@@ -232,8 +234,8 @@ public sealed partial class Pitwall {
         menuRaceTile=GlassTile("QUICK RACE","RACE REPLAY · 24 CIRCUITS",F1Teal,"flag",455,380,405,244,()=>{venueReturn=MainMenu;Venues();});
         RefreshMenuTiles();
         if(!menuFilm){
-            menuTeamTile.texture=Resources.Load<Texture2D>("Gridforge/title-team-069");menuTeamTile.enabled=menuTeamTile.texture;
-            menuRaceTile.texture=Resources.Load<Texture2D>("Gridforge/title-race-069");menuRaceTile.enabled=menuRaceTile.texture;
+            menuTeamTile.texture=Resources.Load<Texture2D>("Gridforge/title-team-069");menuTeamTile.enabled=menuTeamTile.texture;CoverCrop(menuTeamTile,399f,170f);
+            menuRaceTile.texture=Resources.Load<Texture2D>("Gridforge/title-race-069");menuRaceTile.enabled=menuRaceTile.texture;CoverCrop(menuRaceTile,399f,170f);
         }
 
         // 4. ONLINE 12-TEAM LEAGUE + MANAGER PROFILE ROW (h=126!)

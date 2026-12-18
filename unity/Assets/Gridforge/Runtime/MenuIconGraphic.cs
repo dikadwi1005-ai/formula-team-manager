@@ -4,7 +4,14 @@ namespace Gridforge.UnityApp {
 /// <summary>Original vector marks; independent of platform font glyph availability.</summary>
 public sealed class MenuIconGraphic : Graphic {
     public string Kind="arrow";
-    Vector2 P(float x,float y){var r=rectTransform.rect;return new Vector2(r.xMin+x*r.width,r.yMax-y*r.height);}
+    Vector2 P(float x,float y){
+        var r=rectTransform.rect;
+        float aspect=Kind=="brand"?1.57f:1f;
+        float w=r.width,h=r.height;
+        if(h>0.01f&&w/h>aspect)w=h*aspect;
+        else if(w>0.01f)h=w/aspect;
+        return new Vector2(r.center.x+(x-.5f)*w,r.center.y+(.5f-y)*h);
+    }
     void Poly(VertexHelper vh,Color c,params Vector2[] points){
         int start=vh.currentVertCount;foreach(var p in points){var v=UIVertex.simpleVert;v.position=P(p.x,p.y);v.color=c;vh.AddVert(v);}
         for(int i=1;i<points.Length-1;i++)vh.AddTriangle(start,start+i,start+i+1);

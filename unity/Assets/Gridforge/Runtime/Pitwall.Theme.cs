@@ -184,9 +184,24 @@ public sealed partial class Pitwall {
         var ic=rt.gameObject.AddComponent<MenuIconGraphic>();ic.Kind=kind;ic.color=c;ic.raycastTarget=false;
         return ic;
     }
+    void CoverCropAspect(RawImage img,float targetAspect){
+        if(!img||!img.texture||img.texture.height<=0||targetAspect<=.01f)return;
+        float texAspect=(float)img.texture.width/img.texture.height;
+        if(targetAspect>texAspect){
+            float h=texAspect/targetAspect;
+            img.uvRect=new UnityEngine.Rect(0f,(1f-h)*.5f,1f,h);
+        }else{
+            float w=targetAspect/texAspect;
+            img.uvRect=new UnityEngine.Rect((1f-w)*.5f,0f,w,1f);
+        }
+    }
+    void CoverCrop(RawImage img,float virtW,float virtH){
+        CoverCropAspect(img,(virtW*Mathf.Max(.5f,safeAspectScale))/Mathf.Max(1f,virtH));
+    }
     void MakeTyreBadge(Transform parent,float x,float y,float size,int compound,out Image ring,out Text letter,int fontSize=18){
         if(!f1TyreRingSprite)EnsureTheme();
-        var rt=Rect(parent,"TyreRing",x,y,size,size);
+        float sqW=size/Mathf.Max(1f,safeAspectScale);
+        var rt=Rect(parent,"TyreRing",x+(size-sqW)*.5f,y,sqW,size);
         ring=rt.gameObject.AddComponent<Image>();
         ring.sprite=f1TyreRingSprite;ring.color=TyreTint(compound);ring.raycastTarget=false;
         letter=TimingText(rt,RaceSim.TYRE_LETTERS[Mathf.Clamp(compound,0,4)].ToString(),0,0,W,H,fontSize,TyreTint(compound),TextAnchor.MiddleCenter,true);
@@ -194,16 +209,16 @@ public sealed partial class Pitwall {
     void ThemedBackdrop(){
         if(!f1GradLeftSprite)EnsureTheme();
         var photo=Resources.Load<Texture2D>("Gridforge/title-garage-069");
-        if(photo){var rt=Rect(screen,"Cinematic glass backdrop",-360,0,W+720,H);var r=rt.gameObject.AddComponent<RawImage>();r.texture=photo;r.color=new Color(.26f,.31f,.42f,1);r.raycastTarget=false;}
-        var shade=Rect(screen,"Dark overlay",-360,0,W+720,H).gameObject.AddComponent<Image>();shade.color=new Color(.026f,.035f,.056f,.74f);shade.raycastTarget=false;
-        var vig=Rect(screen,"Left vignette",-360,0,1260,H).gameObject.AddComponent<Image>();vig.sprite=f1GradLeftSprite;vig.color=new Color(.020f,.028f,.046f,.72f);vig.raycastTarget=false;
+        if(photo){var rt=Rect(screen,"Cinematic glass backdrop",-160,-40,W+320,H+80);var r=rt.gameObject.AddComponent<RawImage>();r.texture=photo;r.color=new Color(.26f,.31f,.42f,1);r.raycastTarget=false;CoverCrop(r,W+320,H+80);}
+        var shade=Rect(screen,"Dark overlay",-160,-40,W+320,H+80).gameObject.AddComponent<Image>();shade.color=new Color(.026f,.035f,.056f,.74f);shade.raycastTarget=false;
+        var vig=Rect(screen,"Left vignette",-160,-40,1160,H+80).gameObject.AddComponent<Image>();vig.sprite=f1GradLeftSprite;vig.color=new Color(.020f,.028f,.046f,.72f);vig.raycastTarget=false;
     }
     void AttachGaragePreview(){
         if(!garagePreview){garagePreview=new GameObject("Two stationary setup bay cameras").AddComponent<GaragePreview>();garagePreview.Build(roster,weekend);}
         for(int i=0;i<2;i++){
             garagePreview.Refresh(i,weekend.drivers[i].compound[0]);
             float x=24+i*786;
-            var rt=Rect(screen,"Driver "+i+" live pit box",x+406,242,346,250);var img=rt.gameObject.AddComponent<RawImage>();img.texture=garagePreview.View(i);img.raycastTarget=false;
+            var rt=Rect(screen,"Driver "+i+" live pit box",x+406,242,346,250);var img=rt.gameObject.AddComponent<RawImage>();img.texture=garagePreview.View(i);img.raycastTarget=false;CoverCrop(img,346f,250f);
             HqText(screen,"GARAGE BAY  ·  CAR #"+roster.slotDriver(roster.playerSlot(i)).number,x+406,496,346,28,15,F1Sub,TextAnchor.MiddleCenter,true);
         }
     }

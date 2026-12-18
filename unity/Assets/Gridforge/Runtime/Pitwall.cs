@@ -13,7 +13,7 @@ public sealed partial class Pitwall : MonoBehaviour {
     const float W=1600,H=900;
     RosterData rosterData;GridTuning tuning;CalendarData calendar;SeasonRoster standard,roster;TeamIdentity custom;
     Career career;Track track;Weekend weekend;RaceWorld sessionWorld;SessionPresentation sessionPresentation;bool sessionLoading;int managedPage,managedFocus,managedCameraFocus=-1;Text managedCamera;WeekendFlow weekendFlow;RaceSim race;FormationLap formation;RaceWorld world;Camera cam;RectTransform fullRoot,safe,hudSafe,screen;GameObject fullBackdrop;UnityEngine.Rect lastSafeArea;Font font;float introTime=-1f;
-    int venue,team=3,lapMode=0,speed=1,page,quality=1;bool rain=true,careerRace,saveLocked,recorded,profilerVisible=false,startingRace;float accum,hudTime,lastFrame;string status="";
+    int venue,team=3,lapMode=0,speed=1,page,quality=1;bool rain=true,careerRace,saveLocked,recorded,profilerVisible=false,startingRace;float accum,hudTime,lastFrame,safeAspectScale=1f;string status="";
     Text sessionText,weatherText,radioText,profileText,cameraText;Text[] timing,driverRead;Image[] timingColor;
     Text managedClock;Text[] managedRows,managedTimes,managedLaps,managedStates,managedDrivers,managedTyre,managedProgram,managedPace;Button[] managedRelease,managedBox,managedTyreBtn,managedProgramBtn,managedPaceBtn,managedSetupBtn;Button managedContinue;Button[] managedSpeedButtons;SessionTrackGraphic managedMap;
     int managedSpeed=1;float managedAccum,managedRefresh;Text formationText,lightsText;Image[] startLight;float lightTime=-1,lightRelease=6.2f;GameObject lightOverlay;
@@ -30,18 +30,13 @@ public sealed partial class Pitwall : MonoBehaviour {
     }catch(Exception e){Debug.LogException(e);status=e.Message;if(safe!=null){NewPage("IMPORT ERROR","Check asset preparation");Label(screen,status,60,140,1480,120,28,White);}}}
     T Load<T>(string n){var asset=Resources.Load<TextAsset>("Gridforge/"+n);if(!asset)throw new InvalidOperationException("Missing packaged data "+n);return JsonUtility.FromJson<T>(asset.text);}
     void Fit(){if(safe==null)return;var a=Screen.safeArea;var b=SafeLayout.Bounds(Screen.width,Screen.height,a.x,a.y,a.width,a.height);
+        safe.anchorMin=new Vector2(b[0],b[1]);safe.anchorMax=new Vector2(b[2],b[3]);safe.offsetMin=safe.offsetMax=Vector2.zero;
         if(hudSafe){hudSafe.anchorMin=new Vector2(b[0],b[1]);hudSafe.anchorMax=new Vector2(b[2],b[3]);hudSafe.offsetMin=hudSafe.offsetMax=Vector2.zero;}
-        float sw=(b[2]-b[0])*Screen.width,sh=(b[3]-b[1])*Screen.height,targetAspect=W/H;
-        float left=b[0],bottom=b[1],right=b[2],top=b[3];
-        if(sh>1f&&sw/sh>targetAspect){
-            float normW=(sh*targetAspect)/Mathf.Max(1f,Screen.width);
-            float mid=(left+right)*.5f;left=mid-normW*.5f;right=mid+normW*.5f;
-        }else if(sw>1f&&sw/sh<targetAspect){
-            float normH=(sw/targetAspect)/Mathf.Max(1f,Screen.height);
-            float mid=(bottom+top)*.5f;bottom=mid-normH*.5f;top=mid+normH*.5f;
-        }
-        safe.anchorMin=new Vector2(left,bottom);safe.anchorMax=new Vector2(right,top);safe.offsetMin=safe.offsetMax=Vector2.zero;
-        previousWidth=Screen.width;previousHeight=Screen.height;lastSafeArea=a;var scaler=fullRoot.GetComponentInParent<CanvasScaler>();if(scaler)scaler.scaleFactor=Mathf.Max(.1f,(top-bottom)*Screen.height/H);
+        float sw=(b[2]-b[0])*Screen.width,sh=(b[3]-b[1])*Screen.height;
+        safeAspectScale=(sw>1f&&sh>1f)?((sw/sh)/(W/H)):1f;
+        previousWidth=Screen.width;previousHeight=Screen.height;lastSafeArea=a;
+        var scaler=fullRoot.GetComponentInParent<CanvasScaler>();
+        if(scaler)scaler.scaleFactor=Mathf.Max(.1f,Mathf.Min(sw/W,sh/H));
         foreach(var glass in safe.GetComponentsInChildren<MenuGlassGraphic>(true))glass.SetVerticesDirty();
     }
     RectTransform Rect(Transform parent,string name,float x,float y,float w,float h){var rt=new GameObject(name,typeof(RectTransform)).GetComponent<RectTransform>();rt.SetParent(parent,false);rt.anchorMin=new Vector2(x/W,1-(y+h)/H);rt.anchorMax=new Vector2((x+w)/W,1-y/H);rt.offsetMin=rt.offsetMax=Vector2.zero;return rt;}
