@@ -119,102 +119,107 @@ public sealed partial class Pitwall {
         if(topRaceTabIc)topRaceTabIc.color=F1DarkInk;
         if(topViewTitleText)topViewTitleText.text="RACE VIEW";
     }
-    RectTransform HudPopup(string name,float x,float y,float w,float h){
+    RectTransform HudPopupAnchored(string name,float ax,float ay,float ox,float oy,float w,float h){
         if(!f1RoundedSprite)EnsureTheme();
         CloseHudPopup();
-        var outer=Rect(screen,name,x,y,w,h);
+        var outer=HudEdgeRect(name,ax,ay,ox,oy,w,h);
         ChildBox(outer,w,h,0,0,w,h,HudBorder,true,false);
         var panel=ChildBox(outer,w,h,1.5f,1.5f,w-3,h-3,HudCardBg,true,true).rectTransform;
         hudPopup=outer.gameObject;outer.SetAsLastSibling();return panel;
     }
+    RectTransform HudPopup(string name,float x,float y,float w,float h){
+        float cx=(x+w*.5f)-W*.5f;
+        float cy=H*.5f-(y+h*.5f);
+        return HudPopupAnchored(name,.5f,.5f,cx,cy,w,h);
+    }
 
-    // ── TOP-RIGHT: MOBILE-COMFORTABLE 1:1 F1M24 VIEW SWITCHER + GEAR + WEATHER + TRACK + FLOATING MAP ──
+    // ── TOP-RIGHT: EDGE-PINNED 1:1 F1M24 VIEW SWITCHER + GEAR + WEATHER + TRACK + FLOATING MAP ──
     void BuildTopRightF1M24Stack(bool isRace){
         if(!f1RoundedSprite)EnsureTheme();
 
-        // 1A. 3-Tab View Switcher Capsule (x=1246, y=10, w=278, h=58 -> big 86x48 touch tabs!)
-        float vw=278f,vh=58f;
-        var vBar=Rect(screen,"View Switcher",1246,10,vw,vh);
+        // 1A. 3-Tab View Switcher Capsule (pinned far top-right, 8px left of Gear square)
+        float vw=276f,vh=56f;
+        var vBar=HudEdgeRect("View Switcher",1f,1f,-74f,-10f,vw,vh);
         optionalHudControls.Add(vBar.gameObject);
         ChildBox(vBar,vw,vh,0,0,vw,vh,HudBorder,true,false);
         ChildBox(vBar,vw,vh,1.5f,1.5f,vw-3,vh-3,HudShell,true,false);
 
-        var dBg=ChildBox(vBar,vw,vh,5,5,86,48,HudBtnDark,true,true);topDataTabBg=dBg;
+        var dBg=ChildBox(vBar,vw,vh,5,5,85,46,HudBtnDark,true,true);topDataTabBg=dBg;
         dBg.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
             if(hudDataOverlay){CloseHudDataOverlay();}else{CloseHudPopup();OpenHudDataView();}
         });
-        topDataTabIc=ChildIcon(dBg.transform,86,48,"bars",31,12,24,24,White);
+        topDataTabIc=ChildIcon(dBg.transform,85,46,"bars",30.5f,11,24,24,White);
 
-        var rBg=ChildBox(vBar,vw,vh,96,5,86,48,F1SelWhite,true,true);topRaceTabBg=rBg;
+        var rBg=ChildBox(vBar,vw,vh,95.5f,5,85,46,F1SelWhite,true,true);topRaceTabBg=rBg;
         rBg.gameObject.AddComponent<Button>().onClick.AddListener(()=>{CloseHudDataOverlay();CloseHudPopup();});
-        topRaceTabIc=ChildIcon(rBg.transform,86,48,"flag",31,12,24,24,F1DarkInk);
+        topRaceTabIc=ChildIcon(rBg.transform,85,46,"flag",30.5f,11,24,24,F1DarkInk);
 
-        var mBg=ChildBox(vBar,vw,vh,187,5,86,48,HudBtnDark,true,true);topMapTabBg=mBg;
+        var mBg=ChildBox(vBar,vw,vh,186,5,85,46,HudBtnDark,true,true);topMapTabBg=mBg;
         mBg.gameObject.AddComponent<Button>().onClick.AddListener(()=>{mapVisible=!mapVisible;ApplyCompactHud();RefreshCompactControls(race!=null?speed:managedSpeed);});
-        topMapTabIc=ChildIcon(mBg.transform,86,48,"map",31,12,24,24,White);
+        topMapTabIc=ChildIcon(mBg.transform,85,46,"map",30.5f,11,24,24,White);
 
-        // 1B. Separate Rounded Square Settings/Pause Button (x=1532, y=10, w=58, h=58)
-        var sBox=Rect(screen,"Settings Gear",1532,10,58,58);
+        // 1B. Separate Rounded Square Settings/Pause Button (pinned far top-right corner!)
+        var sBox=HudEdgeRect("Settings Gear",1f,1f,-10f,-10f,56,56);
         optionalHudControls.Add(sBox.gameObject);
-        ChildBox(sBox,58,58,0,0,58,58,HudBorder,true,false);
-        var sBg=ChildBox(sBox,58,58,1.5f,1.5f,55,55,HudShell,true,true);topPauseTabBg=sBg;
+        ChildBox(sBox,56,56,0,0,56,56,HudBorder,true,false);
+        var sBg=ChildBox(sBox,56,56,1.5f,1.5f,53,53,HudShell,true,true);topPauseTabBg=sBg;
         sBg.gameObject.AddComponent<Button>().onClick.AddListener(()=>{CloseHudPopup();CloseHudDataOverlay();PauseCurrent();});
-        ChildIcon(sBg.transform,55,55,"gear",13.5f,13.5f,28,28,White);
+        ChildIcon(sBg.transform,53,53,"gear",12.5f,12.5f,28,28,White);
 
-        // 1C. RACE VIEW Rounded Sub-Bar (x=1246, y=74, w=344, h=30)
-        var rvBar=Rect(screen,"View Title",1246,74,344,30);
+        // 1C. RACE VIEW Rounded Sub-Bar
+        var rvBar=HudEdgeRect("View Title",1f,1f,-10f,-72f,340,28);
         optionalHudControls.Add(rvBar.gameObject);
-        ChildBox(rvBar,344,30,0,0,344,30,HudBorder,true,false);
-        ChildBox(rvBar,344,30,1.5f,1.5f,341,27,HudShell,true,false);
-        topViewTitleText=ChildText(rvBar,344,30,"RACE VIEW",8,0,328,30,16,White,TextAnchor.MiddleCenter,true);
+        ChildBox(rvBar,340,28,0,0,340,28,HudBorder,true,false);
+        ChildBox(rvBar,340,28,1.5f,1.5f,337,25,HudShell,true,false);
+        topViewTitleText=ChildText(rvBar,340,28,"RACE VIEW",8,0,324,28,15,White,TextAnchor.MiddleCenter,true);
 
-        // 2. Weather & Clock Rounded Box (x=1246, y=110, w=344, h=84)
-        float ww=344f,wh=84f;
-        var wBox=Rect(screen,"Weather Clock",1246,110,ww,wh);
+        // 2. Weather & Clock Rounded Box
+        float ww=340f,wh=82f;
+        var wBox=HudEdgeRect("Weather Clock",1f,1f,-10f,-106f,ww,wh);
         optionalHudControls.Add(wBox.gameObject);
         ChildBox(wBox,ww,wh,0,0,ww,wh,HudBorder,true,false);
         ChildBox(wBox,ww,wh,1.5f,1.5f,ww-3,wh-3,HudShell,true,false);
-        ChildBox(wBox,ww,wh,12,42,ww-24,1,F1Divider,false,false);
+        ChildBox(wBox,ww,wh,12,41,ww-24,1,F1Divider,false,false);
 
-        topClockText=ChildText(wBox,ww,wh,"15:01:30",14,4,154,36,19,White,TextAnchor.MiddleLeft,true);
-        ChildIcon(wBox,ww,wh,"sun",222,12,20,20,F1Amber);
-        topAirTempText=ChildText(wBox,ww,wh,"26.9°C",248,4,82,36,19,HudCoralRed,TextAnchor.MiddleRight,true);
+        topClockText=ChildText(wBox,ww,wh,"15:01:30",14,3,154,36,19,White,TextAnchor.MiddleLeft,true);
+        ChildIcon(wBox,ww,wh,"sun",218,11,20,20,F1Amber);
+        topAirTempText=ChildText(wBox,ww,wh,"26.9°C",244,3,82,36,19,HudCoralRed,TextAnchor.MiddleRight,true);
 
-        topForecastText=ChildText(wBox,ww,wh,"3 minutes",14,44,190,36,17,F1Sub,TextAnchor.MiddleLeft,false);
-        ChildIcon(wBox,ww,wh,"drop",234,54,15,17,F1Cyan);
-        topRainPctText=ChildText(wBox,ww,wh,"0%",252,44,50,36,17,F1Cyan,TextAnchor.MiddleRight,true);
-        ChildIcon(wBox,ww,wh,"sun",310,53,19,19,F1Amber);
+        topForecastText=ChildText(wBox,ww,wh,"3 minutes",14,43,190,36,17,F1Sub,TextAnchor.MiddleLeft,false);
+        ChildIcon(wBox,ww,wh,"drop",230,53,15,17,F1Cyan);
+        topRainPctText=ChildText(wBox,ww,wh,"0%",248,43,50,36,17,F1Cyan,TextAnchor.MiddleRight,true);
+        ChildIcon(wBox,ww,wh,"sun",306,52,19,19,F1Amber);
 
-        // 3. TRACK Conditions Rounded Box (x=1246, y=200, w=344, h=164)
-        float tw=344f,th=164f;
-        var tBox=Rect(screen,"Track Conditions",1246,200,tw,th);
+        // 3. TRACK Conditions Rounded Box
+        float tw=340f,th=160f;
+        var tBox=HudEdgeRect("Track Conditions",1f,1f,-10f,-194f,tw,th);
         optionalHudControls.Add(tBox.gameObject);
         ChildBox(tBox,tw,th,0,0,tw,th,HudBorder,true,false);
         ChildBox(tBox,tw,th,1.5f,1.5f,tw-3,th-3,HudShell,true,false);
-        ChildBox(tBox,tw,th,12,38,tw-24,1,F1Divider,false,false);
+        ChildBox(tBox,tw,th,12,37,tw-24,1,F1Divider,false,false);
 
-        ChildText(tBox,tw,th,"TRACK",14,3,130,34,17,F1Sub,TextAnchor.MiddleLeft,true);
-        topTrackTempText=ChildText(tBox,tw,th,"41.7°C",156,3,174,34,19,White,TextAnchor.MiddleRight,true);
+        ChildText(tBox,tw,th,"TRACK",14,2,130,34,17,F1Sub,TextAnchor.MiddleLeft,true);
+        topTrackTempText=ChildText(tBox,tw,th,"41.7°C",152,2,174,34,19,White,TextAnchor.MiddleRight,true);
 
-        ChildIcon(tBox,tw,th,"road",14,50,20,20,F1Sub);
-        topSurfaceText=ChildText(tBox,tw,th,"Dry",42,42,140,36,18,White,TextAnchor.MiddleLeft,false);
-        topWaterMmText=ChildText(tBox,tw,th,"0.00 mm",184,42,146,36,18,White,TextAnchor.MiddleRight,true);
+        ChildIcon(tBox,tw,th,"road",14,49,20,20,F1Sub);
+        topSurfaceText=ChildText(tBox,tw,th,"Dry",42,41,140,36,18,White,TextAnchor.MiddleLeft,false);
+        topWaterMmText=ChildText(tBox,tw,th,"0.00 mm",180,41,146,36,18,White,TextAnchor.MiddleRight,true);
 
-        ChildIcon(tBox,tw,th,"tyre",14,90,20,20,F1Sub);
-        ChildText(tBox,tw,th,"Rubber",42,82,130,36,18,F1Sub,TextAnchor.MiddleLeft,false);
-        topRubberText=ChildText(tBox,tw,th,"◆ Very Low",172,82,158,36,18,HudCoralRed,TextAnchor.MiddleRight,true);
+        ChildIcon(tBox,tw,th,"tyre",14,88,20,20,F1Sub);
+        ChildText(tBox,tw,th,"Rubber",42,80,130,36,18,F1Sub,TextAnchor.MiddleLeft,false);
+        topRubberText=ChildText(tBox,tw,th,"◆ Very Low",168,80,158,36,18,HudCoralRed,TextAnchor.MiddleRight,true);
 
-        ChildIcon(tBox,tw,th,"grip",14,130,20,20,F1Sub);
-        ChildText(tBox,tw,th,"Grip",42,122,130,36,18,F1Sub,TextAnchor.MiddleLeft,false);
-        topGripText=ChildText(tBox,tw,th,"Normal",172,122,158,36,18,White,TextAnchor.MiddleRight,true);
+        ChildIcon(tBox,tw,th,"grip",14,126,20,20,F1Sub);
+        ChildText(tBox,tw,th,"Grip",42,118,130,36,18,F1Sub,TextAnchor.MiddleLeft,false);
+        topGripText=ChildText(tBox,tw,th,"Normal",168,118,158,36,18,White,TextAnchor.MiddleRight,true);
 
         weatherText=topTrackTempText;
     }
 
     void BuildLiveRaceMap(){
         if(race==null)return;
-        // 1:1 F1M24 Floating Track Map directly under Track Conditions (big & crisp!)
-        var mapRect=Rect(screen,"Floating Race Track Map",1252,370,332,274);
+        // 1:1 F1M24 Floating Track Map pinned directly under Track Conditions on far-right edge!
+        var mapRect=HudEdgeRect("Floating Race Track Map",1f,1f,-16f,-362f,328,266);
         compactMapRoot=mapRect.gameObject;
         raceMap=mapRect.gameObject.AddComponent<SessionTrackGraphic>();
         raceMap.raycastTarget=false;
@@ -224,25 +229,25 @@ public sealed partial class Pitwall {
     }
     void RefreshLiveRaceMap(){if(raceMap&&raceMap.gameObject.activeInHierarchy)raceMap.SetVerticesDirty();}
 
-    // ── BOTTOM-CENTER: LARGE THUMB-FRIENDLY TIME & CAMERA CAPSULES (x=612..988, y=826, h=64) ──
+    // ── BOTTOM-CENTER: EDGE-PINNED TIME & CAMERA CAPSULES (centered at bottom edge!) ──
     void CompactControls(RaceWorld target,Func<int> rate,Action<int> setRate,int[] rates,bool allowQuit){
         BuildTopRightF1M24Stack(race!=null);
 
         int[] validRates=new int[Math.Max(1,rates.Length-1)];
         int k=0;for(int i=0;i<rates.Length;i++)if(rates[i]>0&&k<validRates.Length)validRates[k++]=rates[i];
 
-        // Left Time Control Capsule: [ II ]  ‹ 1× ›  (x=612, y=826, w=184, h=64)
-        float pw=184f,ph=64f;
-        var tPill=Rect(screen,"Time Capsule",612,826,pw,ph);
+        // Left Time Control Capsule: [ II ]  ‹ 1× ›  (pinned bottom-center-left)
+        float pw=184f,ph=62f;
+        var tPill=HudEdgeRect("Time Capsule",.5f,0f,-98f,10f,pw,ph);
         optionalHudControls.Add(tPill.gameObject);
         ChildBox(tPill,pw,ph,0,0,pw,ph,HudBorder,true,false);
         ChildBox(tPill,pw,ph,1.5f,1.5f,pw-3,ph-3,HudShell,true,false);
 
-        var pauseBg=ChildBox(tPill,pw,ph,6,7,46,50,HudBtnDark,true,true);
+        var pauseBg=ChildBox(tPill,pw,ph,6,6,46,50,HudBtnDark,true,true);
         pauseBg.gameObject.AddComponent<Button>().onClick.AddListener(()=>{CloseHudPopup();PauseCurrent();});
         ChildIcon(pauseBg.transform,46,50,"pause",12,14,22,22,White);
 
-        var slower=ChildRect(tPill,pw,ph,54,4,36,56,"Slower");
+        var slower=ChildRect(tPill,pw,ph,54,3,36,56,"Slower");
         slower.gameObject.AddComponent<Image>().color=new Color(0,0,0,.001f);
         slower.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
             int cur=rate();int idx=Array.IndexOf(validRates,cur);
@@ -251,9 +256,9 @@ public sealed partial class Pitwall {
         });
         ChildText(slower,36,56,"‹",0,0,36,56,26,White,TextAnchor.MiddleCenter,true);
 
-        compactSpeedText=ChildText(tPill,pw,ph,"1×",88,4,58,56,22,White,TextAnchor.MiddleCenter,true);
+        compactSpeedText=ChildText(tPill,pw,ph,"1×",88,3,58,56,22,White,TextAnchor.MiddleCenter,true);
 
-        var faster=ChildRect(tPill,pw,ph,144,4,36,56,"Faster");
+        var faster=ChildRect(tPill,pw,ph,144,3,36,56,"Faster");
         faster.gameObject.AddComponent<Image>().color=new Color(0,0,0,.001f);
         faster.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
             int cur=rate();int idx=Array.IndexOf(validRates,cur);
@@ -262,17 +267,17 @@ public sealed partial class Pitwall {
         });
         ChildText(faster,36,56,"›",0,0,36,56,26,White,TextAnchor.MiddleCenter,true);
 
-        // Right Camera & Map Capsule: [ MAP ]  ‹ [🎥] ›  (x=804, y=826, w=184, h=64)
-        var cPill=Rect(screen,"Camera Capsule",804,826,pw,ph);
+        // Right Camera & Map Capsule: [ MAP ]  ‹ [🎥] ›  (pinned bottom-center-right)
+        var cPill=HudEdgeRect("Camera Capsule",.5f,0f,98f,10f,pw,ph);
         optionalHudControls.Add(cPill.gameObject);
         ChildBox(cPill,pw,ph,0,0,pw,ph,HudBorder,true,false);
         ChildBox(cPill,pw,ph,1.5f,1.5f,pw-3,ph-3,HudShell,true,false);
 
-        var mapBg=ChildBox(cPill,pw,ph,6,7,44,50,HudBtnDark,true,true);
+        var mapBg=ChildBox(cPill,pw,ph,6,6,44,50,HudBtnDark,true,true);
         mapBg.gameObject.AddComponent<Button>().onClick.AddListener(()=>{mapVisible=!mapVisible;ApplyCompactHud();RefreshCompactControls(rate());});
         ChildIcon(mapBg.transform,44,50,"map",11,14,22,22,White);
 
-        var camPrev=ChildRect(cPill,pw,ph,51,4,28,56,"CamPrev");
+        var camPrev=ChildRect(cPill,pw,ph,51,3,28,56,"CamPrev");
         camPrev.gameObject.AddComponent<Image>().color=new Color(0,0,0,.001f);
         camPrev.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
             int m=(target.CameraMode+compactCameraNames.Length-1)%compactCameraNames.Length;
@@ -280,27 +285,27 @@ public sealed partial class Pitwall {
         });
         ChildText(camPrev,28,56,"‹",0,0,28,56,26,White,TextAnchor.MiddleCenter,true);
 
-        var camMid=ChildBox(cPill,pw,ph,79,7,74,50,HudBtnDark,true,true);
+        var camMid=ChildBox(cPill,pw,ph,79,6,74,50,HudBtnDark,true,true);
         camMid.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
             if(hudPopup&&hudPopup.name=="Camera options"){CloseHudPopup();return;}
             float rowH=44f;int totalRows=compactCameraNames.Length+2;
             float popW=284f,popH=totalRows*rowH+18f;
-            var p=HudPopup("Camera options",748,Mathf.Max(14f,818f-popH),popW,popH);p.name="Camera options";
+            var p=HudPopupAnchored("Camera options",.5f,0f,98f,80f,popW,popH);p.name="Camera options";
             for(int i=0;i<compactCameraNames.Length;i++){
                 int mode=i;
-                HudButtonChild(p,popW,popH,compactCameraNames[i],10,9+i*rowH,popW-20,rowH-5,()=>{
+                HudButtonChild(p,popW-3,popH-3,compactCameraNames[i],10,9+i*rowH,popW-23,rowH-5,()=>{
                     target.SelectCamera(mode);CloseHudPopup();UpdateCameraText(target);
                 },mode==target.CameraMode,17);
             }
-            HudButtonChild(p,popW,popH,"RESET ORBIT",10,9+compactCameraNames.Length*rowH,popW-20,rowH-5,()=>{target.ResetOrbit();CloseHudPopup();UpdateCameraText(target);},false,16);
-            HudButtonChild(p,popW,popH,"HIDE / SHOW HUD",10,9+(compactCameraNames.Length+1)*rowH,popW-20,rowH-5,()=>{
+            HudButtonChild(p,popW-3,popH-3,"RESET ORBIT",10,9+compactCameraNames.Length*rowH,popW-23,rowH-5,()=>{target.ResetOrbit();CloseHudPopup();UpdateCameraText(target);},false,16);
+            HudButtonChild(p,popW-3,popH-3,"HIDE / SHOW HUD",10,9+(compactCameraNames.Length+1)*rowH,popW-23,rowH-5,()=>{
                 overlayVisible=!overlayVisible;CloseHudPopup();ApplyCompactHud();
             },false,16);
         });
         ChildIcon(camMid.transform,74,50,"camera",6,15,20,20,White);
         compactCameraText=ChildText(camMid.transform,74,50,"TV",28,0,44,50,15,White,TextAnchor.MiddleCenter,true);
 
-        var camNext=ChildRect(cPill,pw,ph,154,4,28,56,"CamNext");
+        var camNext=ChildRect(cPill,pw,ph,154,3,28,56,"CamNext");
         camNext.gameObject.AddComponent<Image>().color=new Color(0,0,0,.001f);
         camNext.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
             int m=(target.CameraMode+1)%compactCameraNames.Length;
@@ -308,10 +313,11 @@ public sealed partial class Pitwall {
         });
         ChildText(camNext,28,56,"›",0,0,28,56,26,White,TextAnchor.MiddleCenter,true);
 
-        // Large floating HUD restore button when user hides HUD manually
-        var hudRestore=HudButton(screen,"HUD +",1468,826,120,60,()=>{overlayVisible=true;ApplyCompactHud();},false,20);
-        compactHudText=ButtonText(hudRestore);
-        hudRestore.gameObject.SetActive(false);
+        // Large floating HUD restore button pinned to far bottom-right when user hides HUD manually
+        var hrRt=HudEdgeRect("HudRestore",1f,0f,-12f,12f,124,58);
+        var hrBtn=HudButtonChild(hrRt,124,58,"HUD +",0,0,124,58,()=>{overlayVisible=true;ApplyCompactHud();},false,20);
+        compactHudText=ButtonText(hrBtn);
+        hrRt.gameObject.SetActive(false);
 
         RefreshCompactControls(rate());ApplyCompactHud();
     }
@@ -340,7 +346,8 @@ public sealed partial class Pitwall {
             if(managementPanels[i])managementPanels[i].SetActive(showUi&&managementSeat==i);
             if(managementTabs[i])managementTabs[i].gameObject.SetActive(showUi);
         }
-        if(compactHudText)compactHudText.transform.parent.gameObject.SetActive(!showUi);
+        if(compactHudText&&compactHudText.transform.parent&&compactHudText.transform.parent.parent)
+            compactHudText.transform.parent.parent.gameObject.SetActive(!showUi);
         if(radioRoot)radioRoot.SetActive(showUi&&Time.unscaledTime<radioUntil);
         if(commentaryRoot)commentaryRoot.SetActive(showUi&&Time.unscaledTime<commentaryUntil);
     }
@@ -348,47 +355,45 @@ public sealed partial class Pitwall {
     void ApplyDriverCardCollapseLayout(int seat){
         if(!drvCardRect[seat]||!drvBodyRoot[seat])return;
         bool col=drvCollapsed[seat];
-        float x=seat==0?10f:1000f,cw=590f;
+        float cw=560f;
         if(col){
-            // 1:1 Image 2 bottom-left collapsed bar (e.g. OCON [🔧][DRS] sleek 52px mobile bar at bottom!)
-            drvCardRect[seat].anchorMin=new Vector2(x/W,1f-(838f+52f)/H);
-            drvCardRect[seat].anchorMax=new Vector2((x+cw)/W,1f-838f/H);
+            // 1:1 Image 2 bottom-corner collapsed bar (e.g. OCON [🔧][DRS] sleek 50px bar flush to corner!)
+            drvCardRect[seat].sizeDelta=new Vector2(cw,50f);
             drvBodyRoot[seat].SetActive(false);
             if(drvHeaderBg[seat]){
-                drvHeaderBg[seat].rectTransform.anchorMin=new Vector2(2f/cw,2f/52f);
-                drvHeaderBg[seat].rectTransform.anchorMax=new Vector2((cw-2f)/cw,1f-2f/52f);
+                drvHeaderBg[seat].rectTransform.anchorMin=new Vector2(2f/cw,2f/50f);
+                drvHeaderBg[seat].rectTransform.anchorMax=new Vector2((cw-2f)/cw,1f-2f/50f);
             }
             if(activeDriverPopupSeat==seat)CloseHudPopup();
         }else{
-            drvCardRect[seat].anchorMin=new Vector2(x/W,1f-(658f+232f)/H);
-            drvCardRect[seat].anchorMax=new Vector2((x+cw)/W,1f-658f/H);
+            drvCardRect[seat].sizeDelta=new Vector2(cw,224f);
             drvBodyRoot[seat].SetActive(true);
             if(drvHeaderBg[seat]){
-                drvHeaderBg[seat].rectTransform.anchorMin=new Vector2(2f/cw,1f-48f/232f);
-                drvHeaderBg[seat].rectTransform.anchorMax=new Vector2((cw-2f)/cw,1f-2f/232f);
+                drvHeaderBg[seat].rectTransform.anchorMin=new Vector2(2f/cw,1f-46f/224f);
+                drvHeaderBg[seat].rectTransform.anchorMax=new Vector2((cw-2f)/cw,1f-2f/224f);
             }
         }
         if(drvCollapseLbl[seat])drvCollapseLbl[seat].text=col?"▴":"▾";
     }
 
-    // ── BOTTOM-LEFT & BOTTOM-RIGHT: LARGE MOBILE-TOUCHABLE 1:1 F1M24 DRIVER COMMAND CARDS (590 x 232) ──
+    // ── FAR BOTTOM-LEFT & FAR BOTTOM-RIGHT: EDGE-PINNED 1:1 F1M24 DRIVER COMMAND CARDS (560 x 224) ──
     void BuildF1DriverCard(int seat,bool isRace){
         if(!f1RoundedSprite||!f1DotSprite||!f1TyreRingSprite)EnsureTheme();
         int i=seat;
-        float x=i==0?10f:1000f,cw=590f,ch=232f;
+        float cw=560f,ch=224f;
         int id=roster.playerSlot(i);
         var drv=roster.slotDriver(id);
         string lastName=drv.name.Contains(" ")?drv.name.Substring(drv.name.LastIndexOf(' ')+1).ToUpperInvariant():drv.name.ToUpperInvariant();
         Color tCol=TeamTint(roster.slotTeam(id/2).color);
 
-        // Outer smooth rounded card shell (590 x 232 at y=658)
-        var outer=Rect(screen,"DriverCard_"+i,x,658,cw,ch);
+        // Outer smooth rounded card shell pinned directly to far bottom-left (seat 0) or far bottom-right (seat 1)
+        var outer=HudEdgeRect("DriverCard_"+i,i==0?0f:1f,0f,i==0?10f:-10f,10f,cw,ch);
         drvCardRect[i]=outer;drvCardRoot[i]=outer.gameObject;
         ChildBox(outer,cw,ch,0,0,cw,ch,HudBorder,true,false);
         ChildBox(outer,cw,ch,1.5f,1.5f,cw-3,ch-3,HudCardBg,true,false);
 
-        // 1. HEADER STRIP (586 x 46 at y=2..48)
-        float hw=cw-4,hh=46f;
+        // 1. HEADER STRIP (556 x 44 at y=2..46)
+        float hw=cw-4,hh=44f;
         var hdr=ChildBox(outer,cw,ch,2,2,hw,hh,i==hudFocusSeat?F1SelWhite:HudHeaderDark,true,true);
         drvHeaderBg[i]=hdr;
         hdr.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
@@ -399,39 +404,39 @@ public sealed partial class Pitwall {
             if(race!=null)RefreshRaceTower();
         });
         bool foc=i==hudFocusSeat;
-        drvPosLbl[i]=ChildText(hdr.transform,hw,hh,"1",8,0,34,hh,21,foc?F1DarkInk:White,TextAnchor.MiddleCenter,true);
-        ChildBox(hdr.transform,hw,hh,44,10,4,26,tCol,false,false);
-        drvNameLbl[i]=ChildText(hdr.transform,hw,hh,lastName,56,0,224,hh,21,foc?F1DarkInk:White,TextAnchor.MiddleLeft,true);
-        drvRadioIc[i]=ChildIcon(hdr.transform,hw,hh,"radio",284,14,18,18,foc?new Color(.36f,.42f,.52f,.85f):F1Sub);
+        drvPosLbl[i]=ChildText(hdr.transform,hw,hh,"1",8,0,32,hh,20,foc?F1DarkInk:White,TextAnchor.MiddleCenter,true);
+        ChildBox(hdr.transform,hw,hh,42,9,4,26,tCol,false,false);
+        drvNameLbl[i]=ChildText(hdr.transform,hw,hh,lastName,54,0,210,hh,20,foc?F1DarkInk:White,TextAnchor.MiddleLeft,true);
+        drvRadioIc[i]=ChildIcon(hdr.transform,hw,hh,"radio",268,13,18,18,foc?new Color(.36f,.42f,.52f,.85f):F1Sub);
 
         // Damage indicator + [DRS] Pill + Collapse Toggle (▾/▴) on right of header
-        var dmgBox=ChildBox(hdr.transform,hw,hh,424,8,36,30,new Color(.24f,.28f,.36f,.55f),true,false);
+        var dmgBox=ChildBox(hdr.transform,hw,hh,394,7,36,30,new Color(.24f,.28f,.36f,.55f),true,false);
         drvDamageBoxBg[i]=dmgBox;
         drvDamageIc[i]=ChildIcon(dmgBox.transform,36,30,"wrench",9,6,18,18,new Color(.58f,.64f,.72f,.80f));
 
-        var drsBox=ChildBox(hdr.transform,hw,hh,466,8,68,30,new Color(.22f,.26f,.34f,.62f),true,false);
+        var drsBox=ChildBox(hdr.transform,hw,hh,436,7,68,30,new Color(.22f,.26f,.34f,.62f),true,false);
         drvDrsBg[i]=drsBox;
         drvDrsLbl[i]=ChildText(drsBox.transform,68,30,"DRS",0,0,68,30,16,new Color(.66f,.71f,.80f,.90f),TextAnchor.MiddleCenter,true);
 
-        var colBtn=ChildBox(hdr.transform,hw,hh,538,6,44,34,new Color(0,0,0,.001f),false,true);
+        var colBtn=ChildBox(hdr.transform,hw,hh,508,5,44,34,new Color(0,0,0,.001f),false,true);
         colBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
             drvCollapsed[i]=!drvCollapsed[i];
             ApplyDriverCardCollapseLayout(i);
         });
         drvCollapseLbl[i]=ChildText(colBtn.transform,44,34,"▾",0,0,44,34,20,foc?F1DarkInk:F1Sub,TextAnchor.MiddleCenter,true);
 
-        // 2. CARD BODY (586 x 182 at y=48..230)
-        float bw=586f,bh=182f;
-        var body=ChildRect(outer,cw,ch,2,48,bw,bh,"Body");
+        // 2. CARD BODY (556 x 176 at y=46..222)
+        float bw=556f,bh=176f;
+        var body=ChildRect(outer,cw,ch,2,46,bw,bh,"Body");
         drvBodyRoot[i]=body.gameObject;
         ChildBox(body,bw,bh,0,0,bw,1,HudBorder,false,false);
 
-        // 2A. LEFT VERTICAL 4-ICON RAIL (w=58, 4 large 58x45 cells with 24x24 icons!)
+        // 2A. LEFT VERTICAL 4-ICON RAIL (w=56, 4 large 56x43.5 cells with 22x22 icons!)
         string[] railIcons={"car","helmet","wrench","chart"};
-        float rCellH=45f;
+        float rCellH=43.5f;
         for(int r=0;r<4;r++){
             int rIdx=r;float ry=1+r*rCellH;
-            var rb=ChildBox(body,bw,bh,0,ry,58,rCellH-1,r==0?F1SelWhite:new Color(.110f,.132f,.184f,.96f),false,true);
+            var rb=ChildBox(body,bw,bh,0,ry,56,rCellH-1,r==0?F1SelWhite:new Color(.110f,.132f,.184f,.96f),false,true);
             drvRailBg[i,r]=rb;
             rb.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
                 if(!isRace){
@@ -440,20 +445,20 @@ public sealed partial class Pitwall {
                     return;
                 }
                 if(rIdx==0){CloseHudPopup();}
-                else if(rIdx==1)ToggleDriverPopup(i,3); // Driving Options
-                else if(rIdx==2)ToggleDriverPopup(i,4); // Pit & Car Condition
-                else if(rIdx==3)ToggleDriverPopup(i,5); // Active Strategy Wear Graph (Image 2!)
+                else if(rIdx==1)ToggleDriverPopup(i,3);
+                else if(rIdx==2)ToggleDriverPopup(i,4);
+                else if(rIdx==3)ToggleDriverPopup(i,5);
             });
-            drvRailIc[i,r]=ChildIcon(rb.transform,58,rCellH-1,railIcons[r],17,10,24,24,r==0?F1DarkInk:F1Sub);
-            if(r<3)ChildBox(body,bw,bh,0,ry+rCellH-1,58,1,HudBorder,false,false);
+            drvRailIc[i,r]=ChildIcon(rb.transform,56,rCellH-1,railIcons[r],17,10,22,22,r==0?F1DarkInk:F1Sub);
+            if(r<3)ChildBox(body,bw,bh,0,ry+rCellH-1,56,1,HudBorder,false,false);
         }
-        ChildBox(body,bw,bh,58,1,1,bh-1,HudBorder,false,false);
+        ChildBox(body,bw,bh,56,1,1,bh-1,HudBorder,false,false);
 
-        // 2B. THREE LARGE TOUCH-FRIENDLY COLUMNS: PACE | FUEL | ERS (each 175 x 181)
-        float colW=175f,colH=181f;
+        // 2B. THREE LARGE TOUCH-FRIENDLY COLUMNS: PACE | FUEL | ERS (each 165 x 175)
+        float colW=165f,colH=175f;
 
-        // ── COL 1: PACE (x=59..234) ──
-        var paceOutline=ChildBox(body,bw,bh,59,1,colW,colH,new Color(0,0,0,0),false,false);
+        // ── COL 1: PACE (x=57..222) ──
+        var paceOutline=ChildBox(body,bw,bh,57,1,colW,colH,new Color(0,0,0,0),false,false);
         drvColOutline[i,0]=paceOutline;
         var paceCol=ChildBox(paceOutline.transform,colW,colH,2,2,colW-4,colH-4,new Color(.088f,.108f,.156f,.94f),false,true);
         paceCol.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
@@ -461,84 +466,84 @@ public sealed partial class Pitwall {
             ToggleDriverPopup(i,0);
         });
         float iw=colW-4,ih=colH-4;
-        var tRingRt=ChildRect(paceCol.transform,iw,ih,12,10,30,30,"PirelliRing");
+        var tRingRt=ChildRect(paceCol.transform,iw,ih,10,9,28,28,"PirelliRing");
         var tRing=tRingRt.gameObject.AddComponent<Image>();tRing.sprite=f1TyreRingSprite;tRing.color=F1Red;tRing.raycastTarget=false;
         drvTyreRingImg[i]=tRing;
-        drvTyreCharLbl[i]=ChildText(tRingRt,30,30,"S",0,0,30,30,15,F1Red,TextAnchor.MiddleCenter,true);
-        drvTyrePctLbl[i]=ChildText(paceCol.transform,iw,ih,"96%",50,8,108,34,22,White,TextAnchor.MiddleRight,true);
+        drvTyreCharLbl[i]=ChildText(tRingRt,28,28,"S",0,0,28,28,14,F1Red,TextAnchor.MiddleCenter,true);
+        drvTyrePctLbl[i]=ChildText(paceCol.transform,iw,ih,"96%",44,7,106,32,21,White,TextAnchor.MiddleRight,true);
 
-        ChildIcon(paceCol.transform,iw,ih,"tyre",14,54,22,22,F1Sub);
-        drvTyreTrendLbl[i]=ChildText(paceCol.transform,iw,ih,"",40,51,34,28,16,F1Cyan,TextAnchor.MiddleLeft,true);
-        drvTyreTempLbl[i]=ChildText(paceCol.transform,iw,ih,"90 °C",72,49,86,30,21,F1Sub,TextAnchor.MiddleRight,true);
+        ChildIcon(paceCol.transform,iw,ih,"tyre",12,51,20,20,F1Sub);
+        drvTyreTrendLbl[i]=ChildText(paceCol.transform,iw,ih,"",36,48,32,26,15,F1Cyan,TextAnchor.MiddleLeft,true);
+        drvTyreTempLbl[i]=ChildText(paceCol.transform,iw,ih,"90 °C",66,47,84,28,20,F1Sub,TextAnchor.MiddleRight,true);
 
         // 5 Crisp 11x11 Circular Pace Dots
         for(int d=0;d<5;d++){
-            var dRt=ChildRect(paceCol.transform,iw,ih,37+d*20,98,11,11,"PaceDot"+d);
+            var dRt=ChildRect(paceCol.transform,iw,ih,34+d*19,94,11,11,"PaceDot"+d);
             var dIm=dRt.gameObject.AddComponent<Image>();dIm.sprite=f1DotSprite;dIm.color=HudDotOff;dIm.raycastTarget=false;
             drvPaceDots[i,d]=dIm;
         }
-        var paceFoot=ChildBox(paceCol.transform,iw,ih,0,133,iw,44,HudBtnDark,false,false);drvPaceBtnBg[i]=paceFoot;
-        drvPaceBtnLbl[i]=ChildText(paceFoot.transform,iw,44,"PACE",12,0,iw-24,44,18,White,TextAnchor.MiddleLeft,true);
+        var paceFoot=ChildBox(paceCol.transform,iw,ih,0,129,iw,42,HudBtnDark,false,false);drvPaceBtnBg[i]=paceFoot;
+        drvPaceBtnLbl[i]=ChildText(paceFoot.transform,iw,42,"PACE",12,0,iw-24,42,17,White,TextAnchor.MiddleLeft,true);
 
-        ChildBox(body,bw,bh,234,1,1,bh-1,HudBorder,false,false);
+        ChildBox(body,bw,bh,222,1,1,bh-1,HudBorder,false,false);
 
-        // ── COL 2: FUEL (x=235..410) ──
-        var fuelOutline=ChildBox(body,bw,bh,235,1,colW,colH,new Color(0,0,0,0),false,false);
+        // ── COL 2: FUEL (x=223..388) ──
+        var fuelOutline=ChildBox(body,bw,bh,223,1,colW,colH,new Color(0,0,0,0),false,false);
         drvColOutline[i,1]=fuelOutline;
         var fuelCol=ChildBox(fuelOutline.transform,colW,colH,2,2,colW-4,colH-4,new Color(.088f,.108f,.156f,.94f),false,true);
         fuelCol.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
             if(!isRace){managementSeat=managementSeat==i?-1:i;ApplyCompactHud();return;}
             ToggleDriverPopup(i,1);
         });
-        ChildIcon(fuelCol.transform,iw,ih,"fuel",14,14,22,22,White);
-        drvFuelDeltaLbl[i]=ChildText(fuelCol.transform,iw,ih,"+0.4 Δ",44,8,114,34,21,White,TextAnchor.MiddleRight,true);
+        ChildIcon(fuelCol.transform,iw,ih,"fuel",12,13,20,20,White);
+        drvFuelDeltaLbl[i]=ChildText(fuelCol.transform,iw,ih,"+0.4 Δ",40,7,110,32,20,White,TextAnchor.MiddleRight,true);
 
-        ChildIcon(fuelCol.transform,iw,ih,"engine",14,54,22,22,F1Sub);
-        drvEngTempLbl[i]=ChildText(fuelCol.transform,iw,ih,"118 °C",44,49,114,30,21,HudCoralRed,TextAnchor.MiddleRight,true);
+        ChildIcon(fuelCol.transform,iw,ih,"engine",12,51,20,20,F1Sub);
+        drvEngTempLbl[i]=ChildText(fuelCol.transform,iw,ih,"118 °C",40,47,110,28,20,HudCoralRed,TextAnchor.MiddleRight,true);
 
         // 3 Crisp 11x11 Circular Fuel Dots
         for(int d=0;d<3;d++){
-            var dRt=ChildRect(fuelCol.transform,iw,ih,57+d*20,98,11,11,"FuelDot"+d);
+            var dRt=ChildRect(fuelCol.transform,iw,ih,53+d*19,94,11,11,"FuelDot"+d);
             var dIm=dRt.gameObject.AddComponent<Image>();dIm.sprite=f1DotSprite;dIm.color=HudDotOff;dIm.raycastTarget=false;
             drvFuelDots[i,d]=dIm;
         }
-        var fuelFoot=ChildBox(fuelCol.transform,iw,ih,0,133,iw,44,HudBtnDark,false,false);drvFuelBtnBg[i]=fuelFoot;
-        drvFuelBtnLbl[i]=ChildText(fuelFoot.transform,iw,44,"FUEL",12,0,iw-24,44,18,White,TextAnchor.MiddleLeft,true);
+        var fuelFoot=ChildBox(fuelCol.transform,iw,ih,0,129,iw,42,HudBtnDark,false,false);drvFuelBtnBg[i]=fuelFoot;
+        drvFuelBtnLbl[i]=ChildText(fuelFoot.transform,iw,42,"FUEL",12,0,iw-24,42,17,White,TextAnchor.MiddleLeft,true);
 
-        ChildBox(body,bw,bh,410,1,1,bh-1,HudBorder,false,false);
+        ChildBox(body,bw,bh,388,1,1,bh-1,HudBorder,false,false);
 
-        // ── COL 3: ERS (x=411..586) ──
-        var ersOutline=ChildBox(body,bw,bh,411,1,colW,colH,new Color(0,0,0,0),false,false);
+        // ── COL 3: ERS (x=389..554) ──
+        var ersOutline=ChildBox(body,bw,bh,389,1,colW,colH,new Color(0,0,0,0),false,false);
         drvColOutline[i,2]=ersOutline;
         var ersCol=ChildBox(ersOutline.transform,colW,colH,2,2,colW-4,colH-4,new Color(.088f,.108f,.156f,.94f),false,true);
         ersCol.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
             if(!isRace){managementSeat=managementSeat==i?-1:i;ApplyCompactHud();return;}
             ToggleDriverPopup(i,2);
         });
-        drvErsPctLbl[i]=ChildText(ersCol.transform,iw,ih,"100%",10,8,68,34,21,F1Amber,TextAnchor.MiddleLeft,true);
+        drvErsPctLbl[i]=ChildText(ersCol.transform,iw,ih,"100%",10,7,62,32,20,F1Amber,TextAnchor.MiddleLeft,true);
 
-        // Crisp 78x16 Yellow Battery Outline + Fill Gauge
-        var batOut=ChildBox(ersCol.transform,iw,ih,82,17,78,16,F1Amber,false,false);
-        var batIn=ChildBox(batOut.transform,78,16,2,2,74,12,new Color(.09f,.11f,.16f,1f),false,false);
-        var batFill=ChildBox(batIn.transform,74,12,0,0,74,12,F1Amber,false,false);
+        // Crisp 74x15 Yellow Battery Outline + Fill Gauge
+        var batOut=ChildBox(ersCol.transform,iw,ih,76,16,74,15,F1Amber,false,false);
+        var batIn=ChildBox(batOut.transform,74,15,2,2,70,11,new Color(.09f,.11f,.16f,1f),false,false);
+        var batFill=ChildBox(batIn.transform,70,11,0,0,70,11,F1Amber,false,false);
         batFill.type=Image.Type.Filled;batFill.fillMethod=Image.FillMethod.Horizontal;batFill.fillOrigin=0;batFill.fillAmount=1f;
         drvErsFillImg[i]=batFill;
 
         // Dual Harvest (left) / Deploy (right) 6px horizontal bars
-        ChildBox(ersCol.transform,iw,ih,12,62,70,6,HudDotOff,false,false);
-        var harv=ChildBox(ersCol.transform,iw,ih,12,62,70,6,F1Green,false,false);
+        ChildBox(ersCol.transform,iw,ih,10,59,66,6,HudDotOff,false,false);
+        var harv=ChildBox(ersCol.transform,iw,ih,10,59,66,6,F1Green,false,false);
         harv.type=Image.Type.Filled;harv.fillMethod=Image.FillMethod.Horizontal;harv.fillOrigin=1;harv.fillAmount=.2f;
         drvErsHarvestImg[i]=harv;
 
-        ChildBox(ersCol.transform,iw,ih,88,62,70,6,HudDotOff,false,false);
-        var depl=ChildBox(ersCol.transform,iw,ih,88,62,70,6,F1Amber,false,false);
+        ChildBox(ersCol.transform,iw,ih,82,59,68,6,HudDotOff,false,false);
+        var depl=ChildBox(ersCol.transform,iw,ih,82,59,68,6,F1Amber,false,false);
         depl.type=Image.Type.Filled;depl.fillMethod=Image.FillMethod.Horizontal;depl.fillOrigin=0;depl.fillAmount=.6f;
         drvErsDeployImg[i]=depl;
 
-        drvErsModeLbl[i]=ChildText(ersCol.transform,iw,ih,"N",10,86,iw-20,34,22,new Color(.86f,.90f,.96f,1f),TextAnchor.MiddleCenter,true);
+        drvErsModeLbl[i]=ChildText(ersCol.transform,iw,ih,"N",10,82,iw-20,34,21,new Color(.86f,.90f,.96f,1f),TextAnchor.MiddleCenter,true);
 
-        var ersFoot=ChildBox(ersCol.transform,iw,ih,0,133,iw,44,HudBtnDark,false,false);drvErsBtnBg[i]=ersFoot;
-        drvErsBtnLbl[i]=ChildText(ersFoot.transform,iw,44,"ERS",12,0,iw-24,44,18,White,TextAnchor.MiddleLeft,true);
+        var ersFoot=ChildBox(ersCol.transform,iw,ih,0,129,iw,42,HudBtnDark,false,false);drvErsBtnBg[i]=ersFoot;
+        drvErsBtnLbl[i]=ChildText(ersFoot.transform,iw,42,"ERS",12,0,iw-24,42,17,White,TextAnchor.MiddleLeft,true);
     }
 
     void RefreshDriverCardHighlights(){
@@ -583,14 +588,14 @@ public sealed partial class Pitwall {
         OpenDriverCommandPopup(seat,kind);
     }
 
-    // ── LARGE THUMB-FRIENDLY 1:1 F1M24 COMMAND POPUPS DIRECTLY ABOVE DRIVER CARD (w=590) ──
+    // ── LARGE THUMB-FRIENDLY 1:1 F1M24 COMMAND POPUPS DIRECTLY ABOVE EDGE-PINNED DRIVER CARD (w=560) ──
     void OpenDriverCommandPopup(int seat,int kind){
         if(race==null)return;
         if(!f1DotSprite)EnsureTheme();
         var c=race.cars[roster.playerSlot(seat)];
-        float x=seat==0?10f:1000f,w=590f;
+        float w=560f;
         float h=kind==0?346f:kind==5?284f:kind==4?356f:278f;
-        var p=HudPopup("DriverCmd",x,650f-h,w,h);
+        var p=HudPopupAnchored("DriverCmd",seat==0?0f:1f,0f,seat==0?10f:-10f,242f,w,h);
         float pw=w-3f,ph=h-3f;
         activeDriverPopupSeat=seat;activeDriverPopupKind=kind;
         RefreshDriverCardHighlights();
@@ -709,7 +714,7 @@ public sealed partial class Pitwall {
         if(topViewTitleText)topViewTitleText.text="DATA VIEW";
 
         float ow=926f,oh=540f;
-        var ov=Rect(screen,"HudDataView",314,104,ow,oh);
+        var ov=HudEdgeRect("HudDataView",.5f,.5f,0f,48f,ow,oh);
         hudDataOverlay=ov.gameObject;ov.SetAsLastSibling();
         ChildBox(ov,ow,oh,0,0,ow,oh,HudBorder,true,false);
         ChildBox(ov,ow,oh,1.5f,1.5f,ow-3,oh-3,new Color(.078f,.098f,.145f,.97f),true,true);
@@ -898,7 +903,7 @@ public sealed partial class Pitwall {
     }
 
     void BuildRadio(){
-        var p=Rect(screen,"TeamRadio",560,12,480,88);radioRoot=p.gameObject;
+        var p=HudEdgeRect("TeamRadio",.5f,1f,0f,-12f,480,88);radioRoot=p.gameObject;
         ChildBox(p,480,88,0,0,480,88,HudBorder,true,false);
         ChildBox(p,480,88,1.5f,1.5f,477,85,HudCardBg,true,false);
         ChildBox(p,480,88,5,10,5,68,F1Cyan,false,false);
@@ -910,7 +915,7 @@ public sealed partial class Pitwall {
     }
     void BuildCommentary(){
         commentary=new CommentaryDirector();commentarySpeech=screen.gameObject.AddComponent<CommentarySpeech>();
-        var panel=Rect(screen,"BroadcastCommentary",540,736,520,78);
+        var panel=HudEdgeRect("BroadcastCommentary",.5f,0f,0f,82f,520,78);
         commentaryRoot=panel.gameObject;
         ChildBox(panel,520,78,0,0,520,78,HudBorder,true,false);
         ChildBox(panel,520,78,1.5f,1.5f,517,75,HudShell,true,false);
@@ -927,7 +932,7 @@ public sealed partial class Pitwall {
         commentaryRoot.SetActive(overlayVisible&&Time.unscaledTime<commentaryUntil);
     }
     void BuildFastest(){
-        var p=Rect(screen,"FastestLapBanner",560,108,480,54);fastestRoot=p.gameObject;
+        var p=HudEdgeRect("FastestLapBanner",.5f,1f,0f,-108f,480,54);fastestRoot=p.gameObject;
         ChildBox(p,480,54,0,0,480,54,FastPurple,true,false);
         ChildBox(p,480,54,1.5f,1.5f,477,51,new Color(.11f,.04f,.20f,.95f),true,false);
         ChildBox(p,480,54,5,7,5,40,FastPurple,false,false);

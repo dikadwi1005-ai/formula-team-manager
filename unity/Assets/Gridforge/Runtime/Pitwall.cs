@@ -12,7 +12,7 @@ public sealed partial class Pitwall : MonoBehaviour {
     static readonly Color Ink=new Color(.051f,.067f,.102f,1), Panel=new Color(.086f,.110f,.165f,.96f), Panel2=new Color(.122f,.157f,.235f,.98f), Accent=new Color(.882f,.024f,.000f,1), Muted=new Color(.62f,.69f,.80f), White=new Color(.97f,.98f,1);
     const float W=1600,H=900;
     RosterData rosterData;GridTuning tuning;CalendarData calendar;SeasonRoster standard,roster;TeamIdentity custom;
-    Career career;Track track;Weekend weekend;RaceWorld sessionWorld;SessionPresentation sessionPresentation;bool sessionLoading;int managedPage,managedFocus,managedCameraFocus=-1;Text managedCamera;WeekendFlow weekendFlow;RaceSim race;FormationLap formation;RaceWorld world;Camera cam;RectTransform fullRoot,safe,screen;GameObject fullBackdrop;UnityEngine.Rect lastSafeArea;Font font;float introTime=-1f;
+    Career career;Track track;Weekend weekend;RaceWorld sessionWorld;SessionPresentation sessionPresentation;bool sessionLoading;int managedPage,managedFocus,managedCameraFocus=-1;Text managedCamera;WeekendFlow weekendFlow;RaceSim race;FormationLap formation;RaceWorld world;Camera cam;RectTransform fullRoot,safe,hudSafe,screen;GameObject fullBackdrop;UnityEngine.Rect lastSafeArea;Font font;float introTime=-1f;
     int venue,team=3,lapMode=0,speed=1,page,quality=1;bool rain=true,careerRace,saveLocked,recorded,profilerVisible=false,startingRace;float accum,hudTime,lastFrame;string status="";
     Text sessionText,weatherText,radioText,profileText,cameraText;Text[] timing,driverRead;Image[] timingColor;
     Text managedClock;Text[] managedRows,managedTimes,managedLaps,managedStates,managedDrivers,managedTyre,managedProgram,managedPace;Button[] managedRelease,managedBox,managedTyreBtn,managedProgramBtn,managedPaceBtn,managedSetupBtn;Button managedContinue;Button[] managedSpeedButtons;SessionTrackGraphic managedMap;
@@ -26,10 +26,11 @@ public sealed partial class Pitwall : MonoBehaviour {
         var eventObj=new GameObject("Touch input");eventObj.AddComponent<EventSystem>();eventObj.AddComponent<StandaloneInputModule>();
         var canvasObj=new GameObject("Pitwall UI",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
         var canvas=canvasObj.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;var scaler=canvasObj.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ConstantPixelSize;scaler.scaleFactor=1f;
-        fullRoot=Rect(canvasObj.transform,"Full display",0,0,W,H);fullBackdrop=Block(fullRoot,0,0,W,H,Ink).gameObject;fullBackdrop.GetComponent<Image>().raycastTarget=false;safe=Rect(fullRoot,"Touch safe area",0,0,W,H);Fit();profilerVisible=PlayerPrefs.GetInt("showProfiler",0)==1;ChooseTeam(Mathf.Clamp(PlayerPrefs.GetInt("team",3),0,custom==null?10:11));Quality(Mathf.Clamp(PlayerPrefs.GetInt("quality",1),0,2));ShowBootSplash();StartUpdateChannel();
+        fullRoot=Rect(canvasObj.transform,"Full display",0,0,W,H);fullBackdrop=Block(fullRoot,0,0,W,H,Ink).gameObject;fullBackdrop.GetComponent<Image>().raycastTarget=false;safe=Rect(fullRoot,"Touch safe area",0,0,W,H);hudSafe=Rect(fullRoot,"HUD full safe area",0,0,W,H);Fit();profilerVisible=PlayerPrefs.GetInt("showProfiler",0)==1;ChooseTeam(Mathf.Clamp(PlayerPrefs.GetInt("team",3),0,custom==null?10:11));Quality(Mathf.Clamp(PlayerPrefs.GetInt("quality",1),0,2));ShowBootSplash();StartUpdateChannel();
     }catch(Exception e){Debug.LogException(e);status=e.Message;if(safe!=null){NewPage("IMPORT ERROR","Check asset preparation");Label(screen,status,60,140,1480,120,28,White);}}}
     T Load<T>(string n){var asset=Resources.Load<TextAsset>("Gridforge/"+n);if(!asset)throw new InvalidOperationException("Missing packaged data "+n);return JsonUtility.FromJson<T>(asset.text);}
     void Fit(){if(safe==null)return;var a=Screen.safeArea;var b=SafeLayout.Bounds(Screen.width,Screen.height,a.x,a.y,a.width,a.height);
+        if(hudSafe){hudSafe.anchorMin=new Vector2(b[0],b[1]);hudSafe.anchorMax=new Vector2(b[2],b[3]);hudSafe.offsetMin=hudSafe.offsetMax=Vector2.zero;}
         float sw=(b[2]-b[0])*Screen.width,sh=(b[3]-b[1])*Screen.height,targetAspect=W/H;
         float left=b[0],bottom=b[1],right=b[2],top=b[3];
         if(sh>1f&&sw/sh>targetAspect){
@@ -52,7 +53,7 @@ public sealed partial class Pitwall : MonoBehaviour {
         ClearPauseOverlay();CloseMainMenu();if(name!="WEEKEND PREPARATION")EndGaragePreview();
         if(fullBackdrop)fullBackdrop.SetActive(!racePage);if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
         themedPage=true;EnsureTheme();
-        screen=Rect(safe,name,0,0,W,H);
+        screen=Rect(racePage&&hudSafe?hudSafe:safe,name,0,0,W,H);
         if(!racePage){ThemedBackdrop();}
         if(racePage)return;
         Block(screen,-320,0,W+640,80,F1TopBar).GetComponent<Image>().raycastTarget=false;
@@ -131,43 +132,53 @@ public sealed partial class Pitwall : MonoBehaviour {
         NewPage(WeekendFlow.Names[a.index]+"  /  PITWALL",track.name,true);ResetCompactHud(sessionWorld);
         sessionTower=BuildTower(10,10,BroadcastHudLayout.TowerWidth,WeekendFlow.Names[a.index],row=>{var ids=a.Ranked();int rank=row;if(rank<ids.Length){managedFocus=ids[rank];if(ids[rank]==roster.playerSlot(0))hudFocusSeat=0;else if(ids[rank]==roster.playerSlot(1))hudFocusSeat=1;UpdateManagedWorld();RefreshDriverCardHighlights();}},null,out sessionTowerFooter,out sessionTowerTitle);
         managedClock=sessionTowerLapText;
-        var map=Rect(screen,"Floating Session Map",1252,370,332,274);compactMapRoot=map.gameObject;
+        var map=HudEdgeRect("Floating Session Map",1f,1f,-16f,-362f,328,266);compactMapRoot=map.gameObject;
         managedMap=map.gameObject.AddComponent<SessionTrackGraphic>();managedMap.raycastTarget=false;managedMap.Bind(a);
         BuildRadio();CompactControls(sessionWorld,()=>managedSpeed,rate=>{managedSpeed=rate;RefreshManaged();},new[]{0,1,4,16,64},false);
         managedDrivers=new Text[2];managedTyre=new Text[2];managedProgram=new Text[2];managedPace=new Text[2];
         managedRelease=new Button[2];managedBox=new Button[2];managedTyreBtn=new Button[2];managedProgramBtn=new Button[2];managedPaceBtn=new Button[2];managedSetupBtn=new Button[2];
         for(int i=0;i<2;i++){
-            int iCaptured=i;int id=roster.playerSlot(i);float x=i==0?10:1000;Color tCol=TeamTint(roster.slotTeam(id/2).color);
-            var p=Block(screen,x,422,590,228,HudCardBg);SkinRound(p.GetComponent<Image>());managementPanels[i]=p.gameObject;
-            Block(p,8,4,W-16,18,tCol).GetComponent<Image>().raycastTarget=false;
-            managedDrivers[i]=TimingText(p,"",46,34,1518,240,17,White);
-            managedTyreBtn[i]=HudButton(p,"TYRE",42,290,372,240,()=>OpenSessionCommand(iCaptured,0),false,15);
-            managedProgramBtn[i]=HudButton(p,"RUN",428,290,372,240,()=>OpenSessionCommand(iCaptured,1),false,15);
-            managedPaceBtn[i]=HudButton(p,"PACE",814,290,372,240,()=>OpenSessionCommand(iCaptured,2),false,15);
-            managedSetupBtn[i]=HudButton(p,"SETUP",1200,290,372,240,()=>{PauseCurrent();ShowEngineering(iCaptured,true);},false,15);
-            managedRelease[i]=HudButton(p,"SEND OUT",42,566,758,284,()=>{if(a.Release(id)){managedFocus=id;UpdateManagedWorld();CompactRadio(roster.slotDriver(id).name+" / leave the garage","PIT WALL",true);}RefreshManaged();},true,18);
-            managedBox[i]=HudButton(p,"BOX",814,566,758,284,()=>{if(a.Box(id))CompactRadio(roster.slotDriver(id).name+" / box this lap","TEAM RADIO",true);RefreshManaged();},false,18);
+            int iCaptured=i;int id=roster.playerSlot(i);Color tCol=TeamTint(roster.slotTeam(id/2).color);
+            float mw=560f,mh=216f;
+            var p=HudEdgeRect("Manage_"+i,i==0?0f:1f,0f,i==0?10f:-10f,242f,mw,mh);
+            ChildBox(p,mw,mh,0,0,mw,mh,HudBorder,true,false);
+            var inner=ChildBox(p,mw,mh,1.5f,1.5f,mw-3,mh-3,HudCardBg,true,true).rectTransform;
+            managementPanels[i]=p.gameObject;
+            float iw=mw-3f,ih=mh-3f;
+            ChildBox(inner,iw,ih,4,2,iw-8,4,tCol,false,false);
+            managedDrivers[i]=ChildText(inner,iw,ih,"",14,10,iw-28,52,17,White,TextAnchor.MiddleLeft,true);
+            float bw4=(iw-46f)/4f;
+            managedTyreBtn[i]=HudButtonChild(inner,iw,ih,"TYRE",14,68,bw4,56,()=>OpenSessionCommand(iCaptured,0),false,16);
+            managedProgramBtn[i]=HudButtonChild(inner,iw,ih,"RUN",14+(bw4+6)*1,68,bw4,56,()=>OpenSessionCommand(iCaptured,1),false,16);
+            managedPaceBtn[i]=HudButtonChild(inner,iw,ih,"PACE",14+(bw4+6)*2,68,bw4,56,()=>OpenSessionCommand(iCaptured,2),false,16);
+            managedSetupBtn[i]=HudButtonChild(inner,iw,ih,"SETUP",14+(bw4+6)*3,68,bw4,56,()=>{PauseCurrent();ShowEngineering(iCaptured,true);},false,16);
+            float bw2=(iw-36f)/2f;
+            managedRelease[i]=HudButtonChild(inner,iw,ih,"SEND OUT",14,134,bw2,66,()=>{if(a.Release(id)){managedFocus=id;UpdateManagedWorld();CompactRadio(roster.slotDriver(id).name+" / leave the garage","PIT WALL",true);}RefreshManaged();},true,19);
+            managedBox[i]=HudButtonChild(inner,iw,ih,"BOX",22+bw2,134,bw2,66,()=>{if(a.Box(id))CompactRadio(roster.slotDriver(id).name+" / box this lap","TEAM RADIO",true);RefreshManaged();},false,19);
             managedTyre[i]=ButtonText(managedTyreBtn[i]);managedProgram[i]=ButtonText(managedProgramBtn[i]);managedPace[i]=ButtonText(managedPaceBtn[i]);
             DriverTab(i,TimingDisplay.Code(roster.slotDriver(id).name));
         }
-        managedContinue=HudButton(screen,"NEXT SESSION  ›",612,756,378,64,()=>{
+        var contRt=HudEdgeRect("NextSessionBtn",.5f,0f,0f,84f,380f,64f);
+        managedContinue=HudButtonChild(contRt,380,64,"NEXT SESSION  ›",0,0,380,64,()=>{
             if(a.Finished)ShowSessionResults(a);
-        },true,18);
+        },true,19);
+        managementSeat=0;
         cam.enabled=true;UpdateManagedWorld();RefreshManaged();ApplyCompactHud();
     }
     void OpenSessionCommand(int seat,int mode){
         var a=weekendFlow.Active;int id=roster.playerSlot(seat);var c=a.cars[id];
         string[] choices=mode==0?RaceSim.TYRES:mode==1?new[]{"1 LAP","3 LAPS","5 LAPS"}:new[]{"CONSERVE","BALANCED","PUSH"};
         int current=mode==0?c.tyre:mode==1?(c.program-1)/2:c.pace;
-        float h=choices.Length*48+48,x=seat==0?16:1244;
-        var panel=HudPopup(new[]{"TYRE COMPOUND","RUN LENGTH","PACE"}[mode],x,456-h,340,h);
-        TimingText(panel,new[]{"TYRE COMPOUND","RUN LENGTH","PACE"}[mode],40,16*H/h,1520,28*H/h,15,F1Cyan,TextAnchor.MiddleCenter);
+        float w=340f,h=choices.Length*52f+54f;
+        var panel=HudPopupAnchored(new[]{"TYRE COMPOUND","RUN LENGTH","PACE"}[mode],seat==0?0f:1f,0f,seat==0?10f:-10f,466f,w,h);
+        float pw=w-3f,ph=h-3f;
+        ChildText(panel,pw,ph,new[]{"TYRE COMPOUND","RUN LENGTH","PACE"}[mode],12,10,pw-24,32,16,F1Cyan,TextAnchor.MiddleCenter,true);
         for(int k=0;k<choices.Length;k++){
-            int choice=k;var b=HudButton(panel,choices[k],40,(46+k*48)*H/h,1520,42*H/h,()=>{
+            int choice=k;HudButtonChild(panel,pw,ph,choices[k],12,48+k*52,pw-24,44,()=>{
                 if(mode==2){if(a.SetPace(id,choice))CompactRadio(roster.slotDriver(id).name+" / pace "+choices[choice],"TEAM RADIO",true);}
                 else a.Configure(id,mode==0?choice:c.tyre,mode==1?choice*2+1:c.program,c.pace);
                 CloseHudPopup();RefreshManaged();
-            },current==k,16);
+            },current==k,17);
         }
     }
     void RefreshManaged(){
@@ -267,8 +278,10 @@ public sealed partial class Pitwall : MonoBehaviour {
     void FormationPage(){
         hudTime=0;
         NewPage("FORMATION LAP",track.name,true);ResetCompactHud(world);
-        formationText=Label(screen,"",242,10,940,38,19,White);BuildRaceTower();BuildLiveRaceMap();
-        HudButton(screen,"SKIP FORMATION  ›",1232,822,350,56,SkipFormation,false,18);
+        var fRt=HudEdgeRect("FormationStatus",.5f,1f,0f,-14f,680,44);
+        formationText=ChildText(fRt,680,44,"",0,0,680,44,20,White,TextAnchor.MiddleCenter,true);BuildRaceTower();BuildLiveRaceMap();
+        var skipRt=HudEdgeRect("SkipFormation",1f,0f,-14f,14f,320,62);
+        HudButtonChild(skipRt,320,62,"SKIP FORMATION  ›",0,0,320,62,SkipFormation,true,19);
         CompactControls(world,()=>speed,r=>speed=r,new[]{0,1,4,16},false);RefreshFormation();
     }
     void SkipFormation(){
@@ -283,14 +296,18 @@ public sealed partial class Pitwall : MonoBehaviour {
         NewPage("STARTING GRID",track.name,true);ResetCompactHud(world);
         lightTime=0;lightRelease=5.30f+(float)new System.Random().NextDouble()*1.50f;speed=1;
         BuildRaceTower();world.SelectCamera(0);
-        var p=Block(screen,624,68,352,68,new Color(.025f,.030f,.039f,.80f));lightOverlay=p.gameObject;Skin(p.GetComponent<Image>());
+        var p=HudEdgeRect("StartLights",.5f,1f,0f,-48f,380,82);lightOverlay=p.gameObject;
+        ChildBox(p,380,82,0,0,380,82,new Color(.025f,.030f,.039f,.86f),true,false);
         startLight=new Image[5];
         for(int i=0;i<5;i++){
-            var rt=Rect(p,"Start lamp "+i,75+i*303,101,250,698);
+            var rt=ChildRect(p,380,82,22+i*70,13,56,56,"Start lamp "+i);
             var im=rt.gameObject.AddComponent<Image>();im.sprite=StartLampSprite();im.color=new Color(.21f,.075f,.088f,1);im.raycastTarget=false;startLight[i]=im;
         }
-        lightsText=Label(screen,"",624,140,352,24,15,White,TextAnchor.MiddleCenter);
-        world.SetLaunchAudio(true);HudButton(screen,"Ⅱ",1536,12,50,48,PauseCurrent,false,22);
+        var ltRt=HudEdgeRect("LightsLabel",.5f,1f,0f,-136f,380,28);
+        lightsText=ChildText(ltRt,380,28,"",0,0,380,28,16,White,TextAnchor.MiddleCenter,true);
+        world.SetLaunchAudio(true);
+        var pRt=HudEdgeRect("LightsPause",1f,1f,-12f,-12f,56,56);
+        HudButtonChild(pRt,56,56,"Ⅱ",0,0,56,56,PauseCurrent,false,22);
     }
     Sprite lampSprite;Texture2D lampTexture;
     Sprite StartLampSprite(){

@@ -147,6 +147,15 @@ public sealed partial class Pitwall {
         if(!f1PillSprite)return;
         image.sprite=f1PillSprite;image.type=Image.Type.Sliced;
     }
+    // Pins a true 1:1 square-pixel (w x h) HUD element directly to any edge/corner/center of the full-width safe area (ZERO stretch, ZERO floating gaps on 20:9/21:9 phones!)
+    RectTransform HudEdgeRect(string name,float ax,float ay,float ox,float oy,float w,float h){
+        var rt=new GameObject(name,typeof(RectTransform)).GetComponent<RectTransform>();
+        rt.SetParent(screen,false);
+        rt.anchorMin=rt.anchorMax=rt.pivot=new Vector2(ax,ay);
+        rt.anchoredPosition=new Vector2(ox,oy);
+        rt.sizeDelta=new Vector2(w,h);
+        return rt;
+    }
     // Pixel-exact local coordinate helpers inside any container of virtual size (pw, ph) -> ZERO squished circles or icons!
     RectTransform ChildRect(Transform parent,float pw,float ph,float x,float y,float w,float h,string name="Item"){
         var rt=new GameObject(name,typeof(RectTransform)).GetComponent<RectTransform>();

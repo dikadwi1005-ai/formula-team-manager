@@ -36,8 +36,10 @@ public sealed partial class Pitwall {
     }
     RectTransform Modal(string title,string subtitle){
         if(pauseOverlay){pauseOverlay.SetActive(false);Destroy(pauseOverlay);}
-        var p=Block(screen,0,0,W,H,new Color(.020f,.028f,.046f,.94f));
-        pauseOverlay=p.gameObject;p.SetAsLastSibling();
+        var dim=Block(fullRoot,0,0,W,H,new Color(.020f,.028f,.046f,.92f));
+        pauseOverlay=dim.gameObject;dim.SetAsLastSibling();
+        var p=new GameObject("ModalFrame",typeof(RectTransform)).GetComponent<RectTransform>();
+        p.SetParent(dim,false);p.anchorMin=p.anchorMax=p.pivot=new Vector2(.5f,.5f);p.anchoredPosition=Vector2.zero;p.sizeDelta=new Vector2(W,H);
         var card=Block(p,24,24,1552,852,F1Card);Skin(card.GetComponent<Image>());card.GetComponent<Image>().raycastTarget=false;
         Block(p,30,24,1540,5,F1Red).GetComponent<Image>().raycastTarget=false;
         HqText(p,title,62,48,1476,76,34,White,TextAnchor.MiddleLeft,true,true);

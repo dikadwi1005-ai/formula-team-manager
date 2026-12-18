@@ -43,10 +43,10 @@ public sealed partial class Pitwall {
         float rowH=33f;
         float pageBarH=totalCars>count?34f:0f;
         float th=topHdrH+count*rowH+pageBarH+6f;
-        var parent=Rect(screen,"Full field timing",x,y,tw,th);
+        var parent=HudEdgeRect("Full field timing",0f,1f,10f,-10f,tw,th);
         if(title=="RACE")raceTowerRoot=parent.gameObject;else sessionTowerRoot=parent.gameObject;
 
-        // 1:1 F1 Manager 24 Rounded Dark Carbon Timing Tower — enlarged for crisp mobile readability & touch!
+        // 1:1 F1 Manager 24 Rounded Dark Carbon Timing Tower — pinned flush to far top-left edge!
         var frame=ChildBox(parent,tw,th,0,0,tw,th,new Color(.62f,.67f,.76f,.64f),true,false);
         if(title=="RACE")raceTowerFrame=frame;else sessionTowerFrame=frame;
         ChildBox(parent,tw,th,2,2,tw-4,th-4,F1Slate,true,false);
@@ -84,10 +84,10 @@ public sealed partial class Pitwall {
             midBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
                 if(hudPopup&&hudPopup.name=="Timing metrics"){CloseHudPopup();return;}
                 float popW=264f,popH=metricCount*48f+16f;
-                var popup=HudPopup("Timing metrics",x+tw+10,y+46,popW,popH);popup.name="Timing metrics";
+                var popup=HudPopupAnchored("Timing metrics",0f,1f,tw+18f,-64f,popW,popH);popup.name="Timing metrics";
                 foreach(TowerMetric metric in Enum.GetValues(typeof(TowerMetric))){
                     var chosen=metric;
-                    HudButtonChild(popup,popW,popH,BroadcastFeatures.Heading(chosen),10,8+(int)chosen*48,popW-20,42,()=>{towerMetric=chosen;CloseHudPopup();RefreshRaceTower();},chosen==towerMetric,17);
+                    HudButtonChild(popup,popW-3,popH-3,BroadcastFeatures.Heading(chosen),10,8+(int)chosen*48,popW-23,42,()=>{towerMetric=chosen;CloseHudPopup();RefreshRaceTower();},chosen==towerMetric,17);
                 }
             });
         }
@@ -102,9 +102,10 @@ public sealed partial class Pitwall {
             var hit=rt.gameObject.AddComponent<Button>();hit.targetGraphic=bg;hit.onClick.AddListener(()=>focus(towerOffset+slot));
 
             // Right-half frosted translucent gap strip
-            var gapBg=ChildBox(rt,rw,rowH,142,0,rw-142,rowH,F1TowerGapTint,false,false);
+            var gapBg=ChildBox(rt,rw,rowH,136,0,rw-136,rowH,F1TowerGapTint,false,false);
             var tBar=ChildBox(rt,rw,rowH,38,5,4,rowH-10,White,false,false);
-            var mark=ChildRect(rt,rw,rowH,46,6,28,21,"Team identity").gameObject.AddComponent<TimingTeamMark>();mark.raycastTarget=false;
+            // Crisp clean team emblem (NO overlapping text on top of the emblem!)
+            var mark=ChildRect(rt,rw,rowH,46,6,24,21,"Team identity").gameObject.AddComponent<TimingTeamMark>();mark.raycastTarget=false;
 
             // Crisp square 24x24 circular Pirelli Tyre Ring — shown ONLY in TYRE AGE metric mode!
             var tRingRt=ChildRect(rt,rw,rowH,rw-30,4.5f,24,24,"TyreRing");
@@ -112,15 +113,14 @@ public sealed partial class Pitwall {
             tRing.sprite=f1TyreRingSprite;tRing.color=White;tRing.raycastTarget=false;
 
             var posLbl=ChildText(rt,rw,rowH,"",2,0,36,rowH,17,White,TextAnchor.MiddleCenter,true);
-            var teamLbl=ChildText(rt,rw,rowH,"",46,6,28,21,11,White,TextAnchor.MiddleCenter,true);
-            var codeLbl=ChildText(rt,rw,rowH,"",80,0,60,rowH,18,White,TextAnchor.MiddleLeft,true);
-            var fastLbl=ChildText(rt,rw,rowH,"",146,0,44,rowH,13,FastPurple,TextAnchor.MiddleLeft,true);
-            var gapLbl=ChildText(rt,rw,rowH,"",146,0,rw-154,rowH,17,White,TextAnchor.MiddleRight,true);
+            var codeLbl=ChildText(rt,rw,rowH,"",76,0,58,rowH,18,White,TextAnchor.MiddleLeft,true);
+            var fastLbl=ChildText(rt,rw,rowH,"",140,0,44,rowH,13,FastPurple,TextAnchor.MiddleLeft,true);
+            var gapLbl=ChildText(rt,rw,rowH,"",140,0,rw-148,rowH,17,White,TextAnchor.MiddleRight,true);
             var tyreLbl=ChildText(tRingRt,24,24,"",0,0,24,24,13,White,TextAnchor.MiddleCenter,true);
 
             rows[i]=new TowerRow{
                 root=rt.gameObject,background=bg,gapBg=gapBg,teamBar=tBar,mark=mark,tyreRing=tRing,
-                position=posLbl,team=teamLbl,code=codeLbl,fast=fastLbl,gap=gapLbl,tyre=tyreLbl
+                position=posLbl,team=null,code=codeLbl,fast=fastLbl,gap=gapLbl,tyre=tyreLbl
             };
         }
 
@@ -144,8 +144,8 @@ public sealed partial class Pitwall {
         bool focusedPlayer=player&&id==roster.playerSlot(hudFocusSeat);
         var tint=TeamTint(roster.slotTeam(id/2).color);
         row.teamBar.color=tint;
-        row.mark.SetIdentity(roster.sourceTeamIndex(id/2),Color.Lerp(tint,new Color(.05f,.07f,.10f),.25f));
-        row.team.text=roster.slotTeam(id/2).code;row.team.color=White;
+        row.mark.SetIdentity(roster.sourceTeamIndex(id/2),Color.Lerp(tint,White,.12f));
+        if(row.team){row.team.text=roster.slotTeam(id/2).code;row.team.color=White;}
 
         // 1:1 F1M24: Active focused player row highlights in CRISP WHITE with dark ink text (Image 1 & 2!)
         Color fg=focusedPlayer?F1DarkInk:White;

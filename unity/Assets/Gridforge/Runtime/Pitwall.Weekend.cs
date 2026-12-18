@@ -312,9 +312,11 @@ public sealed partial class Pitwall {
         Transform root;
         if(live){
             if(pauseOverlay){pauseOverlay.SetActive(false);Destroy(pauseOverlay);}
-            var bg=Block(screen,0,0,W,H,new Color(.068f,.084f,.124f,.97f));
-            pauseOverlay=bg.gameObject;bg.SetAsLastSibling();
-            root=bg;
+            var dim=Block(fullRoot,0,0,W,H,new Color(.052f,.068f,.108f,.96f));
+            pauseOverlay=dim.gameObject;dim.SetAsLastSibling();
+            var frame=new GameObject("LiveSetupFrame",typeof(RectTransform)).GetComponent<RectTransform>();
+            frame.SetParent(dim,false);frame.anchorMin=frame.anchorMax=frame.pivot=new Vector2(.5f,.5f);frame.anchoredPosition=Vector2.zero;frame.sizeDelta=new Vector2(W,H);
+            root=frame;
         }else{
             ClearPauseOverlay();CloseMainMenu();EndGaragePreview();
             if(fullBackdrop)fullBackdrop.SetActive(true);
