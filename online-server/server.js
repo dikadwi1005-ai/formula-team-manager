@@ -26,11 +26,11 @@ const GRID_TEAMS = [
   { id: 8, code: 'WIL', name: 'Williams' },
   { id: 9, code: 'AUD', name: 'Audi' },
   { id: 10, code: 'CAD', name: 'Cadillac' },
-  { id: 11, code: 'APX', name: 'Custom Team 12' },
+  { id: 11, code: 'APX', name: 'Apex GP' },
 ];
 const F1_POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 
-// ── GCP Metadata Server OAuth2 Access Token (for Cloud Run -> Firestore Enterprise) ──
+// ── GCP Metadata Server OAuth2 Access Token (Cloud Run -> Firestore Enterprise) ──
 let cachedToken = { token: '', exp: 0 };
 async function getGcpAccessToken() {
   if (cachedToken.token && Date.now() < cachedToken.exp - 60000) return cachedToken.token;
@@ -143,6 +143,73 @@ async function fsQueryLeaguesByMember(uid) {
   return rows.filter((r) => r.document).map((r) => fromFsDoc(r.document));
 }
 
+async function fsQueryOpenLobbies() {
+  const token = await getGcpAccessToken();
+  const res = await fetch(`${FS_BASE}:runQuery`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: 'leagues' }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: 'status' },
+            op: 'EQUAL',
+            value: { stringValue: 'WAITING_FOR_RIVAL' },
+          },
+        },
+        limit: 24,
+      },
+    }),
+  });
+  if (!res.ok) throw new Error(`Firestore LOBBIES ${res.status}: ${await res.text()}`);
+  const rows = await res.json();
+  const cutoff = Date.now() - 48 * 3600 * 1000;
+  return rows
+    .filter((r) => r.document)
+    .map((r) => fromFsDoc(r.document))
+    .filter((l) => l && l.isPublic !== false && (!l.updatedAtMs || l.updatedAtMs > cutoff))
+    .sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0))
+    .slice(0, 10);
+}
+
+// ── Server-Persisted Session Secret for Seamless In-Game Sessions ──
+let cachedSessionSecret = '';
+async function getSessionSecret() {
+  if (cachedSessionSecret) return cachedSessionSecret;
+  const doc = await fsGet('server_meta/session_secret');
+  if (doc && typeof doc.secret === 'string' && doc.secret.length >= 32) {
+    cachedSessionSecret = doc.secret;
+    return cachedSessionSecret;
+  }
+  const fresh = crypto.randomBytes(32).toString('hex');
+  await fsSet('server_meta/session_secret', { secret: fresh, createdAtMs: Date.now() });
+  cachedSessionSecret = fresh;
+  return cachedSessionSecret;
+}
+
+async function signGameSession(uid, name) {
+  const secret = await getSessionSecret();
+  const payload = Buffer.from(
+    JSON.stringify({ uid, name, iat: Date.now(), exp: Date.now() + 30 * 24 * 3600 * 1000 })
+  ).toString('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
+  return `gf1.${payload}.${sig}`;
+}
+
+async function verifyGameSession(token) {
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts[0] !== 'gf1') throw new Error('Malformed session token');
+  const secret = await getSessionSecret();
+  const expected = crypto.createHmac('sha256', secret).update(parts[1]).digest('base64url');
+  const a = Buffer.from(parts[2]);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) throw new Error('Invalid session signature');
+  const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+  if (!payload.uid || (payload.exp && Date.now() > payload.exp)) throw new Error('Session expired');
+  return { uid: payload.uid, name: payload.name || 'Team Principal', email: '' };
+}
+
 // ── Firebase Auth ID Token Verification via Google Identity Toolkit ──
 async function verifyFirebaseIdToken(idToken) {
   if (!idToken || idToken.length < 40) throw new Error('Missing Firebase ID token');
@@ -166,6 +233,92 @@ async function verifyFirebaseIdToken(idToken) {
     name: user.displayName || (user.email ? user.email.split('@')[0] : 'Team Principal'),
     email: user.email || '',
   };
+}
+
+async function requireUser(req) {
+  const authHeader = req.headers.authorization || '';
+  const m = authHeader.match(/^Bearer\s+(.+)$/i);
+  if (!m) throw new Error('Missing authorization token');
+  const tok = m[1].trim();
+  if (tok.startsWith('gf1.')) return verifyGameSession(tok);
+  return verifyFirebaseIdToken(tok);
+}
+
+// ── Profile Helpers ──
+function rankForRating(rating) {
+  if (rating >= 1800) return 'WORLD CHAMPION';
+  if (rating >= 1450) return 'ELITE PRINCIPAL';
+  if (rating >= 1200) return 'PRO STRATEGIST';
+  if (rating >= 1050) return 'CHALLENGER';
+  return 'ROOKIE PRINCIPAL';
+}
+
+function cleanName(raw) {
+  const s = String(raw || '').replace(/[^\w\s.-]/g, '').trim().slice(0, 22);
+  return s.length >= 2 ? s : 'Team Principal';
+}
+
+function cleanNat(raw) {
+  const s = String(raw || 'INA').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
+  return s.length === 3 ? s : 'INA';
+}
+
+function cleanHex(raw) {
+  const s = String(raw || 'E10600').toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 6);
+  return s.length === 6 ? s : 'E10600';
+}
+
+async function getOrCreateProfile(uid, defaults = {}) {
+  const existing = await fsGet(`profiles/${uid}`);
+  if (existing) {
+    existing.rankTitle = rankForRating(Number(existing.rating) || 1000);
+    return existing;
+  }
+  const now = Date.now();
+  const created = {
+    uid,
+    displayName: cleanName(defaults.displayName || 'Team Principal'),
+    nationality: cleanNat(defaults.nationality || 'INA'),
+    helmetHex: cleanHex(defaults.helmetHex || 'E10600'),
+    favoriteTeamId: Math.min(11, Math.max(0, Number(defaults.favoriteTeamId) || 0)),
+    wins: 0,
+    podiums: 0,
+    races: 0,
+    points: 0,
+    rating: 1000,
+    antiCheatStatus: 'VERIFIED',
+    createdAtMs: now,
+    updatedAtMs: now,
+  };
+  await fsSet(`profiles/${uid}`, created);
+  created.rankTitle = rankForRating(created.rating);
+  return created;
+}
+
+async function awardProfileRaceStats(uid, teamId, finalOrder) {
+  if (!uid) return;
+  try {
+    const prof = await getOrCreateProfile(uid);
+    const d1 = teamId * 2;
+    const d2 = teamId * 2 + 1;
+    const pos1 = finalOrder.indexOf(d1);
+    const pos2 = finalOrder.indexOf(d2);
+    const bestPos = Math.min(pos1 >= 0 ? pos1 : 24, pos2 >= 0 ? pos2 : 24);
+    const pts = (pos1 >= 0 && pos1 < 10 ? F1_POINTS[pos1] : 0) + (pos2 >= 0 && pos2 < 10 ? F1_POINTS[pos2] : 0);
+    const next = {
+      ...prof,
+      races: (Number(prof.races) || 0) + 1,
+      wins: (Number(prof.wins) || 0) + (bestPos === 0 ? 1 : 0),
+      podiums: (Number(prof.podiums) || 0) + (bestPos < 3 ? 1 : 0),
+      points: (Number(prof.points) || 0) + pts,
+      rating: Math.max(800, (Number(prof.rating) || 1000) + Math.round(pts * 1.8) + (bestPos === 0 ? 25 : bestPos < 3 ? 12 : 4)),
+      updatedAtMs: Date.now(),
+    };
+    delete next.rankTitle;
+    await fsSet(`profiles/${uid}`, next);
+  } catch (e) {
+    console.error('awardProfileRaceStats failed:', e.message);
+  }
 }
 
 // ── Anti-Cheat Validators ──
@@ -307,11 +460,37 @@ function readJsonBody(req) {
   });
 }
 
-async function requireUser(req) {
-  const authHeader = req.headers.authorization || '';
-  const m = authHeader.match(/^Bearer\s+(.+)$/i);
-  if (!m) throw new Error('Missing Firebase ID token');
-  return verifyFirebaseIdToken(m[1]);
+function makeLeagueDoc(user, teamId, laps, venueKey, isPublic) {
+  const code = makeRoomCode();
+  const now = Date.now();
+  return {
+    code,
+    status: 'WAITING_FOR_RIVAL',
+    isPublic: isPublic !== false,
+    seasonSeed: makeSeed(),
+    round: 1,
+    laps,
+    venueKey,
+    roundSeed: makeSeed(),
+    roundNonce: makeNonce(),
+    raceStartedAtMs: 0,
+    hostUid: user.uid,
+    hostName: user.name,
+    hostTeamId: teamId,
+    hostReady: false,
+    rivalUid: '',
+    rivalName: '',
+    rivalTeamId: -1,
+    rivalReady: false,
+    memberIds: [user.uid],
+    aiTeamIds: GRID_TEAMS.map((t) => t.id).filter((id) => id !== teamId),
+    standings: Array(24).fill(0),
+    submissions: {},
+    lastVerifiedOrder: [],
+    antiCheatFlags: 0,
+    createdAtMs: now,
+    updatedAtMs: now,
+  };
 }
 
 const indexHtml = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
@@ -341,7 +520,7 @@ const server = http.createServer(async (req, res) => {
         service: 'gridforge-online-server',
         database: DATABASE_ID,
         minAppVersion: MIN_APP_VERSION,
-        antiCheat: 'server-authoritative-v1',
+        antiCheat: 'server-authoritative-v2',
         gridSize: 12,
         humanSlots: 2,
         aiSlots: 10,
@@ -356,7 +535,43 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { teams: GRID_TEAMS });
     }
 
-    // Authenticated routes below
+    // Direct 1-tap In-Game Session & Cloud Profile creation (no external browser needed)
+    if (req.method === 'POST' && p === '/api/auth/session') {
+      const body = await readJsonBody(req);
+      const deviceKey = String(body.deviceKey || '').trim();
+      if (deviceKey.length < 16 || deviceKey.length > 128) {
+        return sendJson(res, 400, { error: 'Invalid deviceKey' });
+      }
+      const integrityErrors = validateIntegrityPayload(body.integrity);
+      if (integrityErrors.length > 0) {
+        await logAntiCheat('AUTH', 'device', 'REJECTED', integrityErrors);
+        return sendJson(res, 403, { error: 'Anti-cheat check failed', reasons: integrityErrors });
+      }
+      const uid = 'mgr_' + crypto.createHash('sha256').update('gridforge-v1:' + deviceKey).digest('hex').slice(0, 20);
+      let profile = await getOrCreateProfile(uid, {
+        displayName: body.displayName,
+        nationality: body.nationality,
+        helmetHex: body.helmetHex,
+        favoriteTeamId: body.favoriteTeamId,
+      });
+      if (body.displayName || body.nationality || body.helmetHex || body.favoriteTeamId !== undefined) {
+        const updated = {
+          ...profile,
+          displayName: body.displayName ? cleanName(body.displayName) : profile.displayName,
+          nationality: body.nationality ? cleanNat(body.nationality) : profile.nationality,
+          helmetHex: body.helmetHex ? cleanHex(body.helmetHex) : profile.helmetHex,
+          favoriteTeamId: body.favoriteTeamId !== undefined ? Math.min(11, Math.max(0, Number(body.favoriteTeamId) || 0)) : profile.favoriteTeamId,
+          updatedAtMs: Date.now(),
+        };
+        delete updated.rankTitle;
+        await fsSet(`profiles/${uid}`, updated);
+        profile = { ...updated, rankTitle: rankForRating(Number(updated.rating) || 1000) };
+      }
+      const token = await signGameSession(uid, profile.displayName);
+      return sendJson(res, 200, { token, profile });
+    }
+
+    // Authenticated routes below (supports BOTH direct in-game session AND Firebase Google ID token)
     let user;
     try {
       user = await requireUser(req);
@@ -364,9 +579,79 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 401, { error: authErr.message });
     }
 
+    if (req.method === 'GET' && p === '/api/profile') {
+      const profile = await getOrCreateProfile(user.uid, { displayName: user.name });
+      return sendJson(res, 200, { profile });
+    }
+
+    if (req.method === 'POST' && p === '/api/profile') {
+      const body = await readJsonBody(req);
+      const current = await getOrCreateProfile(user.uid, { displayName: user.name });
+      const updated = {
+        ...current,
+        displayName: body.displayName ? cleanName(body.displayName) : current.displayName,
+        nationality: body.nationality ? cleanNat(body.nationality) : current.nationality,
+        helmetHex: body.helmetHex ? cleanHex(body.helmetHex) : current.helmetHex,
+        favoriteTeamId: body.favoriteTeamId !== undefined ? Math.min(11, Math.max(0, Number(body.favoriteTeamId) || 0)) : current.favoriteTeamId,
+        updatedAtMs: Date.now(),
+      };
+      delete updated.rankTitle;
+      await fsSet(`profiles/${user.uid}`, updated);
+      const token = await signGameSession(user.uid, updated.displayName);
+      return sendJson(res, 200, { token, profile: { ...updated, rankTitle: rankForRating(Number(updated.rating) || 1000) } });
+    }
+
+    if (req.method === 'GET' && p === '/api/lobbies') {
+      const open = await fsQueryOpenLobbies();
+      const lobbies = open.map((l) => ({
+        code: l.code,
+        hostName: l.hostName || 'Host',
+        hostTeamId: Number(l.hostTeamId) || 0,
+        venueKey: l.venueKey || 'bahrain',
+        laps: Number(l.laps) || 12,
+        round: Number(l.round) || 1,
+      }));
+      return sendJson(res, 200, { lobbies });
+    }
+
     if (req.method === 'GET' && p === '/api/my-leagues') {
       const leagues = await fsQueryLeaguesByMember(user.uid);
       return sendJson(res, 200, { leagues });
+    }
+
+    if (req.method === 'POST' && p === '/api/quick-match') {
+      const body = await readJsonBody(req);
+      let teamId = Math.min(11, Math.max(0, Number(body.teamId) || 0));
+      const laps = Math.min(78, Math.max(6, Number(body.laps) || 12));
+      const venueKey = String(body.venueKey || 'bahrain').slice(0, 40);
+      const integrityErrors = validateIntegrityPayload(body.integrity);
+      if (integrityErrors.length > 0) {
+        await logAntiCheat('QUICK_MATCH', user.uid, 'REJECTED', integrityErrors);
+        return sendJson(res, 403, { error: 'Anti-cheat check failed', reasons: integrityErrors });
+      }
+      const prof = await getOrCreateProfile(user.uid, { displayName: user.name });
+      user.name = prof.displayName;
+      const open = await fsQueryOpenLobbies();
+      const candidate = open.find((l) => l.hostUid !== user.uid && !l.rivalUid);
+      if (candidate) {
+        if (teamId === candidate.hostTeamId) teamId = (teamId + 1) % 12;
+        const next = {
+          ...candidate,
+          status: 'LOBBY_READY',
+          rivalUid: user.uid,
+          rivalName: user.name,
+          rivalTeamId: teamId,
+          rivalReady: false,
+          memberIds: [candidate.hostUid, user.uid],
+          aiTeamIds: GRID_TEAMS.map((t) => t.id).filter((id) => id !== candidate.hostTeamId && id !== teamId),
+          updatedAtMs: Date.now(),
+        };
+        await fsSet(`leagues/${candidate.code}`, next);
+        return sendJson(res, 200, { league: next, matched: true, assignedTeamId: teamId });
+      }
+      const fresh = makeLeagueDoc(user, teamId, laps, venueKey, true);
+      await fsSet(`leagues/${fresh.code}`, fresh);
+      return sendJson(res, 201, { league: fresh, matched: false, assignedTeamId: teamId });
     }
 
     if (req.method === 'POST' && p === '/api/leagues') {
@@ -374,6 +659,7 @@ const server = http.createServer(async (req, res) => {
       const teamId = Number(body.teamId);
       const laps = Math.min(78, Math.max(6, Number(body.laps) || 12));
       const venueKey = String(body.venueKey || 'bahrain').slice(0, 40);
+      const isPublic = body.isPublic !== false;
       if (!Number.isInteger(teamId) || teamId < 0 || teamId >= 12) {
         return sendJson(res, 400, { error: 'teamId must be 0..11' });
       }
@@ -382,36 +668,10 @@ const server = http.createServer(async (req, res) => {
         await logAntiCheat('CREATE', user.uid, 'REJECTED', integrityErrors);
         return sendJson(res, 403, { error: 'Anti-cheat check failed', reasons: integrityErrors });
       }
-      const code = makeRoomCode();
-      const now = Date.now();
-      const leagueDoc = {
-        code,
-        status: 'WAITING_FOR_RIVAL',
-        seasonSeed: makeSeed(),
-        round: 1,
-        laps,
-        venueKey,
-        roundSeed: makeSeed(),
-        roundNonce: makeNonce(),
-        raceStartedAtMs: 0,
-        hostUid: user.uid,
-        hostName: user.name,
-        hostTeamId: teamId,
-        hostReady: false,
-        rivalUid: '',
-        rivalName: '',
-        rivalTeamId: -1,
-        rivalReady: false,
-        memberIds: [user.uid],
-        aiTeamIds: GRID_TEAMS.map((t) => t.id).filter((id) => id !== teamId),
-        standings: Array(24).fill(0),
-        submissions: {},
-        lastVerifiedOrder: [],
-        antiCheatFlags: 0,
-        createdAtMs: now,
-        updatedAtMs: now,
-      };
-      await fsSet(`leagues/${code}`, leagueDoc);
+      const prof = await getOrCreateProfile(user.uid, { displayName: user.name });
+      user.name = prof.displayName;
+      const leagueDoc = makeLeagueDoc(user, teamId, laps, venueKey, isPublic);
+      await fsSet(`leagues/${leagueDoc.code}`, leagueDoc);
       return sendJson(res, 201, { league: leagueDoc });
     }
 
@@ -419,7 +679,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && matchJoin) {
       const code = matchJoin[1].toUpperCase();
       const body = await readJsonBody(req);
-      const teamId = Number(body.teamId);
+      let teamId = Number(body.teamId);
       if (!Number.isInteger(teamId) || teamId < 0 || teamId >= 12) {
         return sendJson(res, 400, { error: 'teamId must be 0..11' });
       }
@@ -432,7 +692,9 @@ const server = http.createServer(async (req, res) => {
       if (!data) return sendJson(res, 404, { error: 'League code not found' });
       if (data.hostUid === user.uid) return sendJson(res, 200, { league: data });
       if (data.rivalUid && data.rivalUid !== user.uid) return sendJson(res, 409, { error: 'League already has 2 human teams' });
-      if (teamId === data.hostTeamId) return sendJson(res, 409, { error: 'Team already chosen by host' });
+      if (teamId === data.hostTeamId) teamId = (teamId + 1) % 12;
+      const prof = await getOrCreateProfile(user.uid, { displayName: user.name });
+      user.name = prof.displayName;
       const next = {
         ...data,
         status: 'LOBBY_READY',
@@ -445,7 +707,7 @@ const server = http.createServer(async (req, res) => {
         updatedAtMs: Date.now(),
       };
       await fsSet(`leagues/${code}`, next);
-      return sendJson(res, 200, { league: next });
+      return sendJson(res, 200, { league: next, assignedTeamId: teamId });
     }
 
     const matchReady = p.match(/^\/api\/leagues\/([A-Z0-9-]+)\/ready$/i);
@@ -536,6 +798,10 @@ const server = http.createServer(async (req, res) => {
         next.roundNonce = makeNonce();
         next.raceStartedAtMs = 0;
         next.submissions = {};
+        await Promise.all([
+          awardProfileRaceStats(data.hostUid, Number(data.hostTeamId), finalOrder),
+          awardProfileRaceStats(data.rivalUid, Number(data.rivalTeamId), finalOrder),
+        ]);
       }
       await fsSet(`leagues/${code}`, next);
       return sendJson(res, 200, { league: next, verificationStatus });
@@ -561,5 +827,5 @@ const server = http.createServer(async (req, res) => {
 
 const PORT = Number(process.env.PORT) || 8080;
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Gridforge Online + Anti-Cheat API listening on :${PORT} (project=${PROJECT_ID}, db=${DATABASE_ID})`);
+  console.log(`Gridforge Online + Anti-Cheat API v2 listening on :${PORT} (project=${PROJECT_ID}, db=${DATABASE_ID})`);
 });

@@ -52,6 +52,7 @@ public static class UnityBuild {
         foreach(string n in ChassisCatalog.Required)File.Copy(Path.Combine(rigged,n+".glb"),ResourceRoot+"/"+n+".glb",true);
         foreach(string n in new[]{"driver_helmet","pit_mechanic","pit_equipment"})File.Copy(Path.Combine(authored,"pit-art",n+".glb"),ResourceRoot+"/"+n+".glb",true);
         File.Copy(source+"/native/tyre-sidewall.png",ResourceRoot+"/tyre-sidewall.png",true);
+        File.Copy(source+"/native/app-icon.png",ResourceRoot+"/app-icon.png",true);
         foreach(string n in new[]{"title-garage-069.jpg","title-team-069.jpg","title-race-069.jpg","title-wordmark-069.png"})File.Copy(source+"/native/"+n,ResourceRoot+"/"+n,true);
         foreach(var path in Directory.GetFiles(source+"/fonts","*.ttf"))File.Copy(path,ResourceRoot+"/"+Path.GetFileName(path),true);
         foreach(var path in Directory.GetFiles(source+"/surfaces","*-color.jpg"))File.Copy(path,ResourceRoot+"/"+Path.GetFileName(path),true);
@@ -136,13 +137,22 @@ public static class UnityBuild {
         go.AddComponent<Gridforge.UnityApp.Pitwall>();
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
-        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.37";
+        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.38";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.gridforge.pitwall.unity");
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;PlayerSettings.allowedAutorotateToLandscapeLeft=true;PlayerSettings.allowedAutorotateToLandscapeRight=true;PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=97;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
+        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=98;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3,GraphicsDeviceType.Vulkan});
+        var iconImporter=AssetImporter.GetAtPath(ResourceRoot+"/app-icon.png") as TextureImporter;
+        if(iconImporter==null)throw new InvalidOperationException("App icon import failed");
+        iconImporter.isReadable=true;iconImporter.mipmapEnabled=false;iconImporter.npotScale=TextureImporterNPOTScale.None;iconImporter.textureCompression=TextureImporterCompression.Uncompressed;iconImporter.maxTextureSize=512;iconImporter.SaveAndReimport();
+        var iconTex=AssetDatabase.LoadAssetAtPath<Texture2D>(ResourceRoot+"/app-icon.png");
+        if(!iconTex)throw new InvalidOperationException("App icon texture missing");
+        PlayerSettings.SetIcons(NamedBuildTarget.Unknown,new[]{iconTex},IconKind.Any);
+        int[] androidIconSizes=PlayerSettings.GetIconSizes(NamedBuildTarget.Android,IconKind.Any);
+        if(androidIconSizes!=null&&androidIconSizes.Length>0)PlayerSettings.SetIcons(NamedBuildTarget.Android,Enumerable.Repeat(iconTex,androidIconSizes.Length).ToArray(),IconKind.Any);
+        Debug.Log("PASS custom Android app icon wired ("+iconTex.width+"x"+iconTex.height+")");
         var smokeShader=Shader.Find("Sprites/Default");if(!smokeShader)throw new InvalidOperationException("Incident smoke shader missing");
         string smokePath=ResourceRoot+"/IncidentSmoke.mat";if(!AssetDatabase.LoadAssetAtPath<Material>(smokePath))AssetDatabase.CreateAsset(new Material(smokeShader),smokePath);
         var standard=Shader.Find("Standard");if(!standard)throw new InvalidOperationException("Standard shader missing");
@@ -163,7 +173,7 @@ public static class UnityBuild {
     }
     public static void BuildAndroid(){
         Prepare();EditorUserBuildSettings.buildAppBundle=false;
-        string path="build/Android/Gridforge-Pitwall-Unity-0.6.37.apk";
+        string path="build/Android/Gridforge-Pitwall-Unity-0.6.38.apk";
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         try{
             // GameCI decodes androidKeystoreBase64 into the Unity project root before starting the Editor.

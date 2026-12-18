@@ -105,20 +105,20 @@ public sealed partial class Pitwall {
         if(updateAction){ButtonText(updateAction).text=updateState=="available"?"DOWNLOAD "+updateVersion:updateState=="ready"?"INSTALL UPDATE":updateState=="downloading"?"DOWNLOADING ("+updatePercent+"%)":updateState=="checking"?"CHECKING":"CHECK FOR UPDATE";updateAction.interactable=updateState!="downloading"&&updateState!="checking"&&updateState!="installing"&&updateState!="verifying";}
     }
     void UpdateSettings(){
-        NewPage("ONLINE UPDATE","PRIVATE CHANNEL  /  v"+Application.version);
-        Block(screen,28,110,1544,610,Panel);Label(screen,"IN-PLACE BACKGROUND APK UPDATES",54,130,1450,56,30,White);
-        Label(screen,"Downloads run in an Android Foreground Service with a progress notification even if you close the game. Uses a read-only GitHub Actions token stored securely in Android Keystore.",54,196,1485,112,22,Muted);
-        updateToken=Entry("Private channel access token (optional)","",330,54,1050);updateToken.contentType=InputField.ContentType.Password;updateToken.inputType=InputField.InputType.Password;updateToken.ForceLabelUpdate();
-        Btn(screen,"CONNECT",1130,366,414,62,ConnectChannel,true);
-        updateStatus=Label(screen,updateDescription,54,442,1488,76,24,White);
-        updateAction=Btn(screen,"CHECK FOR UPDATE",54,532,520,76,ChannelAction,true);
-        Btn(screen,"DISCONNECT",592,532,260,76,DisconnectChannel);
-        Btn(screen,PlayerPrefs.GetInt("autoDownloadUpdates",1)==1?"AUTO DL: ON":"AUTO DL: OFF",870,532,310,76,()=>{PlayerPrefs.SetInt("autoDownloadUpdates",1-PlayerPrefs.GetInt("autoDownloadUpdates",1));UpdateSettings();});
-        Btn(screen,RemindersEnabled()?"NOTIF: ON":"NOTIF: OFF",1198,532,344,76,()=>{bool next=!RemindersEnabled();SetRemindersEnabled(next);if(next)RequestAndroidNotifications();UpdateSettings();},RemindersEnabled());
-        Label(screen,"Background download verifies SHA-256 & signing key automatically. Comeback reminders are limited to at most 1 notification every 24–48 hours.",54,624,1485,68,19,Muted);
-        Btn(screen,"STABLE / MAIN",28,723,748,54,()=>SelectUpdateChannel("main"),SelectedUpdateChannel()=="main");
-        Btn(screen,"RRACING / SOURCE",796,723,776,54,()=>SelectUpdateChannel("rracing-v031-source"),SelectedUpdateChannel()=="rracing-v031-source");
-        Btn(screen,"BACK",28,790,300,80,Settings);
+        NewPage("ONLINE UPDATE","PRIVATE CHANNEL  ·  v"+Application.version);
+        HqCard(28,104,1544,616,"IN-PLACE BACKGROUND APK UPDATES",F1Teal,"FOREGROUND SERVICE");
+        HqText(screen,"Downloads run in an Android Foreground Service with a progress notification even if you close the game. Uses a read-only GitHub Actions token stored securely in Android Keystore.",54,166,1488,76,20,F1Sub);
+        updateToken=Entry("Private channel access token (optional)","",266,54,1050);updateToken.contentType=InputField.ContentType.Password;updateToken.inputType=InputField.InputType.Password;updateToken.ForceLabelUpdate();
+        Btn(screen,"CONNECT",1130,302,414,62,ConnectChannel,true);
+        updateStatus=HqText(screen,updateDescription,54,392,1488,72,22,White,TextAnchor.MiddleLeft,true);
+        updateAction=Btn(screen,"CHECK FOR UPDATE",54,484,520,76,ChannelAction,true);
+        Btn(screen,"DISCONNECT",592,484,260,76,DisconnectChannel);
+        Btn(screen,PlayerPrefs.GetInt("autoDownloadUpdates",1)==1?"AUTO DL: ON":"AUTO DL: OFF",870,484,310,76,()=>{PlayerPrefs.SetInt("autoDownloadUpdates",1-PlayerPrefs.GetInt("autoDownloadUpdates",1));UpdateSettings();},PlayerPrefs.GetInt("autoDownloadUpdates",1)==1);
+        Btn(screen,RemindersEnabled()?"NOTIF: ON":"NOTIF: OFF",1198,484,344,76,()=>{bool next=!RemindersEnabled();SetRemindersEnabled(next);if(next)RequestAndroidNotifications();UpdateSettings();},RemindersEnabled());
+        HqText(screen,"Background download verifies SHA-256 & signing key automatically. Comeback reminders are limited to at most 1 notification every 24–48 hours.",54,584,1488,64,18,F1Sub);
+        Btn(screen,"STABLE / MAIN",28,726,748,54,()=>SelectUpdateChannel("main"),SelectedUpdateChannel()=="main");
+        Btn(screen,"RRACING / SOURCE",796,726,776,54,()=>SelectUpdateChannel("rracing-v031-source"),SelectedUpdateChannel()=="rracing-v031-source");
+        Btn(screen,"BACK",28,796,300,76,Settings);
         TickUpdateChannel(1f);
     }
 }

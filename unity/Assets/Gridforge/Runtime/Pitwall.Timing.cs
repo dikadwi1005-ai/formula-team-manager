@@ -9,7 +9,7 @@ public sealed partial class Pitwall {
     sealed class TowerRow {
         public Text position,code,gap,tyre,fast,team;
         public TimingTeamMark mark;
-        public Image background,teamBar,tyrePill;
+        public Image background,teamBar,tyreRing;
         public GameObject root;
     }
     TowerRow[] raceTower,sessionTower;Text raceTowerFooter,sessionTowerFooter,raceTowerTitle,sessionTowerTitle;
@@ -23,17 +23,16 @@ public sealed partial class Pitwall {
     static Color TeamTint(string hex){return ColorUtility.TryParseHtmlString("#"+hex,out var c)?c:White;}
     static Color TyreTint(int compound)=>TeamTint(RaceSim.TYRE_COLORS[Mathf.Clamp(compound,0,4)]);
     TowerRow[] BuildTower(float x,float y,float width,string title,Action<int> focus,Action cycle,out Text footer,out Text header){
+        if(!f1CardSprite)EnsureTheme();
         int count=Math.Min(TowerCapacity,roster.carCount());float height=BroadcastHudLayout.Height(count),step=BroadcastHudLayout.TowerRow,headerH=BroadcastHudLayout.TowerHeader;
-        // 1:1 F1 TV / F1 Manager 24 Broadcast Timing Tower (254px wide on 1600x900 mobile canvas)
-        float displayW=Mathf.Max(width,254f);
+        // 1:1 F1 Manager 24 / F1 TV Broadcast Timing Tower (258px wide, anchored cleanly at top-left)
+        float displayW=Mathf.Max(width,258f);
         var parent=Rect(screen,"Full field timing",x,y,displayW,height);
         if(title=="RACE")raceTowerRoot=parent.gameObject;else sessionTowerRoot=parent.gameObject;
-        // Outer subtle hairline border + obsidian broadcast backdrop
-        var border=Block(parent,-6,-3,W+12,H+6,new Color(.24f,.31f,.44f,.58f));border.GetComponent<Image>().sprite=null;border.GetComponent<Image>().raycastTarget=false;
-        var shell=Block(parent,0,0,W,H,new Color(.035f,.047f,.075f,.88f));shell.GetComponent<Image>().sprite=null;
-        Block(parent,0,0,W,headerH*H/height,new Color(.063f,.082f,.129f,.98f)).GetComponent<Image>().raycastTarget=false;
-        Block(parent,0,0,W,3.5f*H/height,F1Red).GetComponent<Image>().raycastTarget=false;
-        header=TimingText(parent,"",40,3f*H/height,1520,(headerH-4)*H/height,17,White,TextAnchor.MiddleCenter,true);
+        var shell=Block(parent,0,0,W,H,new Color(.035f,.047f,.075f,.90f));Skin(shell.GetComponent<Image>());
+        var hdrBg=Block(parent,10,4,W-20,headerH*H/height,new Color(.063f,.082f,.129f,.98f));hdrBg.GetComponent<Image>().sprite=null;hdrBg.GetComponent<Image>().raycastTarget=false;
+        Block(parent,10,2,W-20,3.5f*H/height,F1Red).GetComponent<Image>().raycastTarget=false;
+        header=TimingText(parent,"",40,4f*H/height,1520,(headerH-4)*H/height,17,White,TextAnchor.MiddleCenter,true);
         if(title=="RACE"){
             var tap=Rect(parent,"Cycle race timing data",0,0,W,headerH*H/height);
             var hitImage=tap.gameObject.AddComponent<Image>();hitImage.color=new Color(0,0,0,0.001f);
@@ -47,25 +46,26 @@ public sealed partial class Pitwall {
                 }
             });
         }
-        Block(parent,0,(headerH-1)*H/height,W,1.5f*H/height,new Color(.28f,.36f,.48f,.68f)).GetComponent<Image>().raycastTarget=false;
+        Block(parent,10,(headerH-1)*H/height,W-20,1.5f*H/height,new Color(.28f,.36f,.48f,.68f)).GetComponent<Image>().raycastTarget=false;
         var rows=new TowerRow[count];
         for(int i=0;i<count;i++){
-            int index=i;var rt=Rect(parent,"Timing row "+i,6,(headerH+i*step)*H/height,1588,step*H/height);
+            int index=i;var rt=Rect(parent,"Timing row "+i,12,(headerH+i*step)*H/height,1576,step*H/height);
             var bg=rt.gameObject.AddComponent<Image>();bg.color=new Color(.058f,.075f,.115f,i%2==0?.46f:.16f);
             var hit=rt.gameObject.AddComponent<Button>();hit.targetGraphic=bg;hit.onClick.AddListener(()=>focus(index));
             // F1 Broadcast signature vertical team livery bar
-            var tBar=Block(rt,156,110,32,680,White).GetComponent<Image>();tBar.sprite=null;tBar.raycastTarget=false;
-            var mark=Rect(rt,"Team identity",198,100,210,700).gameObject.AddComponent<TimingTeamMark>();mark.raycastTarget=false;
-            // Pirelli Tyre Compound pill backing
-            var tPill=Block(rt,1390,95,180,710,new Color(.12f,.15f,.22f,.88f)).GetComponent<Image>();tPill.sprite=null;tPill.raycastTarget=false;
+            var tBar=Block(rt,156,110,34,680,White).GetComponent<Image>();tBar.sprite=null;tBar.raycastTarget=false;
+            var mark=Rect(rt,"Team identity",198,100,206,700).gameObject.AddComponent<TimingTeamMark>();mark.raycastTarget=false;
+            // Official Circular Pirelli Tyre Ring Badge
+            var tRing=Rect(rt,"TyreRing",1406,70,152,760).gameObject.AddComponent<Image>();
+            tRing.sprite=f1TyreRingSprite;tRing.color=White;tRing.raycastTarget=false;
             rows[i]=new TowerRow{
-                root=rt.gameObject,background=bg,teamBar=tBar,mark=mark,tyrePill=tPill,
+                root=rt.gameObject,background=bg,teamBar=tBar,mark=mark,tyreRing=tRing,
                 position=TimingText(rt,"",4,0,150,900,17,White,TextAnchor.MiddleCenter,true),
-                team=TimingText(rt,"",198,80,210,740,11,White,TextAnchor.MiddleCenter,true),
-                code=TimingText(rt,"",424,0,285,900,18,White,TextAnchor.MiddleLeft,true),
-                fast=TimingText(rt,"",714,0,150,900,13,FastPurple,TextAnchor.MiddleCenter,true),
-                gap=TimingText(rt,"",868,0,506,900,16,White,TextAnchor.MiddleRight,true),
-                tyre=TimingText(rt,"",1390,0,180,900,16,White,TextAnchor.MiddleCenter,true)
+                team=TimingText(rt,"",198,80,206,740,11,White,TextAnchor.MiddleCenter,true),
+                code=TimingText(rt,"",420,0,285,900,18,White,TextAnchor.MiddleLeft,true),
+                fast=TimingText(rt,"",710,0,154,900,13,FastPurple,TextAnchor.MiddleCenter,true),
+                gap=TimingText(rt,"",866,0,524,900,16,White,TextAnchor.MiddleRight,true),
+                tyre=TimingText(rt,"",1406,0,152,900,14,White,TextAnchor.MiddleCenter,true)
             };
         }
         footer=null;return rows;
@@ -84,12 +84,12 @@ public sealed partial class Pitwall {
         var tCol=TyreTint(tyre);
         row.tyre.text=RaceSim.TYRE_LETTERS[Mathf.Clamp(tyre,0,4)].ToString();
         row.tyre.color=tCol;
-        row.tyrePill.color=new Color(tCol.r*.22f,tCol.g*.22f,tCol.b*.22f,.88f);
-        row.background.color=player?new Color(tint.r*.52f,tint.g*.52f,tint.b*.52f,.56f):new Color(.058f,.075f,.115f,rank%2==0?.46f:.16f);
+        if(row.tyreRing)row.tyreRing.color=tCol;
+        row.background.color=player?new Color(tint.r*.52f,tint.g*.52f,tint.b*.52f,.58f):new Color(.058f,.075f,.115f,rank%2==0?.46f:.16f);
     }
     void RefreshRaceTower(){
         if(raceTower==null||race==null||!raceTowerTitle)return;
-        raceTowerTitle.text=formation!=null?"FORMATION · "+formation.CarsSettled+"/"+race.cars.Length:"LAP "+Mathf.Clamp((int)race.leaderLap()+1,1,race.laps)+"/"+race.laps+"  ·  "+BroadcastFeatures.Heading(towerMetric)+" ▾";
+        raceTowerTitle.text=formation!=null?"FORMATION · "+formation.CarsSettled+"/"+race.cars.Length:"POS · "+BroadcastFeatures.Heading(towerMetric)+" ▾";
         int fastest=BroadcastHudLayout.FastestDriver(race);
         for(int i=0;i<raceTower.Length;i++){
             var row=raceTower[i];if(i>=race.order.Length){row.root.SetActive(false);continue;}
@@ -122,7 +122,7 @@ public sealed partial class Pitwall {
         }
     }
     void BuildRaceTower(){
-        page=0;raceTower=BuildTower(16,72,BroadcastHudLayout.TowerWidth,"RACE",row=>{if(row<race.order.Length)world.Focus(race.order[row]);},null,out raceTowerFooter,out raceTowerTitle);
+        page=0;raceTower=BuildTower(16,10,BroadcastHudLayout.TowerWidth,"RACE",row=>{if(row<race.order.Length)world.Focus(race.order[row]);},null,out raceTowerFooter,out raceTowerTitle);
         RefreshRaceTower();
     }
 }
