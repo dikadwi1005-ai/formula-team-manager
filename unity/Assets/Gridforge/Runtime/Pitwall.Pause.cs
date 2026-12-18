@@ -76,43 +76,15 @@ public sealed partial class Pitwall {
         Btn(p,"SAVE AND EXIT",820,405,530,92,()=>StartCoroutine(SaveAndExitCheckpoint()));
     }
     void PauseSettings(){
-        var p=Modal("PAUSED • SETTINGS","Graphics, frame limit and audio can be changed without restarting the session.");
-        Label(p,"GRAPHICS QUALITY",65,202,1470,55,25,Accent);
+        var p=Modal("PAUSED  ·  SETTINGS","Graphics, frame rate and audio can be changed without restarting the session.");
+        HqText(p,"GRAPHICS QUALITY",65,202,1470,48,22,F1Teal,TextAnchor.MiddleLeft,true);
         string[] names={"BALANCED","HIGH","ULTRA"};
         for(int i=0;i<3;i++){int q=i;Btn(p,names[q],65+i*497,260,474,85,()=>{Quality(q);PlayerPrefs.Save();PauseSettings();},quality==q);}
-        Label(p,"FRAME LIMIT",65,376,1470,48,25,Accent);
+        HqText(p,"FRAME RATE & AUDIO",65,376,1470,48,22,F1Teal,TextAnchor.MiddleLeft,true);
         Btn(p,"30 FPS",65,435,466,85,()=>{Application.targetFrameRate=30;PlayerPrefs.SetInt("fps",30);PlayerPrefs.Save();PauseSettings();},Application.targetFrameRate==30);
         Btn(p,"60 FPS",565,435,466,85,()=>{Application.targetFrameRate=60;PlayerPrefs.SetInt("fps",60);PlayerPrefs.Save();PauseSettings();},Application.targetFrameRate==60);
-        Btn(p,PlayerPrefs.GetInt("engineAudio",1)==1?"ENGINE AUDIO ON":"ENGINE AUDIO OFF",1065,435,470,85,()=>{PlayerPrefs.SetInt("engineAudio",1-PlayerPrefs.GetInt("engineAudio",1));PlayerPrefs.Save();PauseSettings();},PlayerPrefs.GetInt("engineAudio",1)==1);
-        Btn(p,profilerVisible?"PROFILER ON":"PROFILER OFF",65,550,470,82,()=>{profilerVisible=!profilerVisible;PlayerPrefs.SetInt("showProfiler",profilerVisible?1:0);PlayerPrefs.Save();PauseSettings();},profilerVisible);
+        Btn(p,PlayerPrefs.GetInt("engineAudio",1)==1?"ENGINE AUDIO: ON":"ENGINE AUDIO: OFF",1065,435,470,85,()=>{PlayerPrefs.SetInt("engineAudio",1-PlayerPrefs.GetInt("engineAudio",1));PlayerPrefs.Save();PauseSettings();},PlayerPrefs.GetInt("engineAudio",1)==1);
         Btn(p,"BACK TO PAUSE",65,750,470,78,PauseHome,true);
-        Label(p,"Online updates are available in the main-menu settings.",560,750,970,78,20,Muted);
-    }
-    void ShowEngineering(int seat,bool live){
-        var d=weekend.drivers[seat];var p=Modal("CAR ENGINEERING / "+roster.slotDriver(roster.playerSlot(seat)).name,
-            "Estimated fit "+Mathf.RoundToInt(d.confidence*100)+"%   •   familiarity "+Mathf.RoundToInt(weekend.Familiarity(seat)*100)+"%   •   "+d.feedbackLaps+" laps since last change");
-        bool canTune=weekendFlow.Completed<3&&(!live||(weekendFlow.Active!=null&&!weekendFlow.Active.IsQualifying));
-        Label(p,"MECHANICAL / AERO PARAMETERS",65,190,730,55,23,Accent);
-        Label(p,"DRIVER HANDLING REPORT",835,190,685,55,23,Accent);
-        for(int k=0;k<5;k++){
-            int part=k;float y=253+k*81;
-            Block(p,65,y,715,68,Panel2);
-            Label(p,Weekend.SETUP[k],80,y,232,68,22,White);
-            Label(p,weekend.SetupValue(seat,k),315,y,180,68,23,White);
-            foreach(int delta in new[]{-1,1}){
-                int step=delta;
-                Btn(p,step<0?"−":"+",step<0?506:637,y+5,124,58,()=>{
-                    if(live)weekendFlow.Active.TuneSetup(roster.playerSlot(seat),part,step);else weekend.Tune(seat,part,step);
-                    ShowEngineering(seat,live);
-                }).interactable=canTune;
-            }
-            Label(p,Weekend.HANDLING[k],835,y,352,32,21,White);
-            Label(p,weekend.feedback(seat,k),1193,y,328,32,20,d.feedbackLaps>=3?Accent:Muted,TextAnchor.MiddleRight);
-            Block(p,835,y+42,686,12,new Color(.21f,.26f,.33f));
-            float fit=weekend.FeedbackQuality(seat,k);if(fit>0)Block(p,835,y+42,686*fit,12,Color.Lerp(new Color(.85f,.43f,.23f),Accent,fit));
-        }
-        Label(p,canTune?"Complete at least 3 flying laps for a usable report. Changing a setting invalidates that report; the five handling traits interact.":"Setup locked for qualifying and race.",65,685,1460,55,20,Muted);
-        Btn(p,live?"BACK TO SESSION":"BACK TO PREPARATION",65,755,520,80,()=>{if(live){ResumeCurrent();RefreshManaged();}else{ClearPauseOverlay();WeekendPage();}},true);
     }
     void SimulateSession(){
         if(simulating||weekendFlow==null||weekendFlow.RaceReady)return;

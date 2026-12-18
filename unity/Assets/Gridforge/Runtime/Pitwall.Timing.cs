@@ -16,8 +16,8 @@ public sealed partial class Pitwall {
     Font timingItalic;TowerMetric towerMetric=TowerMetric.Leader;
     Text TimingText(Transform parent,string value,float x,float y,float width,float height,int size,Color color,TextAnchor align=TextAnchor.MiddleLeft,bool italic=false){
         var t=Label(parent,value,x,y,width,height,size,color,align);
-        if(!timingItalic)timingItalic=Resources.Load<Font>("Gridforge/Barlow-BoldItalic");
-        if(italic&&timingItalic)t.font=timingItalic;else if(menuBold)t.font=menuBold;
+        if(menuBold)t.font=menuBold;else if(menuFont)t.font=menuFont;
+        t.fontStyle=FontStyle.Normal;
         t.horizontalOverflow=HorizontalWrapMode.Overflow;t.verticalOverflow=VerticalWrapMode.Overflow;return t;
     }
     static Color TeamTint(string hex){return ColorUtility.TryParseHtmlString("#"+hex,out var c)?c:White;}
@@ -101,6 +101,7 @@ public sealed partial class Pitwall {
                 if(c.pit==3||c.pit==2||c.pit==4){row.fast.text=c.pit==3?"BOX":c.pit==2?"IN":"OUT";row.fast.color=F1Amber;}
                 else if(c.punctured){row.fast.text="PUNC";row.fast.color=F1Red;}
                 else if(c.blueFlag){row.fast.text="BLUE";row.fast.color=F1Teal;}
+                else if(c.wing>.3f){row.fast.text="DRS";row.fast.color=F1Green;}
                 else{row.fast.color=FastPurple;}
                 if(towerMetric==TowerMetric.Sector&&c.pit<2){
                     int status=BroadcastFeatures.SectorStatus(race,c);

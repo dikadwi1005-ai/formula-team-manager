@@ -23,10 +23,9 @@ public sealed partial class Pitwall {
 
     Text HqText(Transform parent,string value,float x,float y,float w,float h,int size,Color color,TextAnchor align=TextAnchor.MiddleLeft,bool bold=false,bool italic=false){
         var t=Label(parent,value,x,y,w,h,size,color,align);
-        if(italic&&!timingItalic)timingItalic=Resources.Load<Font>("Gridforge/Barlow-BoldItalic");
-        if(italic&&timingItalic)t.font=timingItalic;
-        else if(bold&&menuBold)t.font=menuBold;
+        if((bold||italic)&&menuBold)t.font=menuBold;
         else if(menuFont)t.font=menuFont;
+        t.fontStyle=FontStyle.Normal;
         return t;
     }
     void HqIcon(Transform parent,string kind,float x,float y,float w,float h,Color color){
@@ -178,12 +177,11 @@ public sealed partial class Pitwall {
             btn.onClick.AddListener(()=>navActions[idx]());
         }
 
-        // Bottom Sidebar utilities
-        HqLine(14,610,208,1,F1Divider);
-        HqButton("QUICK RACE",14,624,208,52,Venues,false,true,17,"flag");
-        HqButton("PROFILE",14,686,208,52,()=>{profileReturn=HQ;OpenProfile();},false,true,17,"user");
-        HqButton("SWITCH TEAM",14,748,208,52,Teams,false,true,17,"career");
-        HqButton("MAIN MENU",14,810,208,52,MainMenu,false,true,17,"arrow");
+        // Bottom Sidebar utilities (clean, no duplicate links)
+        HqLine(14,650,208,1,F1Divider);
+        HqButton("QUICK RACE",14,668,208,56,Venues,false,true,17,"flag");
+        HqButton("SWITCH TEAM",14,736,208,56,Teams,false,true,17,"career");
+        HqButton("MAIN MENU",14,804,208,56,MainMenu,false,true,17,"arrow");
         HqText(screen,"v"+Application.version+"  ·  PITWALL 26",14,866,208,24,13,F1Sub,TextAnchor.MiddleCenter,true);
     }
 

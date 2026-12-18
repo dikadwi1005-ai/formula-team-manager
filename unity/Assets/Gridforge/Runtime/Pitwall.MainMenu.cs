@@ -15,9 +15,7 @@ public sealed partial class Pitwall {
     }
     Text MenuText(Transform parent,string value,float x,float y,float w,float h,int size,Color c,TextAnchor align=TextAnchor.MiddleLeft,bool bold=false,bool italic=false){
         var t=Label(parent,value,x,y,w,h,size,c,align);
-        if(italic&&!timingItalic)timingItalic=Resources.Load<Font>("Gridforge/Barlow-BoldItalic");
-        if(italic&&timingItalic)t.font=timingItalic;
-        else if(bold&&menuBold)t.font=menuBold;
+        if((bold||italic)&&menuBold)t.font=menuBold;
         else if(menuFont)t.font=menuFont;
         t.fontStyle=FontStyle.Normal;return t;
     }
@@ -76,7 +74,63 @@ public sealed partial class Pitwall {
         if(menuTeamTile&&menuFilm.CreateTeamTile){menuTeamTile.texture=menuFilm.CreateTeamTile;menuTeamTile.enabled=true;}
         if(menuRaceTile&&menuFilm.QuickRaceTile){menuRaceTile.texture=menuFilm.QuickRaceTile;menuRaceTile.enabled=true;}
     }
-    void MainMenu(){checkpointEnabled=false;onlineScreenOpen=false;RestoreOfflineRosterIfNeeded();
+    bool bootSplashActive;
+    void ShowBootSplash(){
+        bootSplashActive=true;themedPage=true;EnsureTheme();
+        if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
+        if(fullBackdrop)fullBackdrop.SetActive(true);
+        screen=Rect(safe,"Boot Splash",0,0,W,H);
+        var bg=Block(screen,0,0,W,H,new Color(.024f,.032f,.052f,1f));
+        var skipBtn=bg.gameObject.AddComponent<Button>();skipBtn.targetGraphic=bg.GetComponent<Image>();
+        skipBtn.onClick.AddListener(()=>{if(bootSplashActive){bootSplashActive=false;MainMenu();}});
+
+        // Subtle motorsport carbon gradient & top/bottom accent lines
+        var topFade=Rect(screen,"Splash top glow",0,0,W,260).gameObject.AddComponent<Image>();
+        topFade.sprite=f1GradTopSprite;topFade.color=new Color(.12f,.02f,.03f,.26f);topFade.raycastTarget=false;
+        MenuLine(0,0,W,5,F1Red);
+        MenuLine(0,H-4,W,4,F1Teal);
+
+        // Centered Logo Emblem Frame
+        var frame=Block(screen,700,186,200,200,new Color(.055f,.075f,.118f,.98f));
+        SkinChamfer(frame.GetComponent<Image>());frame.GetComponent<Image>().raycastTarget=false;
+        MenuLine(704,186,184,4,F1Red);
+        MenuLine(704,382,192,3,F1Teal);
+        var iconTex=Resources.Load<Texture2D>("Gridforge/app-icon");
+        if(iconTex){
+            var ic=Rect(screen,"App Logo",714,200,172,172).gameObject.AddComponent<RawImage>();
+            ic.texture=iconTex;ic.raycastTarget=false;
+        }else{
+            MenuIcon(screen,"brand",734,228,132,116,White);
+        }
+
+        // Game Title & Subtitle (Crisp upright typography)
+        MenuText(screen,"GRIDFORGE: PITWALL",200,418,1200,66,48,White,TextAnchor.MiddleCenter,true);
+        MenuLine(640,492,320,4,F1Red);
+        MenuText(screen,"FORMULA TEAM MANAGEMENT  ·  2026",200,510,1200,36,20,F1Teal,TextAnchor.MiddleCenter,true);
+
+        // Animated progress bar
+        MenuLine(560,594,480,6,new Color(.14f,.18f,.26f,1f));
+        var progFill=Block(screen,560,594,480,6,F1Red).GetComponent<Image>();
+        progFill.sprite=null;progFill.type=Image.Type.Filled;progFill.fillMethod=Image.FillMethod.Horizontal;progFill.fillOrigin=0;progFill.fillAmount=0;progFill.raycastTarget=false;
+        MenuText(screen,"INITIALIZING TELEMETRY & 2026 PADDOCK...",200,614,1200,28,15,F1Sub,TextAnchor.MiddleCenter,true);
+
+        // Bottom Powered by Unity Footer
+        MenuLine(640,762,320,1,F1Divider);
+        MenuText(screen,"POWERED BY UNITY",200,778,1200,38,20,White,TextAnchor.MiddleCenter,true);
+        MenuText(screen,"v"+Application.version+"  ·  TAP ANYWHERE TO CONTINUE",200,820,1200,28,14,F1Sub,TextAnchor.MiddleCenter,false);
+        StartCoroutine(BootSplashRoutine(progFill));
+    }
+    System.Collections.IEnumerator BootSplashRoutine(Image bar){
+        float t=0f,dur=2.3f;
+        while(t<dur&&bootSplashActive){
+            t+=Time.unscaledDeltaTime;
+            if(bar)bar.fillAmount=Mathf.Clamp01(t/dur);
+            yield return null;
+        }
+        if(bootSplashActive){bootSplashActive=false;MainMenu();}
+    }
+
+    void MainMenu(){bootSplashActive=false;checkpointEnabled=false;onlineScreenOpen=false;RestoreOfflineRosterIfNeeded();
         CloseMainMenu();EndGaragePreview();DestroySessionWorld();themedPage=true;EnsureTheme();
         if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
         if(fullBackdrop)fullBackdrop.SetActive(true);
@@ -112,28 +166,25 @@ public sealed partial class Pitwall {
         var brandImage=brandRect.gameObject.AddComponent<RawImage>();
         brandImage.texture=Resources.Load<Texture2D>("Gridforge/title-wordmark-069");brandImage.raycastTarget=false;
         var mgrBadge=Block(screen,392,22,126,30,F1Red);SkinChamfer(mgrBadge.GetComponent<Image>());mgrBadge.GetComponent<Image>().raycastTarget=false;
-        MenuText(screen,"MANAGER 26",392,22,126,30,15,White,TextAnchor.MiddleCenter,true,true);
+        MenuText(screen,"MANAGER 26",392,22,126,30,15,White,TextAnchor.MiddleCenter,true);
 
-        // Top-Right Manager Profile Pill + Updates + Settings (1:1 F1M24 header controls!)
+        // Top-Right Manager Profile Pill + Updates + Settings (Clean F1M24 header, no redundant Credits clutter)
         Color hCol=TeamTint(ManagerHelmetHex());
-        var profPill=GlassPanel("Profile pill",890,12,298,52,()=>{profileReturn=MainMenu;OpenProfile();},true);
-        MenuLine(890,12,6,52,hCol);
-        MenuIcon(screen,"user",906,24,26,26,hCol);
-        MenuText(screen,ManagerName().ToUpperInvariant(),940,14,190,26,16,White,TextAnchor.MiddleLeft,true,true);
-        MenuText(screen,ManagerNat()+"  ·  "+ManagerRankTitle(),940,38,200,20,12,F1Teal,TextAnchor.MiddleLeft,true);
-        MenuIcon(screen,"shield",1154,25,22,22,F1Green);
+        var profPill=GlassPanel("Profile pill",926,12,314,52,()=>{profileReturn=MainMenu;OpenProfile();},true);
+        MenuLine(926,12,6,52,hCol);
+        MenuIcon(screen,"user",942,24,26,26,hCol);
+        MenuText(screen,ManagerName().ToUpperInvariant(),976,14,204,26,16,White,TextAnchor.MiddleLeft,true);
+        MenuText(screen,ManagerNat()+"  ·  "+ManagerRankTitle(),976,38,214,20,12,F1Teal,TextAnchor.MiddleLeft,true);
+        MenuIcon(screen,"shield",1206,25,22,22,F1Green);
 
-        var updBtn=GlassPanel("Updates pill",1200,12,158,52,()=>{settingsReturn=MainMenu;UpdateSettings();},true);
-        MenuLine(1200,12,148,3,F1Teal);
-        MenuIcon(screen,"info",1214,25,24,24,F1Teal);
-        MenuText(screen,"UPDATES",1246,12,102,52,16,White,TextAnchor.MiddleLeft,true,true);
+        var updBtn=GlassPanel("Updates pill",1254,12,156,52,()=>{settingsReturn=MainMenu;UpdateSettings();},true);
+        MenuLine(1254,12,146,3,F1Teal);
+        MenuIcon(screen,"info",1268,25,24,24,F1Teal);
+        MenuText(screen,"UPDATES",1300,12,102,52,16,White,TextAnchor.MiddleLeft,true);
 
-        var setBtn=GlassPanel("Settings pill",1370,12,142,52,()=>{settingsReturn=MainMenu;Settings();},true);
-        MenuIcon(screen,"gear",1384,25,24,24,White);
-        MenuText(screen,"SETTINGS",1414,12,92,52,15,White,TextAnchor.MiddleLeft,true,true);
-
-        var crdBtn=GlassPanel("Credits pill",1522,12,56,52,TitleCredits,true);
-        MenuIcon(screen,"people",1536,24,26,26,F1Sub);
+        var setBtn=GlassPanel("Settings pill",1424,12,152,52,()=>{settingsReturn=MainMenu;Settings();},true);
+        MenuIcon(screen,"gear",1438,25,24,24,White);
+        MenuText(screen,"SETTINGS",1468,12,100,52,16,White,TextAnchor.MiddleLeft,true);
 
         // ── FLOATING TOP-RIGHT NEXT GRAND PRIX CARD (compact, leaves 3D car showcase clean!) ──
         var ev=calendar.venues[Mathf.Clamp(career.round,0,calendar.venues.Length-1)];

@@ -120,8 +120,53 @@ public sealed partial class Pitwall {
         "FF8000","E8002D","3671C6","27F4D2","229971","FF87BC",
         "B6BABD","6692FF","64C4FF","E20025","C9A227","30B49A"
     };
-    static readonly string[] ProfileNats={"INA","GBR","NED","MON","ITA","ESP","JPN","AUS","USA","BRA","GER","FRA"};
+    readonly struct WorldCountry {
+        public readonly string Code,Name;public readonly int Region; // 1=Asia-Pac, 2=Europe, 3=Americas, 4=MEA
+        public WorldCountry(string c,string n,int r){Code=c;Name=n;Region=r;}
+    }
+    static readonly WorldCountry[] WorldCountries={
+        // ASIA-PACIFIC (1)
+        new WorldCountry("INA","Indonesia",1),new WorldCountry("MAS","Malaysia",1),new WorldCountry("SGP","Singapore",1),
+        new WorldCountry("THA","Thailand",1),new WorldCountry("PHI","Philippines",1),new WorldCountry("VIE","Vietnam",1),
+        new WorldCountry("BRU","Brunei",1),new WorldCountry("JPN","Japan",1),new WorldCountry("KOR","South Korea",1),
+        new WorldCountry("CHN","China",1),new WorldCountry("HKG","Hong Kong",1),new WorldCountry("TPE","Chinese Taipei",1),
+        new WorldCountry("IND","India",1),new WorldCountry("PAK","Pakistan",1),new WorldCountry("BAN","Bangladesh",1),
+        new WorldCountry("SRI","Sri Lanka",1),new WorldCountry("AUS","Australia",1),new WorldCountry("NZL","New Zealand",1),
+        new WorldCountry("KAZ","Kazakhstan",1),new WorldCountry("UZB","Uzbekistan",1),
+        // EUROPE (2)
+        new WorldCountry("GBR","United Kingdom",2),new WorldCountry("IRL","Ireland",2),new WorldCountry("NED","Netherlands",2),
+        new WorldCountry("BEL","Belgium",2),new WorldCountry("LUX","Luxembourg",2),new WorldCountry("FRA","France",2),
+        new WorldCountry("MON","Monaco",2),new WorldCountry("ESP","Spain",2),new WorldCountry("POR","Portugal",2),
+        new WorldCountry("AND","Andorra",2),new WorldCountry("ITA","Italy",2),new WorldCountry("SMR","San Marino",2),
+        new WorldCountry("SUI","Switzerland",2),new WorldCountry("GER","Germany",2),new WorldCountry("AUT","Austria",2),
+        new WorldCountry("DEN","Denmark",2),new WorldCountry("SWE","Sweden",2),new WorldCountry("NOR","Norway",2),
+        new WorldCountry("FIN","Finland",2),new WorldCountry("ISL","Iceland",2),new WorldCountry("POL","Poland",2),
+        new WorldCountry("CZE","Czechia",2),new WorldCountry("SVK","Slovakia",2),new WorldCountry("HUN","Hungary",2),
+        new WorldCountry("ROU","Romania",2),new WorldCountry("BUL","Bulgaria",2),new WorldCountry("GRE","Greece",2),
+        new WorldCountry("CRO","Croatia",2),new WorldCountry("SLO","Slovenia",2),new WorldCountry("SRB","Serbia",2),
+        new WorldCountry("UKR","Ukraine",2),new WorldCountry("EST","Estonia",2),new WorldCountry("LAT","Latvia",2),
+        new WorldCountry("LTU","Lithuania",2),new WorldCountry("TUR","Turkey",2),new WorldCountry("AZE","Azerbaijan",2),
+        // AMERICAS (3)
+        new WorldCountry("USA","United States",3),new WorldCountry("CAN","Canada",3),new WorldCountry("MEX","Mexico",3),
+        new WorldCountry("BRA","Brazil",3),new WorldCountry("ARG","Argentina",3),new WorldCountry("CHI","Chile",3),
+        new WorldCountry("COL","Colombia",3),new WorldCountry("PER","Peru",3),new WorldCountry("URU","Uruguay",3),
+        new WorldCountry("ECU","Ecuador",3),new WorldCountry("VEN","Venezuela",3),new WorldCountry("PAR","Paraguay",3),
+        new WorldCountry("BOL","Bolivia",3),new WorldCountry("CRC","Costa Rica",3),new WorldCountry("PAN","Panama",3),
+        new WorldCountry("JAM","Jamaica",3),
+        // MIDDLE EAST & AFRICA (4)
+        new WorldCountry("BRN","Bahrain",4),new WorldCountry("KSA","Saudi Arabia",4),new WorldCountry("UAE","United Arab Emirates",4),
+        new WorldCountry("QAT","Qatar",4),new WorldCountry("KUW","Kuwait",4),new WorldCountry("OMA","Oman",4),
+        new WorldCountry("JOR","Jordan",4),new WorldCountry("RSA","South Africa",4),new WorldCountry("MAR","Morocco",4),
+        new WorldCountry("EGY","Egypt",4),new WorldCountry("TUN","Tunisia",4),new WorldCountry("NGA","Nigeria",4),
+        new WorldCountry("KEN","Kenya",4),new WorldCountry("GHA","Ghana",4)
+    };
+    static readonly string[] QuickNats={"INA","MAS","SGP","JPN","GBR","NED","ITA","USA"};
     static readonly string[] HelmetPalette={"E10600","00E5BE","3671C6","FF8000","B44CFF","F8B92B"};
+    int countryPickerRegion,countryPickerPage;
+    static string CountryDisplay(string code){
+        foreach(var c in WorldCountries)if(c.Code==code)return c.Code+" · "+c.Name.ToUpperInvariant();
+        return string.IsNullOrEmpty(code)?"INA · INDONESIA":code;
+    }
 
     string onlineRoomCode="",onlineLeagueStatus="",onlineRoundNonce="",onlineVenueKey="bahrain";
     string onlineStatusText="Ready to race — instant 12-team online paddock (2 Human + 10 AI).";
@@ -264,15 +309,15 @@ public sealed partial class Pitwall {
         SkinChamfer(crest.GetComponent<Image>());crest.GetComponent<Image>().raycastTarget=false;
         HqLine(74,174,98,5,hCol);
         HqText(screen,ManagerInitials(),74,176,98,94,38,White,TextAnchor.MiddleCenter,true,true);
-        HqText(screen,ManagerName().ToUpperInvariant(),190,170,414,44,30,White,TextAnchor.MiddleLeft,true,true);
-        HqText(screen,ManagerNat()+"   ·   "+ManagerRankTitle(),190,214,414,28,17,F1Teal,TextAnchor.MiddleLeft,true,true);
-        HqText(screen,"RATING "+ManagerRating()+" ELO   ·   FAV: "+OnlineTeamNames[fav].ToUpperInvariant(),190,246,414,28,16,F1Sub,TextAnchor.MiddleLeft,true);
+        HqText(screen,ManagerName().ToUpperInvariant(),190,170,414,44,30,White,TextAnchor.MiddleLeft,true);
+        HqText(screen,CountryDisplay(ManagerNat()),190,214,414,28,16,F1Teal,TextAnchor.MiddleLeft,true);
+        HqText(screen,ManagerRankTitle()+"  ·  "+ManagerRating()+" ELO",190,246,414,28,15,F1Sub,TextAnchor.MiddleLeft,true);
 
         // Anti-Cheat Verification Shield Box
         HqLine(48,308,572,78,new Color(.05f,.18f,.14f,.92f));
         HqLine(48,308,6,78,F1Green);
         HqIcon(screen,"shield",68,327,40,40,F1Green);
-        HqText(screen,"ANTI-CHEAT STATUS: VERIFIED",120,316,480,30,19,F1Green,TextAnchor.MiddleLeft,true,true);
+        HqText(screen,"ANTI-CHEAT STATUS: VERIFIED",120,316,480,30,19,F1Green,TextAnchor.MiddleLeft,true);
         HqText(screen,"Server-authoritative Cloud Run · App v"+Application.version+" · Signed Build",120,346,480,28,15,F1Sub,TextAnchor.MiddleLeft,true);
 
         // Online Career Stats Grid (2x2)
@@ -287,13 +332,13 @@ public sealed partial class Pitwall {
             float sx=48+(i%2)*292,sy=404+(i/2)*116;
             HqLine(sx,sy,280,102,F1CardSub);HqLine(sx,sy,280,3,sCol[i]);
             HqText(screen,sLbl[i],sx+16,sy+12,248,24,14,F1Sub,TextAnchor.MiddleLeft,true);
-            HqText(screen,sVal[i],sx+16,sy+38,248,54,42,sCol[i],TextAnchor.MiddleLeft,true,true);
+            HqText(screen,sVal[i],sx+16,sy+38,248,54,42,sCol[i],TextAnchor.MiddleLeft,true);
         }
 
         // Offline Career Snapshot
         HqLine(48,644,572,110,F1CardSub);HqLine(48,644,6,110,favCol);
         HqText(screen,"ACTIVE CAREER HQ",68,654,530,24,14,F1Sub,TextAnchor.MiddleLeft,true);
-        HqText(screen,roster.sourceTeam(team).name.ToUpperInvariant()+"  ·  SEASON "+career.year,68,680,530,34,22,White,TextAnchor.MiddleLeft,true,true);
+        HqText(screen,roster.sourceTeam(team).name.ToUpperInvariant()+"  ·  SEASON "+career.year,68,680,530,34,22,White,TextAnchor.MiddleLeft,true);
         HqText(screen,"CONSTRUCTORS P"+career.constructorRank(team)+"  ·  "+career.constructorPoints(team)+" PTS  ·  BALANCE $"+career.balance.ToString("0.0")+"M",68,716,530,28,16,F1Teal,TextAnchor.MiddleLeft,true);
 
         // RIGHT: CUSTOMIZE IDENTITY (x=660..1572, y=96..776)
@@ -301,34 +346,40 @@ public sealed partial class Pitwall {
 
         profileNameInput=Entry("MANAGER DISPLAY NAME (SHOWN IN ONLINE 12-TEAM LOBBIES)",ManagerName(),156,684,864);
 
-        // Nationality 1-Tap Grid
-        HqText(screen,"NATIONALITY CODE",684,270,400,26,15,F1Sub,TextAnchor.MiddleLeft,true);
+        // Full World Nationality Picker (Current country + All 86 Countries button + Quick picks)
         string curNat=ManagerNat();
-        for(int i=0;i<ProfileNats.Length;i++){
-            string nat=ProfileNats[i];
-            float nx=684+(i%6)*146,ny=302+(i/6)*50;
-            var b=Btn(screen,nat,nx,ny,136,42,()=>{
+        HqText(screen,"NATIONALITY  ·  "+CountryDisplay(curNat),684,264,540,28,15,F1Teal,TextAnchor.MiddleLeft,true);
+        HqButton("ALL "+WorldCountries.Length+" COUNTRIES  ▾",1240,258,308,42,()=>{
+            string nm=profileNameInput?profileNameInput.text.Trim():ManagerName();
+            if(nm.Length>=2){PlayerPrefs.SetString("mgrName",nm);PlayerPrefs.Save();}
+            countryPickerPage=0;RenderCountryPicker();
+        },true,true,15);
+        for(int i=0;i<QuickNats.Length;i++){
+            string nat=QuickNats[i];
+            float nx=684+i*109;
+            var b=Btn(screen,nat,nx,310,101,44,()=>{
                 PlayerPrefs.SetString("mgrNat",nat);PlayerPrefs.Save();RenderProfilePage();
             },curNat==nat);
-            ButtonText(b).fontSize=17;
+            ButtonText(b).fontSize=16;
         }
+        HqText(screen,"Quick picks above, or tap ALL "+WorldCountries.Length+" COUNTRIES to select any nation worldwide.",684,362,864,26,14,F1Sub,TextAnchor.MiddleLeft,false);
 
         // Helmet / Emblem Color Picker
-        HqText(screen,"HELMET & EMBLEM ACCENT",684,414,400,26,15,F1Sub,TextAnchor.MiddleLeft,true);
+        HqText(screen,"HELMET & EMBLEM ACCENT",684,404,400,26,15,F1Sub,TextAnchor.MiddleLeft,true);
         string curHex=ManagerHelmetHex();
         for(int i=0;i<HelmetPalette.Length;i++){
             string hex=HelmetPalette[i];Color c=TeamTint(hex);
             float hx=684+i*146;
-            var hb=Btn(screen,curHex==hex?"✓":"",hx,446,136,46,()=>{
+            var hb=Btn(screen,curHex==hex?"✓":"",hx,436,136,46,()=>{
                 PlayerPrefs.SetString("mgrHelmet",hex);PlayerPrefs.Save();RenderProfilePage();
             },curHex==hex);
             hb.GetComponent<Image>().color=c;
         }
 
         // Favorite Team Picker
-        HqText(screen,"FAVORITE CONSTRUCTOR (DEFAULT ONLINE TEAM)",684,510,560,26,15,F1Sub,TextAnchor.MiddleLeft,true);
+        HqText(screen,"FAVORITE CONSTRUCTOR (DEFAULT ONLINE TEAM)",684,500,560,26,15,F1Sub,TextAnchor.MiddleLeft,true);
         for(int i=0;i<12;i++){
-            int tid=i;float tx=684+(i%4)*218,ty=542+(i/4)*48;
+            int tid=i;float tx=684+(i%4)*218,ty=532+(i/4)*48;
             var tb=Btn(screen,OnlineTeamCodes[tid]+" · "+OnlineTeamNames[tid].ToUpperInvariant(),tx,ty,208,42,()=>{
                 PlayerPrefs.SetInt("mgrFavTeam",tid);onlineSelectedTeam=tid;PlayerPrefs.Save();RenderProfilePage();
             },fav==tid);
@@ -349,6 +400,44 @@ public sealed partial class Pitwall {
 
         HqText(screen,onlineStatusText,336,796,1236,74,18,onlineBusy?F1Amber:F1Teal);
         HqButton("BACK",28,796,288,74,profileReturn??(Action)MainMenu,false,true,20);
+    }
+
+    void RenderCountryPicker(){
+        onlineScreenOpen=false;
+        string curNat=ManagerNat();
+        NewPage("SELECT NATIONALITY",CountryDisplay(curNat)+"  ·  "+WorldCountries.Length+" COUNTRIES AVAILABLE");
+        string[] regions={"ALL ("+WorldCountries.Length+")","ASIA-PACIFIC","EUROPE","AMERICAS","MIDDLE EAST & AFRICA"};
+        for(int r=0;r<regions.Length;r++){
+            int reg=r;
+            HqButton(regions[r],28+r*312,92,298,52,()=>{countryPickerRegion=reg;countryPickerPage=0;RenderCountryPicker();},countryPickerRegion==reg,true,16);
+        }
+        var filtered=countryPickerRegion==0
+            ?WorldCountries
+            :WorldCountries.Where(c=>c.Region==countryPickerRegion).ToArray();
+        const int perPage=24;
+        int totalPages=Mathf.Max(1,(filtered.Length+perPage-1)/perPage);
+        countryPickerPage=Mathf.Clamp(countryPickerPage,0,totalPages-1);
+        int start=countryPickerPage*perPage;
+        int count=Mathf.Min(perPage,filtered.Length-start);
+
+        HqCard(28,158,1544,624,regions[countryPickerRegion]+"  ·  PAGE "+(countryPickerPage+1)+" / "+totalPages,F1Teal,"CURRENT: "+curNat);
+        for(int i=0;i<count;i++){
+            var c=filtered[start+i];
+            int col=i%4,row=i/4;
+            float cx=48+col*380,cy=216+row*90;
+            bool sel=c.Code==curNat;
+            var btn=Btn(screen,c.Code+"  ·  "+c.Name.ToUpperInvariant(),cx,cy,366,76,()=>{
+                PlayerPrefs.SetString("mgrNat",c.Code);PlayerPrefs.Save();RenderProfilePage();
+            },sel);
+            ButtonText(btn).fontSize=16;
+            if(sel)HqLine(cx,cy,7,76,F1Teal);
+        }
+
+        HqButton("BACK TO PROFILE",28,798,320,74,RenderProfilePage,false,true,19);
+        if(totalPages>1){
+            HqButton("◀ PREVIOUS PAGE",926,798,308,74,()=>{countryPickerPage=Mathf.Max(0,countryPickerPage-1);RenderCountryPicker();},false,countryPickerPage>0,18);
+            HqButton("NEXT PAGE ▶",1264,798,308,74,()=>{countryPickerPage=Mathf.Min(totalPages-1,countryPickerPage+1);RenderCountryPicker();},true,countryPickerPage<totalPages-1,18);
+        }
     }
 
     // ────────────────────────────── ZERO-FRICTION IN-GAME ONLINE PADDOCK ──────────────────────────────

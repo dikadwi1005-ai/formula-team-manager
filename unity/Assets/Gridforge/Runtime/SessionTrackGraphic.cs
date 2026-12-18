@@ -2,9 +2,9 @@ using Gridforge.Core;
 using UnityEngine;
 using UnityEngine.UI;
 namespace Gridforge.UnityApp {
-/// <summary>Live 2D overview of the actual venue geometry, not a fabricated illustration.</summary>
+/// <summary>Live 2D overview of the actual venue geometry, including real DRS/overtake straight zones and all 24 cars.</summary>
 public sealed class SessionTrackGraphic : Graphic {
-    WeekendFlow.Session session;RaceSim race;Vector2[] route,pitRoute;Color32[] raceTeamColors; float minX,maxX,minZ,maxZ;
+    WeekendFlow.Session session;RaceSim race;Vector2[] route,pitRoute;bool[] drsMask;Color32[] raceTeamColors; float minX,maxX,minZ,maxZ;
     public void Bind(WeekendFlow.Session s){
         session=s;race=null;CacheTeamColors(s.weekend.roster);BuildRoute(s.weekend.track);
     }
@@ -17,9 +17,11 @@ public sealed class SessionTrackGraphic : Graphic {
         for(int i=0;i<raceTeamColors.Length;i++){if(!ColorUtility.TryParseHtmlString("#"+roster.slotTeam(i).color,out var c))c=Color.gray;raceTeamColors[i]=c;}
     }
     void BuildRoute(Track track){
-        route=new Vector2[257];pitRoute=new Vector2[65];minX=minZ=float.PositiveInfinity;maxX=maxZ=float.NegativeInfinity;
+        route=new Vector2[257];drsMask=new bool[257];pitRoute=new Vector2[65];minX=minZ=float.PositiveInfinity;maxX=maxZ=float.NegativeInfinity;
         for(int i=0;i<route.Length;i++){
-            var p=track.point(track.length*i/(route.Length-1));route[i]=new Vector2(p.x,p.z);
+            float d=track.length*i/(route.Length-1);
+            var p=track.point(d);route[i]=new Vector2(p.x,p.z);
+            drsMask[i]=track.key!="monaco"&&track.straight(d);
             minX=Mathf.Min(minX,p.x);maxX=Mathf.Max(maxX,p.x);minZ=Mathf.Min(minZ,p.z);maxZ=Mathf.Max(maxZ,p.z);
         }
         for(int i=0;i<pitRoute.Length;i++){
@@ -39,16 +41,20 @@ public sealed class SessionTrackGraphic : Graphic {
     void Dot(VertexHelper vh,Vector2 p,float size,Color32 color){Vector2 a=new Vector2(size,0),b=new Vector2(0,size);Quad(vh,p+b,p+a,p-b,p-a,color);}
     protected override void OnPopulateMesh(VertexHelper vh){
         vh.Clear();if((session==null&&race==null)||route==null)return;
-        for(int i=1;i<route.Length;i++)Line(vh,Project(route[i-1]),Project(route[i]),6,new Color32(124,147,161,255));
-        if(pitRoute!=null)for(int i=1;i<pitRoute.Length;i++)Line(vh,Project(pitRoute[i-1]),Project(pitRoute[i]),3,new Color32(200,163,83,220));
-        Dot(vh,Project(route[0]),5,new Color32(255,255,255,255));
+        for(int i=1;i<route.Length;i++)Line(vh,Project(route[i-1]),Project(route[i]),8,new Color32(72,90,118,255));
+        for(int i=1;i<route.Length;i++)Line(vh,Project(route[i-1]),Project(route[i]),5,new Color32(36,46,66,255));
+        if(drsMask!=null){
+            for(int i=1;i<route.Length;i++)if(drsMask[i-1]&&drsMask[i])Line(vh,Project(route[i-1]),Project(route[i]),3.5f,new Color32(42,240,120,235));
+        }
+        if(pitRoute!=null)for(int i=1;i<pitRoute.Length;i++)Line(vh,Project(pitRoute[i-1]),Project(pitRoute[i]),3,new Color32(248,185,46,225));
+        Dot(vh,Project(route[0]),6,new Color32(255,255,255,255));
+        Dot(vh,Project(route[0]),3.5f,new Color32(225,6,0,255));
         if(race!=null){
             for(int i=0;i<race.cars.Length;i++){
                 var c=race.cars[i];if(c.cooldownDone)continue;
                 var p=race.track.lanePoint(c.redPresentation?c.redD:c.d,c.redPresentation?c.redLane:c.lane);var pos=Project(new Vector2(p.x,p.z));
-                // Player cars get a white outline and all dots use stable team identity.
-                bool player=race.isPlayer(i);if(player)Dot(vh,pos,7,Color.white);
-                Dot(vh,pos,player?5:4,raceTeamColors[i/2]);
+                bool player=race.isPlayer(i);if(player)Dot(vh,pos,8,Color.white);
+                Dot(vh,pos,player?5.5f:4,raceTeamColors[i/2]);
             }
             if(race.control.Safety.Visible){
                 var s=race.control.Safety;var p=race.track.lanePoint(s.Distance,s.Lane);
