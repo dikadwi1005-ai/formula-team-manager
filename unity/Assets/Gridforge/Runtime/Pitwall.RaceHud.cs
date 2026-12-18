@@ -14,59 +14,75 @@ public sealed partial class Pitwall {
     Image[] chipTyreFill=new Image[2],chipErsFill=new Image[2];Text[] chipTelemetry=new Text[2];bool mapVisible;
     SessionTrackGraphic raceMap;RaceWorld hudWorld;CommentaryDirector commentary;CommentarySpeech commentarySpeech;GameObject commentaryRoot;Text commentaryText;float commentaryUntil;
     static readonly string[] compactCameraNames={"TV","CHASE","ONBOARD","HELI","REAR WING","ORBIT","REAR VIEW","FRONT","LEFT NOSE","RIGHT NOSE","HELMET CAM"};
+    static readonly Color HudShell=new Color(.043f,.055f,.086f,.90f);
+    static readonly Color HudCardBg=new Color(.055f,.071f,.110f,.94f);
+    static readonly Color HudBorder=new Color(.24f,.30f,.42f,.68f);
+
     void ResetCompactHud(RaceWorld target){
         CancelCameraEdit();raceMap=null;
         hudWorld=target;overlayVisible=true;onboardHudOverride=false;optionalHudControls.Clear();mapVisible=false;chipTyreFill=new Image[2];chipErsFill=new Image[2];chipTelemetry=new Text[2];managementSeat=-1;hudPopup=null;compactMapRoot=null;
         raceTowerRoot=sessionTowerRoot=null;sessionText=weatherText=profileText=null;managementPanels=new GameObject[2];managementTabs=new Button[2];
         compactSpeedText=compactCameraText=compactHudText=null;commentaryRoot=null;commentaryText=null;commentary=null;commentaryUntil=0;radioRoot=fastestRoot=null;radioText=radioHeader=fastestName=fastestTime=null;driverChip=new Text[2];lastRadioVersion=-1;lastControlEvent=null;lastFastest=-1;lastFastestTime=float.PositiveInfinity;radioUntil=fastestUntil=0;lastHudRadio="";
     }
-    Button HudButton(Transform p,string value,float x,float y,float w,float h,Action action,bool selected=false,int textSize=18){
+    Button HudButton(Transform p,string value,float x,float y,float w,float h,Action action,bool selected=false,int textSize=20){
         var b=Btn(p,value,x,y,w,h,action,selected);
-        var im=b.GetComponent<Image>();im.color=selected?new Color(.47f,.12f,.16f,.94f):new Color(.055f,.064f,.082f,.73f);
-        var t=ButtonText(b);t.fontSize=textSize;t.color=White;if(menuBold)t.font=menuBold;return b;
+        var im=b.GetComponent<Image>();
+        im.sprite=null;
+        im.color=selected?F1Red:new Color(.078f,.102f,.155f,.92f);
+        var t=ButtonText(b);t.fontSize=textSize;t.color=White;
+        if(selected&&timingItalic)t.font=timingItalic;else if(menuBold)t.font=menuBold;
+        return b;
     }
     void CloseHudPopup(){CancelCameraEdit();if(hudPopup){hudPopup.SetActive(false);Destroy(hudPopup);}hudPopup=null;}
     RectTransform HudPopup(string name,float x,float y,float w,float h){
-        CloseHudPopup();var panel=Block(screen,x,y,w,h,new Color(.025f,.031f,.042f,.97f));hudPopup=panel.gameObject;panel.SetAsLastSibling();return panel;
+        CloseHudPopup();
+        var panel=Block(screen,x,y,w,h,new Color(.050f,.064f,.100f,.98f));
+        panel.GetComponent<Image>().sprite=null;
+        Block(panel,0,0,W,26,F1Red).GetComponent<Image>().raycastTarget=false;
+        hudPopup=panel.gameObject;panel.SetAsLastSibling();return panel;
     }
     void BuildLiveRaceMap(){
         if(race==null)return;
-        var panel=Block(screen,1324,66,258,170,new Color(.035f,.052f,.075f,.74f));compactMapRoot=panel.gameObject;
-        Label(panel,"LIVE CIRCUIT",42,16,1516,130,15,White,TextAnchor.MiddleCenter);
-        var rect=Rect(panel,"Race map geometry",25,160,1550,710);
+        var panel=Block(screen,1294,76,290,192,HudCardBg);compactMapRoot=panel.gameObject;
+        panel.GetComponent<Image>().sprite=null;
+        Block(panel,0,0,W,18,F1Teal).GetComponent<Image>().raycastTarget=false;
+        TimingText(panel,"TRACK MAP",42,24,1516,130,17,F1Teal,TextAnchor.MiddleLeft,true);
+        var rect=Rect(panel,"Race map geometry",28,168,1544,704);
         raceMap=rect.gameObject.AddComponent<SessionTrackGraphic>();raceMap.raycastTarget=false;raceMap.BindRace(race);
         mapVisible=false;compactMapRoot.SetActive(false);
     }
     void RefreshLiveRaceMap(){if(raceMap&&raceMap.gameObject.activeInHierarchy)raceMap.SetVerticesDirty();}
     void CompactControls(RaceWorld target,Func<int> rate,Action<int> setRate,int[] rates,bool allowQuit){
-        // Only four small controls, in the corner. All choices open on demand.
-        compactSpeedText=ButtonText(HudButton(screen,"1×",1212,12,93,48,()=>{
+        // F1M24 mobile-friendly top-right broadcast controls (54px tall)
+        compactSpeedText=ButtonText(HudButton(screen,"1×",1140,12,102,54,()=>{
             if(hudPopup&&hudPopup.name=="Speed options"){CloseHudPopup();return;}
-            var p=HudPopup("Speed options",1182,62,151,51*rates.Length+8);p.name="Speed options";
-            for(int i=0;i<rates.Length;i++){int r=rates[i];float y=(i*51+4)*H/(51*rates.Length+8);
-                HudButton(p,r==0?"PAUSE":r+"×",40,y,1520,47*H/(51*rates.Length+8),()=>{CloseHudPopup();if(r==0)PauseCurrent();else{setRate(r);RefreshCompactControls(rate());}},r==rate());
+            float popH=rates.Length*56+16;
+            var p=HudPopup("Speed options",1112,72,164,popH);p.name="Speed options";
+            for(int i=0;i<rates.Length;i++){int r=rates[i];float y=(i*56+10)*H/popH;
+                HudButton(p,r==0?"PAUSE":r+"×",40,y,1520,50*H/popH,()=>{CloseHudPopup();if(r==0)PauseCurrent();else{setRate(r);RefreshCompactControls(rate());}},r==rate(),20);
             }
-        }));
-        compactCameraText=ButtonText(HudButton(screen,"TV",1312,12,134,48,()=>{
+        },false,21));
+        compactCameraText=ButtonText(HudButton(screen,"TV",1250,12,164,54,()=>{
             if(hudPopup&&hudPopup.name=="Camera options"){CloseHudPopup();return;}
-            float cameraPopupHeight=(compactCameraNames.Length+2+(compactMapRoot?1:0))*44+16;
-            var p=HudPopup("Camera options",1228,62,220,cameraPopupHeight);p.name="Camera options";
-            for(int i=0;i<compactCameraNames.Length;i++){int mode=i;HudButton(p,compactCameraNames[i],45,(i*44+6)*H/cameraPopupHeight,1510,40*H/cameraPopupHeight,()=>{
+            float rowH=48f;int totalRows=compactCameraNames.Length+2+(compactMapRoot?1:0);
+            float cameraPopupHeight=totalRows*rowH+20;
+            var p=HudPopup("Camera options",1184,72,248,cameraPopupHeight);p.name="Camera options";
+            for(int i=0;i<compactCameraNames.Length;i++){int mode=i;HudButton(p,compactCameraNames[i],45,(i*rowH+12)*H/cameraPopupHeight,1510,(rowH-5)*H/cameraPopupHeight,()=>{
                 target.SelectCamera(mode);onboardHudOverride=false;managementSeat=-1;CloseHudPopup();UpdateCameraText(target);
-            },mode==target.CameraMode,17);}
-            HudButton(p,"RESET ORBIT",45,(compactCameraNames.Length*44+6)*H/cameraPopupHeight,1510,40*H/cameraPopupHeight,()=>{target.ResetOrbit();CloseHudPopup();UpdateCameraText(target);},false,15);
-            HudButton(p,"EDIT ONBOARD",45,((compactCameraNames.Length+1)*44+6)*H/cameraPopupHeight,1510,40*H/cameraPopupHeight,()=>OpenCameraEditor(target),false,15);
-            if(compactMapRoot)HudButton(p,mapVisible?"HIDE MAP":"SHOW MAP",45,((compactCameraNames.Length+2)*44+6)*H/cameraPopupHeight,1510,44*H/cameraPopupHeight,()=>{
+            },mode==target.CameraMode,19);}
+            HudButton(p,"RESET ORBIT",45,(compactCameraNames.Length*rowH+12)*H/cameraPopupHeight,1510,(rowH-5)*H/cameraPopupHeight,()=>{target.ResetOrbit();CloseHudPopup();UpdateCameraText(target);},false,17);
+            HudButton(p,"EDIT ONBOARD",45,((compactCameraNames.Length+1)*rowH+12)*H/cameraPopupHeight,1510,(rowH-5)*H/cameraPopupHeight,()=>OpenCameraEditor(target),false,17);
+            if(compactMapRoot)HudButton(p,mapVisible?"HIDE MAP":"SHOW MAP",45,((compactCameraNames.Length+2)*rowH+12)*H/cameraPopupHeight,1510,(rowH-5)*H/cameraPopupHeight,()=>{
                 mapVisible=!mapVisible;CloseHudPopup();ApplyCompactHud();
-            },mapVisible,15);
-        }));
-        compactHudText=ButtonText(HudButton(screen,"HUD",1453,12,76,48,()=>{
+            },mapVisible,17);
+        },false,19));
+        compactHudText=ButtonText(HudButton(screen,"HUD",1422,12,92,54,()=>{
             if(BroadcastHudLayout.IsOnboard(target.CameraMode)){onboardHudOverride=!onboardHudOverride;if(onboardHudOverride)overlayVisible=true;}else overlayVisible=!overlayVisible;managementSeat=-1;CloseHudPopup();ApplyCompactHud();
-        }));
-        var options=HudButton(screen,"Ⅱ",1536,12,50,48,()=>{
+        },false,19));
+        HudButton(screen,"Ⅱ",1522,12,64,54,()=>{
             CloseHudPopup();PauseCurrent();
-        },false,22);
-        optionalHudControls.Add(compactSpeedText.transform.parent.gameObject);optionalHudControls.Add(compactCameraText.transform.parent.gameObject);// Pause remains visible even when the broadcast HUD is hidden.
+        },false,24);
+        optionalHudControls.Add(compactSpeedText.transform.parent.gameObject);optionalHudControls.Add(compactCameraText.transform.parent.gameObject);
         RefreshCompactControls(rate());ApplyCompactHud();
     }
     void RefreshCompactControls(int rate){
@@ -83,13 +99,13 @@ public sealed partial class Pitwall {
         bool extras=overlayVisible&&!onboard;
         foreach(var ob in optionalHudControls)if(ob)ob.SetActive(extras);
         if(compactMapRoot)compactMapRoot.SetActive(extras&&mapVisible);
-        if(sessionText&&raceTowerRoot)sessionText.gameObject.SetActive(extras);
-        if(managedClock&&sessionTowerRoot)managedClock.gameObject.SetActive(extras);
+        if(sessionText&&raceTowerRoot)sessionText.transform.parent.gameObject.SetActive(extras);
+        if(managedClock&&sessionTowerRoot)managedClock.transform.parent.gameObject.SetActive(extras);
         for(int i=0;i<2;i++){
             if(managementPanels[i])managementPanels[i].SetActive(BroadcastHudLayout.ShowManagement(overlayVisible,onboard,managementSeat)&&managementSeat==i);
             if(managementTabs[i])managementTabs[i].gameObject.SetActive(overlayVisible&&!onboard);
         }
-        if(weatherText)weatherText.gameObject.SetActive(overlayVisible&&!onboard);
+        if(weatherText)weatherText.transform.parent.gameObject.SetActive(overlayVisible&&!onboard);
         if(profileText)profileText.gameObject.SetActive(overlayVisible&&!onboard&&profilerVisible);
         if(radioRoot)radioRoot.SetActive(Time.unscaledTime<radioUntil);
         if(commentaryRoot)commentaryRoot.SetActive(extras&&Time.unscaledTime<commentaryUntil);
@@ -97,18 +113,22 @@ public sealed partial class Pitwall {
         if(compactHudText)compactHudText.text=overlayVisible&&(!hudWorld||!BroadcastHudLayout.IsOnboard(hudWorld.CameraMode)||onboardHudOverride)?"HUD":"HUD +";
     }
     Image MiniGauge(Transform p,float x,float y,float w,float h,Color tint){
-        var bar=Block(p,x,y,w,h,new Color(.20f,.23f,.27f,.72f));bar.GetComponent<Image>().raycastTarget=false;
+        var bar=Block(p,x,y,w,h,new Color(.16f,.20f,.29f,.88f));bar.GetComponent<Image>().raycastTarget=false;
         var fill=Block(bar,0,0,W,H,tint).GetComponent<Image>();fill.sprite=panelSprite;fill.type=Image.Type.Filled;fill.fillMethod=Image.FillMethod.Horizontal;fill.fillOrigin=0;fill.fillAmount=1;fill.raycastTarget=false;return fill;
     }
     void DriverTab(int seat,string title){
-        int i=seat;float x=i==0?16:1288;int id=roster.playerSlot(i);Color color=TeamTint(roster.slotTeam(id/2).color);
-        var p=Block(screen,x,820,296,66,new Color(.034f,.041f,.055f,.76f));Skin(p.GetComponent<Image>());
+        // F1M24-style dual bottom driver pit-wall cards (mobile-scaled 378x86)
+        int i=seat;float x=i==0?16:1206;int id=roster.playerSlot(i);Color color=TeamTint(roster.slotTeam(id/2).color);
+        var p=Block(screen,x,802,378,86,HudCardBg);p.GetComponent<Image>().sprite=null;
         var btn=p.gameObject.AddComponent<Button>();btn.targetGraphic=p.GetComponent<Image>();managementTabs[i]=btn;
+        var cols=btn.colors;cols.highlightedColor=F1CardHi;cols.pressedColor=F1Card;btn.colors=cols;
         btn.onClick.AddListener(()=>{managementSeat=managementSeat==i?-1:i;CloseHudPopup();ApplyCompactHud();});
-        Block(p,0,0,24,H,color).GetComponent<Image>().raycastTarget=false;
-        driverChip[i]=TimingText(p,title,70,55,1350,370,18,White);
-        chipTelemetry[i]=TimingText(p,"",70,430,1410,350,13,Muted);
-        chipTyreFill[i]=MiniGauge(p,70,807,710,51,color);chipErsFill[i]=MiniGauge(p,850,807,675,51,new Color(.29f,.70f,.72f));
+        Block(p,0,0,34,H,color).GetComponent<Image>().raycastTarget=false;
+        Block(p,0,0,W,34,color).GetComponent<Image>().raycastTarget=false;
+        driverChip[i]=TimingText(p,title,74,60,1450,390,22,White,TextAnchor.MiddleLeft,true);
+        chipTelemetry[i]=TimingText(p,"",74,450,1460,310,16,F1Sub);
+        chipTyreFill[i]=MiniGauge(p,74,790,715,90,color);
+        chipErsFill[i]=MiniGauge(p,820,790,715,90,F1Teal);
     }
     void SetDriverChip(int seat,string title,string telemetry,float tyre,float ers,int compound){
         if(driverChip[seat])driverChip[seat].text=title;
@@ -117,17 +137,21 @@ public sealed partial class Pitwall {
         if(chipErsFill[seat])chipErsFill[seat].fillAmount=Mathf.Clamp01(ers*.01f);
     }
     void BuildRadio(){
-        var p=Block(screen,1194,70,390,70,new Color(.045f,.05f,.066f,.79f));radioRoot=p.gameObject;Skin(p.GetComponent<Image>());
-        Block(p,0,0,11,H,new Color(.38f,.67f,.8f,.95f));
-        radioHeader=TimingText(p,"TEAM RADIO",43,48,1500,255,13,new Color(.74f,.80f,.88f));
-        radioText=Label(p,"",43,310,1500,560,16,White);
+        var p=Block(screen,1164,76,420,86,HudCardBg);radioRoot=p.gameObject;p.GetComponent<Image>().sprite=null;
+        Block(p,0,0,18,H,F1Teal).GetComponent<Image>().raycastTarget=false;
+        Block(p,0,0,W,34,F1Teal).GetComponent<Image>().raycastTarget=false;
+        radioHeader=TimingText(p,"TEAM RADIO",48,64,1500,260,15,F1Teal,TextAnchor.MiddleLeft,true);
+        radioText=Label(p,"",48,330,1500,540,19,White);
         radioRoot.SetActive(false);
     }
     void BuildCommentary(){
-        commentary=new CommentaryDirector();commentarySpeech=screen.gameObject.AddComponent<CommentarySpeech>();var panel=Block(screen,385,716,830,67,new Color(.025f,.035f,.052f,.83f));
-        commentaryRoot=panel.gameObject;Skin(panel.GetComponent<Image>());panel.GetComponent<Image>().raycastTarget=false;
-        TimingText(panel,"RACE COMMENTARY",36,32,1510,250,13,new Color(.62f,.79f,.9f),TextAnchor.MiddleLeft);
-        commentaryText=Label(panel,"",36,315,1510,610,17,White);
+        commentary=new CommentaryDirector();commentarySpeech=screen.gameObject.AddComponent<CommentarySpeech>();
+        // Clean bottom-center broadcast strip between the two Driver Tabs (408..1192)
+        var panel=Block(screen,408,808,784,78,new Color(.043f,.055f,.086f,.92f));
+        commentaryRoot=panel.gameObject;panel.GetComponent<Image>().sprite=null;panel.GetComponent<Image>().raycastTarget=false;
+        Block(panel,0,0,W,34,F1Red).GetComponent<Image>().raycastTarget=false;
+        TimingText(panel,"BROADCAST COMMENTARY",34,54,1520,250,14,F1Teal,TextAnchor.MiddleLeft,true);
+        commentaryText=Label(panel,"",34,320,1520,560,19,White);
         commentaryRoot.SetActive(false);
     }
     void TickCommentary(){
@@ -137,10 +161,10 @@ public sealed partial class Pitwall {
         commentaryRoot.SetActive(overlayVisible&&!BroadcastHudLayout.IsOnboard(hudWorld.CameraMode)&&Time.unscaledTime<commentaryUntil);
     }
     void BuildFastest(){
-        var p=Block(screen,1194,148,390,48,new Color(.09f,.055f,.15f,.82f));fastestRoot=p.gameObject;Skin(p.GetComponent<Image>());
-        Block(p,0,0,12,H,FastPurple);
-        fastestName=TimingText(p,"",45,0,1000,H,15,White);
-        fastestTime=TimingText(p,"",1000,0,545,H,17,FastPurple,TextAnchor.MiddleRight,true);
+        var p=Block(screen,1164,170,420,56,new Color(.11f,.05f,.19f,.94f));fastestRoot=p.gameObject;p.GetComponent<Image>().sprite=null;
+        Block(p,0,0,22,H,FastPurple).GetComponent<Image>().raycastTarget=false;
+        fastestName=TimingText(p,"",56,0,980,H,17,White,TextAnchor.MiddleLeft,true);
+        fastestTime=TimingText(p,"",1020,0,530,H,20,FastPurple,TextAnchor.MiddleRight,true);
         fastestRoot.SetActive(false);
     }
     void CompactRadio(string message,string header="TEAM RADIO",bool force=false){

@@ -51,7 +51,7 @@ public sealed partial class Pitwall {
         if(menuRaceTile&&menuFilm.QuickRaceTile){menuRaceTile.texture=menuFilm.QuickRaceTile;menuRaceTile.enabled=true;}
     }
     void SmallGlass(string caption,string icon,float x,float w,Action action){
-        GlassPanel(caption,x,809,w,47,action);MenuIcon(screen,icon,x+16,820,25,25);MenuText(screen,caption,x+58,809,w-67,47,17,White,TextAnchor.MiddleLeft,true);
+        GlassPanel(caption,x,796,w,58,action);MenuIcon(screen,icon,x+18,811,28,28);MenuText(screen,caption,x+60,796,w-70,58,20,White,TextAnchor.MiddleLeft,true);
     }
     void MainMenu(){checkpointEnabled=false;
         CloseMainMenu();EndGaragePreview();DestroySessionWorld();themedPage=false;if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
@@ -69,36 +69,37 @@ public sealed partial class Pitwall {
         }catch(Exception e){Debug.LogException(e);if(menuFilm){menuFilm.gameObject.SetActive(false);Destroy(menuFilm.gameObject);menuFilm=null;}menuVideo.texture=photo;}
         MenuIcon(screen,"brand",67,52,94,57);
         var brandRect=Rect(screen,"Original Gridforge wordmark",168,55,400,49);var brandImage=brandRect.gameObject.AddComponent<RawImage>();brandImage.texture=Resources.Load<Texture2D>("Gridforge/title-wordmark-069");brandImage.raycastTarget=false;
-        MenuText(screen,"/    P I T W A L L",166,103,250,30,23,new Color(.82f,.85f,.89f),TextAnchor.MiddleLeft,true);MenuText(screen,"2 0 2 6",378,103,156,30,24,MenuRed,TextAnchor.MiddleLeft,true);
+        MenuText(screen,"/    P I T W A L L",166,103,250,30,23,new Color(.82f,.85f,.89f),TextAnchor.MiddleLeft,true);MenuText(screen,"2 0 2 6",378,103,156,30,24,F1Red,TextAnchor.MiddleLeft,true);
         var ev=calendar.venues[Mathf.Clamp(career.round,0,calendar.venues.Length-1)];
-        GlassPanel("Next event",1210,33,354,106);
-        var eventMap=Rect(screen,"Next event circuit",1232,55,85,63);var map=eventMap.gameObject.AddComponent<TitleCircuitGraphic>();map.color=White;map.raycastTarget=false;
+        GlassPanel("Next event",1180,30,384,116);
+        MenuLine(1180,30,384,3,F1Red);
+        var eventMap=Rect(screen,"Next event circuit",1202,54,94,68);var map=eventMap.gameObject.AddComponent<TitleCircuitGraphic>();map.color=F1Teal;map.raycastTarget=false;
         var venueData=Load<VenueData>("Tracks/"+ev.key);map.Bind(venueData.path);
-        MenuLine(1333,54,1,65,new Color(.76f,.81f,.86f,.43f));
-        MenuText(screen,"NEXT EVENT",1352,45,190,22,17,Muted);
-        MenuText(screen,ev.country.ToUpperInvariant(),1352,67,199,34,28,White,TextAnchor.MiddleLeft,true);
-        MenuText(screen,"ROUND "+(career.seasonComplete()?calendar.venues.Length:career.round+1).ToString("00")+" / "+calendar.venues.Length,1352,101,199,23,17,Muted);
+        MenuLine(1312,52,1,72,new Color(.76f,.81f,.86f,.43f));
+        MenuText(screen,"NEXT EVENT",1330,42,220,24,18,F1Teal,TextAnchor.MiddleLeft,true);
+        MenuText(screen,ev.country.ToUpperInvariant(),1330,68,224,38,30,White,TextAnchor.MiddleLeft,true);
+        MenuText(screen,"ROUND "+(career.seasonComplete()?calendar.venues.Length:career.round+1).ToString("00")+" / "+calendar.venues.Length,1330,108,224,26,18,Muted,TextAnchor.MiddleLeft,true);
         bool savedWeekend=CheckpointFile.Exists(team);bool has=(SaveFile.HasCareer(roster.sourceTeam(team))||savedWeekend)&&!saveLocked;
-        var resume=GlassPanel("CONTINUE CAREER",45,194,799,150,()=>{if(savedWeekend)ResumeCheckpoint();else HQ();}).GetComponent<Button>();resume.interactable=has;
-        MenuLine(47,207,4,124,MenuRed);
-        MenuIcon(screen,"career",85,231,100,78);
-        MenuLine(209,230,1,82,new Color(.8f,.84f,.89f,.50f));
-        MenuText(screen,savedWeekend?"RESUME WEEKEND":"CONTINUE CAREER",240,218,535,57,38,White,TextAnchor.MiddleLeft,true);
-        MenuText(screen,has?roster.sourceTeam(team).name.ToUpperInvariant()+"  ·  WEEKEND PREPARATION":"NO SAVED CAREER  ·  START A NEW CAREER",240,277,530,37,19,Muted,TextAnchor.MiddleLeft,false);
+        var resume=GlassPanel("CONTINUE CAREER",45,190,799,154,()=>{if(savedWeekend)ResumeCheckpoint();else HQ();}).GetComponent<Button>();resume.interactable=has;
+        MenuLine(45,190,7,154,F1Red);
+        MenuIcon(screen,"career",85,229,100,78);
+        MenuLine(209,228,1,82,new Color(.8f,.84f,.89f,.50f));
+        MenuText(screen,savedWeekend?"RESUME WEEKEND":"CONTINUE CAREER",240,214,535,58,40,White,TextAnchor.MiddleLeft,true);
+        MenuText(screen,has?roster.sourceTeam(team).name.ToUpperInvariant()+"  ·  TEAM HEADQUARTERS":"NO SAVED CAREER  ·  START A NEW CAREER",240,276,530,40,21,has?F1Teal:Muted,TextAnchor.MiddleLeft,true);
         MenuIcon(screen,"arrow",791,248,28,38);
-        GlassAction("LOAD CAREER","folder",45,360,391,103,()=>CareerPicker(false));
-        GlassAction("NEW CAREER","plus",453,360,391,103,()=>CareerPicker(true));
-        menuTeamTile=GlassTile(custom==null?"CREATE A TEAM":"YOUR TEAM","wrench",45,480,391,256,()=>{
+        GlassAction("LOAD CAREER","folder",45,358,391,104,()=>CareerPicker(false));
+        GlassAction("NEW CAREER","plus",453,358,391,104,()=>CareerPicker(true));
+        menuTeamTile=GlassTile(custom==null?"CREATE A TEAM":"YOUR TEAM","wrench",45,478,391,260,()=>{
             if(custom!=null){ChooseTeam(11);HQ();}else{creatorReturn=MainMenu;Creator();}
         });
-        menuRaceTile=GlassTile("QUICK RACE","flag",453,480,391,256,()=>{venueReturn=MainMenu;Venues();});
+        menuRaceTile=GlassTile("QUICK RACE","flag",453,478,391,260,()=>{venueReturn=MainMenu;Venues();});
         RefreshMenuTiles();if(!menuFilm){menuTeamTile.texture=Resources.Load<Texture2D>("Gridforge/title-team-069");menuTeamTile.enabled=menuTeamTile.texture;menuRaceTile.texture=Resources.Load<Texture2D>("Gridforge/title-race-069");menuRaceTile.enabled=menuRaceTile.texture;}
-        SmallGlass("SETTINGS","gear",45,176,()=>{settingsReturn=MainMenu;Settings();});
-        SmallGlass("CREDITS","people",239,176,TitleCredits);
-        SmallGlass("UPDATE","info",433,152,()=>{settingsReturn=MainMenu;UpdateSettings();});
-        menuLoadText=MenuText(screen,"",610,809,320,47,16,Muted);
-        menuUpdateStatus=MenuText(screen,"",935,809,380,47,18,White,TextAnchor.MiddleRight,true);
-        MenuText(screen,"v"+Application.version+"  /  GRIDFORGE",1330,839,236,42,16,Muted,TextAnchor.MiddleRight);
+        SmallGlass("SETTINGS","gear",45,204,()=>{settingsReturn=MainMenu;Settings();});
+        SmallGlass("CREDITS","people",265,196,TitleCredits);
+        SmallGlass("UPDATE","info",477,184,()=>{settingsReturn=MainMenu;UpdateSettings();});
+        menuLoadText=MenuText(screen,"",676,796,290,58,18,Muted);
+        menuUpdateStatus=MenuText(screen,"",974,796,360,58,19,F1Teal,TextAnchor.MiddleRight,true);
+        MenuText(screen,"v"+Application.version+"  /  GRIDFORGE",1344,812,224,46,18,Muted,TextAnchor.MiddleRight,true);
     }
     void CareerPicker(bool startNew){
         NewPage(startNew?"NEW CAREER":"LOAD CAREER",startNew?"Select a team without a saved career":"Select your saved team");

@@ -28,11 +28,13 @@ public sealed partial class Pitwall {
     }
     RectTransform Modal(string title,string subtitle){
         if(pauseOverlay){pauseOverlay.SetActive(false);Destroy(pauseOverlay);}
-        var p=Block(screen,0,0,W,H,new Color(.013f,.023f,.039f,.94f));
+        var p=Block(screen,0,0,W,H,new Color(.020f,.028f,.046f,.94f));
         pauseOverlay=p.gameObject;p.SetAsLastSibling();
-        Block(p,24,24,1552,852,Panel);
-        Label(p,title,62,46,1476,82,33,White);
-        Label(p,subtitle,62,124,1476,52,22,Muted);
+        Block(p,23,23,1554,854,F1Border).GetComponent<Image>().raycastTarget=false;
+        Block(p,24,24,1552,852,F1Card).GetComponent<Image>().raycastTarget=false;
+        Block(p,24,24,1552,5,F1Red).GetComponent<Image>().raycastTarget=false;
+        HqText(p,title,62,48,1476,76,34,White,TextAnchor.MiddleLeft,true,true);
+        HqText(p,subtitle,62,126,1476,48,21,F1Sub,TextAnchor.MiddleLeft,true);
         return p;
     }
     void PauseCurrent(){
