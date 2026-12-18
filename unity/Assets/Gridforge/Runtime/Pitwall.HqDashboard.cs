@@ -143,10 +143,10 @@ public sealed partial class Pitwall {
         HqLine(0,78,248,H-78,F1Rail);
         HqLine(248,78,1,H-78,F1Border);
 
-        string[] navIds={"HOME","CARS","DRIVERS","STAFF","FINANCE","CALENDAR","STANDINGS"};
-        string[] navLabels={"HOME","CARS","DRIVERS","FACILITIES","FINANCES","CALENDAR","STANDINGS"};
-        string[] navIcons={"home","wrench","people","gear","chart","calendar","trophy"};
-        Action[] navActions={HQ,Development,RenderHqDrivers,Personnel,Finance,RenderHqCalendar,Standings};
+        string[] navIds={"HOME","CARS","DRIVERS","STAFF","FINANCE","CALENDAR","STANDINGS","ONLINE"};
+        string[] navLabels={"HOME","CARS","DRIVERS","FACILITIES","FINANCES","CALENDAR","STANDINGS","ONLINE LEAGUE"};
+        string[] navIcons={"home","wrench","people","gear","chart","calendar","trophy","flag"};
+        Action[] navActions={HQ,Development,RenderHqDrivers,Personnel,Finance,RenderHqCalendar,Standings,()=>{onlineReturn=HQ;OpenOnlineLeague();}};
 
         for(int i=0;i<navIds.Length;i++){
             int idx=i;bool active=navIds[i]==activeTab;float ny=90+i*68;

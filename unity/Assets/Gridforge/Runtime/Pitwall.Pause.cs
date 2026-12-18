@@ -12,14 +12,22 @@ public sealed partial class Pitwall {
 
     void OnApplicationPause(bool paused){
         applicationSuspended=paused;
-        if(!paused)return;
+        if(!paused){
+            CancelAndroidReminders();
+            SyncStagedUpdate();
+            return;
+        }
         if(safe!=null&&!simulating)PauseCurrent();
         if(world)world.FreezePresentation();if(sessionWorld)sessionWorld.FreezePresentation();
         if(commentarySpeech)commentarySpeech.Stop();
         StopAudition();
         SaveCheckpoint();
         if(career!=null&&!saveLocked)Save();
+        ScheduleSmartComebackReminder();
         PlayerPrefs.Save();
+    }
+    void OnApplicationQuit(){
+        ScheduleSmartComebackReminder();
     }
 
     void ClearPauseOverlay(){

@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gridforge: Pitwall — Online League & Anti-Cheat Portal</title>
+  <style>
+    :root {
+      --bg: #0d111a; --bar: #121723; --card: #161c2a; --card2: #1d2638;
+      --border: rgba(56, 69, 97, 0.55); --red: #e10600; --teal: #1de9b6;
+      --amber: #f9ba2e; --text: #f7f9fc; --muted: #9eb0cc;
+    }
+    * { box-sizing: border-box; font-family: 'Barlow', system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
+    header { background: var(--bar); border-bottom: 2px solid var(--border); padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-left: 6px solid var(--red); }
+    .brand { font-weight: 800; font-style: italic; font-size: 20px; letter-spacing: 0.04em; }
+    .brand span { color: var(--red); }
+    .pill { font-size: 12px; font-weight: 700; padding: 5px 10px; background: rgba(29,233,182,0.12); color: var(--teal); border: 1px solid rgba(29,233,182,0.4); text-transform: uppercase; }
+    main { max-width: 1080px; margin: 20px auto; padding: 0 16px 40px; display: grid; gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-top: 3px solid var(--teal); padding: 18px; }
+    .card.red { border-top-color: var(--red); }
+    h2 { margin: 0 0 12px; font-size: 17px; font-style: italic; text-transform: uppercase; letter-spacing: 0.04em; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    input, select { background: var(--bar); color: var(--text); border: 1px solid var(--border); padding: 10px 12px; font-size: 15px; }
+    button { background: var(--card2); color: var(--text); border: 1px solid var(--border); padding: 10px 16px; font-size: 14px; font-weight: 700; cursor: pointer; text-transform: uppercase; }
+    button.primary { background: var(--red); border-color: var(--red); font-style: italic; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .grid12 { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 8px; margin-top: 12px; }
+    .slot { background: var(--bar); border: 1px solid var(--border); padding: 10px; font-size: 13px; }
+    .slot.host { border-left: 4px solid var(--red); }
+    .slot.rival { border-left: 4px solid var(--teal); }
+    .slot.ai { border-left: 4px solid #44506a; color: var(--muted); }
+    .token-box { width: 100%; font-family: monospace; font-size: 12px; background: #090c13; color: var(--teal); padding: 10px; border: 1px solid var(--border); word-break: break-all; }
+    .status { font-size: 14px; color: var(--amber); margin-top: 8px; min-height: 20px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">GRIDFORGE: <span>PITWALL</span> · ONLINE LEAGUE</div>
+    <div class="row">
+      <span class="pill">12 TEAMS · 2 HUMAN + 10 AI · ANTI-CHEAT ACTIVE</span>
+      <span id="userLabel" style="font-size:13px;color:var(--muted)">Not signed in</span>
+      <button id="signInBtn" class="primary">Sign In with Google</button>
+      <button id="signOutBtn" style="display:none">Sign Out</button>
+    </div>
+  </header>
+  <main>
+    <section class="card red">
+      <h2>1. Android Game Sign-In Bridge (Firebase Auth)</h2>
+      <p style="margin:0 0 10px;color:var(--muted);font-size:14px">
+        Sign in with Google here to generate your verified Firebase ID token for the Gridforge Android app (Online Mode). All league rooms and race results are verified server-side on Google Cloud Run + Firestore.
+      </p>
+      <div class="row">
+        <button id="copyTokenBtn" disabled>Copy Token for Android Game</button>
+        <span id="tokenStatus" style="font-size:13px;color:var(--teal)"></span>
+      </div>
+      <div id="tokenPreview" class="token-box" style="display:none;margin-top:10px"></div>
+    </section>
+
+    <section class="card">
+      <h2>2. Create or Join a 12-Team Online League (2 Players + 10 AI)</h2>
+      <div class="row">
+        <select id="teamSelect"></select>
+        <button id="createBtn" class="primary" disabled>Create League (Host)</button>
+        <input id="codeInput" placeholder="Room Code (e.g. GF-7K2M)" maxlength="10" />
+        <button id="joinBtn" disabled>Join as Player 2</button>
+        <button id="refreshBtn" disabled>Refresh My Leagues</button>
+      </div>
+      <div id="actionStatus" class="status"></div>
+    </section>
+
+    <section class="card" id="leagueSection" style="display:none">
+      <h2 id="leagueTitle">Active League</h2>
+      <div id="leagueMeta" style="font-size:14px;color:var(--muted);margin-bottom:10px"></div>
+      <div class="row">
+        <button id="readyBtn" class="primary">Mark Ready for Race</button>
+        <button id="pollBtn">Refresh Room</button>
+      </div>
+      <div id="gridSlots" class="grid12"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.3.1/firebase-app.js';
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.3.1/firebase-auth.js';
+
+    const TEAMS = [
+      'McLaren','Ferrari','Red Bull Racing','Mercedes','Aston Martin','Alpine',
+      'Haas','Racing Bulls','Williams','Audi','Cadillac','Custom Team 12'
+    ];
+    const teamSelect = document.getElementById('teamSelect');
+    TEAMS.forEach((name, idx) => {
+      const opt = document.createElement('option');
+      opt.value = String(idx);
+      opt.textContent = `Team ${idx + 1} · ${name}`;
+      teamSelect.appendChild(opt);
+    });
+
+    const signInBtn = document.getElementById('signInBtn');
+    const signOutBtn = document.getElementById('signOutBtn');
+    const userLabel = document.getElementById('userLabel');
+    const copyTokenBtn = document.getElementById('copyTokenBtn');
+    const tokenPreview = document.getElementById('tokenPreview');
+    const tokenStatus = document.getElementById('tokenStatus');
+    const createBtn = document.getElementById('createBtn');
+    const joinBtn = document.getElementById('joinBtn');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const codeInput = document.getElementById('codeInput');
+    const actionStatus = document.getElementById('actionStatus');
+    const leagueSection = document.getElementById('leagueSection');
+    const leagueTitle = document.getElementById('leagueTitle');
+    const leagueMeta = document.getElementById('leagueMeta');
+    const gridSlots = document.getElementById('gridSlots');
+    const readyBtn = document.getElementById('readyBtn');
+    const pollBtn = document.getElementById('pollBtn');
+
+    let auth = null, currentUser = null, activeCode = '';
+
+    async function api(path, method = 'GET', body = null) {
+      const token = currentUser ? await currentUser.getIdToken() : '';
+      const res = await fetch(path, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function renderLeague(league) {
+      activeCode = league.code;
+      leagueSection.style.display = 'block';
+      leagueTitle.textContent = `LEAGUE ${league.code} · ${league.status} · ROUND ${league.round}`;
+      leagueMeta.textContent = `Host: ${league.hostName} (${TEAMS[league.hostTeamId] || '?'}) | Rival: ${league.rivalName || 'Waiting...'} (${league.rivalTeamId >= 0 ? TEAMS[league.rivalTeamId] : 'Open'}) | Anti-Cheat Flags: ${league.antiCheatFlags || 0}`;
+      gridSlots.innerHTML = '';
+      TEAMS.forEach((name, idx) => {
+        const div = document.createElement('div');
+        const isHost = idx === league.hostTeamId;
+        const isRival = idx === league.rivalTeamId;
+        div.className = `slot ${isHost ? 'host' : isRival ? 'rival' : 'ai'}`;
+        const tag = isHost ? `P1 HOST (${league.hostReady ? 'READY' : 'WAIT'})` : isRival ? `P2 ONLINE (${league.rivalReady ? 'READY' : 'WAIT'})` : 'AI TEAM';
+        div.innerHTML = `<strong>${name}</strong><br/><span>${tag}</span>`;
+        gridSlots.appendChild(div);
+      });
+    }
+
+    const cfg = await fetch('/api/firebase-config').then((r) => r.json());
+    const app = initializeApp(cfg);
+    auth = getAuth(app);
+    const provider = new GoogleAuthProvider();
+
+    signInBtn.onclick = async () => {
+      try { await signInWithPopup(auth, provider); } catch (e) { actionStatus.textContent = e.message; }
+    };
+    signOutBtn.onclick = () => signOut(auth);
+
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      const loggedIn = Boolean(user);
+      signInBtn.style.display = loggedIn ? 'none' : 'inline-block';
+      signOutBtn.style.display = loggedIn ? 'inline-block' : 'none';
+      copyTokenBtn.disabled = !loggedIn;
+      createBtn.disabled = !loggedIn;
+      joinBtn.disabled = !loggedIn;
+      refreshBtn.disabled = !loggedIn;
+      userLabel.textContent = loggedIn ? `${user.displayName || user.email}` : 'Not signed in';
+      if (loggedIn) {
+        const token = await user.getIdToken();
+        tokenPreview.style.display = 'block';
+        tokenPreview.textContent = token;
+        try {
+          const { leagues } = await api('/api/my-leagues');
+          if (leagues && leagues.length > 0) renderLeague(leagues[0]);
+        } catch {}
+      } else {
+        tokenPreview.style.display = 'none';
+        leagueSection.style.display = 'none';
+      }
+    });
+
+    copyTokenBtn.onclick = async () => {
+      if (!currentUser) return;
+      const token = await currentUser.getIdToken(true);
+      tokenPreview.textContent = token;
+      await navigator.clipboard.writeText(token);
+      tokenStatus.textContent = 'Copied! Paste into Gridforge Android -> Online Mode.';
+    };
+
+    const webIntegrity = () => ({ appVersion: '0.6.36', costCapSpent: 0, partLevels: [0, 0, 0, 0] });
+
+    createBtn.onclick = async () => {
+      try {
+        actionStatus.textContent = 'Creating 12-team online league...';
+        const { league } = await api('/api/leagues', 'POST', { teamId: Number(teamSelect.value), integrity: webIntegrity() });
+        renderLeague(league);
+        actionStatus.textContent = `League ${league.code} created! Share this code with Player 2.`;
+      } catch (e) { actionStatus.textContent = e.message; }
+    };
+
+    joinBtn.onclick = async () => {
+      try {
+        const code = codeInput.value.trim().toUpperCase();
+        actionStatus.textContent = `Joining ${code}...`;
+        const { league } = await api(`/api/leagues/${encodeURIComponent(code)}/join`, 'POST', { teamId: Number(teamSelect.value), integrity: webIntegrity() });
+        renderLeague(league);
+        actionStatus.textContent = `Joined ${league.code}!`;
+      } catch (e) { actionStatus.textContent = e.message; }
+    };
+
+    refreshBtn.onclick = async () => {
+      try {
+        const { leagues } = await api('/api/my-leagues');
+        if (leagues && leagues.length > 0) renderLeague(leagues[0]);
+        else actionStatus.textContent = 'No active leagues yet.';
+      } catch (e) { actionStatus.textContent = e.message; }
+    };
+
+    readyBtn.onclick = async () => {
+      if (!activeCode) return;
+      try {
+        const { league } = await api(`/api/leagues/${encodeURIComponent(activeCode)}/ready`, 'POST', { integrity: webIntegrity() });
+        renderLeague(league);
+        actionStatus.textContent = league.status === 'RACING' ? 'Both players ready! Start race in Android app.' : 'Marked READY — waiting for opponent.';
+      } catch (e) { actionStatus.textContent = e.message; }
+    };
+
+    pollBtn.onclick = async () => {
+      if (!activeCode) return;
+      try {
+        const { league } = await api(`/api/leagues/${encodeURIComponent(activeCode)}`);
+        renderLeague(league);
+      } catch (e) { actionStatus.textContent = e.message; }
+    };
+  </script>
+</body>
+</html>

@@ -54,7 +54,7 @@ public sealed partial class Pitwall : MonoBehaviour {
     }
     void ChooseTeam(int id){team=id;roster=id==11?standard.withCustom(custom):standard.standard(id);PlayerPrefs.SetInt("team",id);PlayerPrefs.Save();saveLocked=false;try{career=SaveFile.Load(roster,calendar.venues.Length);status=SaveFile.RecoveredBackup?"CAREER RECOVERED FROM BACKUP — latest save was unreadable":"";}catch(Exception e){career=new Career(roster,calendar.venues.Length);saveLocked=true;status="SAVE LOCKED — original retained: "+e.Message;}venue=Mathf.Min(career.round,calendar.venues.Length-1);}
     void Save(){if(saveLocked)return;try{SaveFile.Save(career);}catch(Exception e){saveLocked=true;status="Could not write save; original retained: "+e.Message;}}
-    void HQ(){RenderHqHome();}
+    void HQ(){RestoreOfflineRosterIfNeeded();RenderHqHome();}
     void Teams(){NewPage("DRIVER & TEAM SELECT","2026 OPENING ROSTER");for(int i=0;i<11;i++){int id=i;var t=rosterData.teams[i];float x=24+(i%3)*520,y=104+(i/3)*156;var b=Btn(screen,t.name.ToUpperInvariant()+"\n"+t.drivers[0].name+"  /  "+t.drivers[1].name,x,y,496,138,()=>{ChooseTeam(id);HQ();},team==i);Block(screen,x,y,7,138,TeamTint(t.color)).GetComponent<Image>().raycastTarget=false;}
         Btn(screen,custom==null?"＋ CREATE TEAM 12":"CUSTOM  /  "+custom.name.ToUpperInvariant(),1064,572,496,138,()=>{if(custom==null)Creator();else{ChooseTeam(11);HQ();}},team==11);Btn(screen,"BACK",24,804,300,72,HQ);}
     InputField Entry(string prompt,string initial,float y,float x,float w){Label(screen,prompt,x,y,w,32,21,Muted);var rect=Block(screen,x,y+36,w,62,Panel2);var input=rect.gameObject.AddComponent<InputField>();input.textComponent=Label(rect,initial,35,0,1530,900,25,White);input.text=initial;return input;}
@@ -233,7 +233,8 @@ public sealed partial class Pitwall : MonoBehaviour {
         StartCoroutine(StartRaceRoutine(loading));
     }
     RaceSim CreateRaceSimulation(){
-        var sim=new RaceSim(track,weekend.laps,weekend.drivers[0].compound[0],weekend.drivers[1].compound[0],rain,27+venue+(careerRace?career.year*31+career.round*11:0),roster);
+        int simSeed=onlineRaceActive&&onlineRoundSeed>0?onlineRoundSeed:27+venue+(careerRace?career.year*31+career.round*11:0);
+        var sim=new RaceSim(track,weekend.laps,weekend.drivers[0].compound[0],weekend.drivers[1].compound[0],rain,simSeed,roster);
         sim.dynamics.DirtyAir=(DirtyAirLevel)Mathf.Clamp(PlayerPrefs.GetInt("dirtyAirPreset",1),0,2);sim.dynamics.Mechanical=(MechanicalLevel)Mathf.Clamp(PlayerPrefs.GetInt("mechanicalPreset",1),0,3);
         weekend.apply(sim);
         if(careerRace)foreach(var car in sim.cars){int source=roster.sourceTeamIndex(car.id/2);if(sim.isPlayer(car.id)){car.quality+=career.paceGain();car.coolingBonus=career.parts[3]*1.8f;car.pitCrewFactor=1-career.facilities[2]*.035f;}else car.development=career.rivalGain(source);}
@@ -440,11 +441,12 @@ public sealed partial class Pitwall : MonoBehaviour {
     void FinishAndRecordRace(){
         if(race==null||recorded)return;recorded=true;checkpointEnabled=false;speed=0;
         if(world)world.FreezePresentation();cam.enabled=false;
+        if(onlineRaceActive)SubmitOnlineRaceFromFinish();
         if(careerRace&&!saveLocked){int[] order=race.order.Select(id=>roster.sourceDriverIndex(id)).ToArray();bool[] classified=new bool[roster.carCount()];foreach(var c in race.cars)classified[roster.sourceDriverIndex(c.id)]=c.finish>0&&!c.retired;if(career.record(career.round,order,classified))Save();}
-        if(!careerRace||!saveLocked)try{CheckpointFile.Complete(team);}catch(Exception e){Debug.LogWarning(e.Message);}
+        if(!onlineRaceActive&&(!careerRace||!saveLocked))try{CheckpointFile.Complete(team);}catch(Exception e){Debug.LogWarning(e.Message);}
         Results();
     }
-    void Results(){NewPage("FINAL CLASSIFICATION",track.name.ToUpperInvariant()+"  /  CHEQUERED FLAG");
+    void Results(){NewPage("FINAL CLASSIFICATION",track.name.ToUpperInvariant()+(onlineRaceActive?"  /  ONLINE ANTI-CHEAT VERIFIED":"  /  CHEQUERED FLAG"));
         for(int i=0;i<race.order.Length;i++){var c=race.cars[race.order[i]];float x=24+i/12*786,y=102+i%12*55;
             var tc=TeamTint(roster.slotTeam(c.id/2).color);bool pl=race.isPlayer(c.id);
             Block(screen,x,y,766,49,pl?new Color(tc.r*.36f,tc.g*.36f,tc.b*.36f,.76f):(i%2==0?F1CardSub:F1Card)).GetComponent<Image>().raycastTarget=false;
@@ -453,7 +455,13 @@ public sealed partial class Pitwall : MonoBehaviour {
             HqText(screen,race.driverName(c.id).ToUpperInvariant(),x+72,y,380,49,21,White,TextAnchor.MiddleLeft,pl,pl);
             HqText(screen,c.retired?"DNF":c.stops+" STOPS  ·  "+FormatLap(c.best),x+455,y,294,49,19,c.retired?F1Red:F1Teal,TextAnchor.MiddleRight,true,true);
         }
-        Btn(screen,"RETURN TO HQ  ›",960,790,616,82,()=>{EndWorld();HQ();},true);}
+        if(onlineRaceActive){
+            HqText(screen,string.IsNullOrEmpty(onlineVerifyBanner)?"Submitting 24-car classification to Cloud Run Anti-Cheat...":onlineVerifyBanner,24,790,910,82,20,F1Teal,TextAnchor.MiddleLeft,true);
+            Btn(screen,"RETURN TO ONLINE LEAGUE  ›",960,790,616,82,()=>{EndWorld();OpenOnlineLeague();},true);
+        }else{
+            Btn(screen,"RETURN TO HQ  ›",960,790,616,82,()=>{EndWorld();HQ();},true);
+        }
+    }
     void EndWorld(){checkpointEnabled=false;DestroySessionWorld();race=null;formation=null;lightTime=-1;introTime=-1;if(world){world.FreezePresentation();world.gameObject.SetActive(false);Destroy(world.gameObject);}world=null;cam.enabled=false;}
     void Standings(){RenderHqStandings();}
     void Development(){RenderHqDevelopment();}
