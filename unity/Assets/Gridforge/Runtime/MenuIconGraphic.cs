@@ -54,6 +54,11 @@ public sealed class MenuIconGraphic : Graphic {
         case "engine":Path(vh,V(.16f,.34f),V(.74f,.34f),V(.84f,.46f),V(.84f,.74f),V(.24f,.74f),V(.16f,.62f),V(.16f,.34f));Line(vh,.32f,.22f,.58f,.22f,.07f);Line(vh,.45f,.22f,.45f,.34f,.07f);break;
         case "bars":Line(vh,.24f,.80f,.24f,.44f,.12f);Line(vh,.50f,.80f,.50f,.22f,.12f);Line(vh,.76f,.80f,.76f,.54f,.12f);break;
         case "car":Path(vh,V(.42f,.12f),V(.58f,.12f),V(.64f,.38f),V(.72f,.72f),V(.58f,.86f),V(.42f,.86f),V(.28f,.72f),V(.36f,.38f),V(.42f,.12f));Line(vh,.20f,.26f,.80f,.26f,.08f);Line(vh,.22f,.78f,.78f,.78f,.08f);break;
+        case "radio":Poly(vh,color,V(.14f,.38f),V(.36f,.38f),V(.56f,.20f),V(.56f,.80f),V(.36f,.62f),V(.14f,.62f));Line(vh,.68f,.34f,.68f,.66f,.07f);Line(vh,.84f,.22f,.84f,.78f,.07f);break;
+        case "sun":Circle(vh,.5f,.5f,.22f);for(int i=0;i<8;i++){float a=i*Mathf.PI/4;Line(vh,.5f+.28f*Mathf.Cos(a),.5f+.28f*Mathf.Sin(a),.5f+.43f*Mathf.Cos(a),.5f+.43f*Mathf.Sin(a),.07f);}break;
+        case "drop":Poly(vh,color,V(.50f,.12f),V(.76f,.58f),V(.68f,.82f),V(.50f,.88f),V(.32f,.82f),V(.24f,.58f));break;
+        case "road":Poly(vh,color,V(.34f,.16f),V(.66f,.16f),V(.86f,.84f),V(.14f,.84f));break;
+        case "grip":Line(vh,.26f,.18f,.26f,.82f,.08f);Line(vh,.50f,.18f,.50f,.82f,.08f);Line(vh,.74f,.18f,.74f,.82f,.08f);break;
         }
     }
 }

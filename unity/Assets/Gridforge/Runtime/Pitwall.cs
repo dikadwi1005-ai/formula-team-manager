@@ -112,16 +112,16 @@ public sealed partial class Pitwall : MonoBehaviour {
     void ManagedSessionPage(){
         var a=weekendFlow.Active;managedSpeed=1;managedAccum=managedRefresh=0;managedPage=0;
         NewPage(WeekendFlow.Names[a.index]+"  /  PITWALL",track.name,true);ResetCompactHud(sessionWorld);
-        sessionTower=BuildTower(16,14,BroadcastHudLayout.TowerWidth,WeekendFlow.Names[a.index],row=>{var ids=a.Ranked();int rank=row;if(rank<ids.Length){managedFocus=ids[rank];if(ids[rank]==roster.playerSlot(0))hudFocusSeat=0;else if(ids[rank]==roster.playerSlot(1))hudFocusSeat=1;UpdateManagedWorld();RefreshDriverCardHighlights();}},null,out sessionTowerFooter,out sessionTowerTitle);
+        sessionTower=BuildTower(14,14,BroadcastHudLayout.TowerWidth,WeekendFlow.Names[a.index],row=>{var ids=a.Ranked();int rank=row;if(rank<ids.Length){managedFocus=ids[rank];if(ids[rank]==roster.playerSlot(0))hudFocusSeat=0;else if(ids[rank]==roster.playerSlot(1))hudFocusSeat=1;UpdateManagedWorld();RefreshDriverCardHighlights();}},null,out sessionTowerFooter,out sessionTowerTitle);
         managedClock=sessionTowerLapText;
-        var map=Rect(screen,"Floating Session Map",1308,314,274,216);compactMapRoot=map.gameObject;
+        var map=Rect(screen,"Floating Session Map",1308,304,274,212);compactMapRoot=map.gameObject;
         managedMap=map.gameObject.AddComponent<SessionTrackGraphic>();managedMap.raycastTarget=false;managedMap.Bind(a);
         BuildRadio();CompactControls(sessionWorld,()=>managedSpeed,rate=>{managedSpeed=rate;RefreshManaged();},new[]{0,1,4,16,64},false);
         managedDrivers=new Text[2];managedTyre=new Text[2];managedProgram=new Text[2];managedPace=new Text[2];
         managedRelease=new Button[2];managedBox=new Button[2];managedTyreBtn=new Button[2];managedProgramBtn=new Button[2];managedPaceBtn=new Button[2];managedSetupBtn=new Button[2];
         for(int i=0;i<2;i++){
-            int iCaptured=i;int id=roster.playerSlot(i);float x=i==0?16:1066;Color tCol=TeamTint(roster.slotTeam(id/2).color);
-            var p=Block(screen,x,464,518,224,HudCardBg);Skin(p.GetComponent<Image>());managementPanels[i]=p.gameObject;
+            int iCaptured=i;int id=roster.playerSlot(i);float x=i==0?16:1080;Color tCol=TeamTint(roster.slotTeam(id/2).color);
+            var p=Block(screen,x,476,504,224,HudCardBg);SkinRound(p.GetComponent<Image>());managementPanels[i]=p.gameObject;
             Block(p,8,4,W-16,18,tCol).GetComponent<Image>().raycastTarget=false;
             managedDrivers[i]=TimingText(p,"",46,34,1518,240,17,White);
             managedTyreBtn[i]=HudButton(p,"TYRE",42,290,372,240,()=>OpenSessionCommand(iCaptured,0),false,15);

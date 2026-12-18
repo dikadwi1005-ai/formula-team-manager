@@ -37,35 +37,77 @@ public sealed class SessionTrackGraphic : Graphic {
     void Quad(VertexHelper vh,Vector2 a,Vector2 b,Vector2 c,Vector2 d,Color32 color){
         int i=vh.currentVertCount;vh.AddVert(a,color,Vector2.zero);vh.AddVert(b,color,Vector2.zero);vh.AddVert(c,color,Vector2.zero);vh.AddVert(d,color,Vector2.zero);vh.AddTriangle(i,i+1,i+2);vh.AddTriangle(i,i+2,i+3);
     }
-    void Line(VertexHelper vh,Vector2 a,Vector2 b,float width,Color32 color){Vector2 v=(b-a).normalized;Vector2 n=new Vector2(-v.y,v.x)*width*.5f;Quad(vh,a+n,b+n,b-n,a-n,color);}
-    void Dot(VertexHelper vh,Vector2 p,float size,Color32 color){Vector2 a=new Vector2(size,0),b=new Vector2(0,size);Quad(vh,p+b,p+a,p-b,p-a,color);}
+    void Line(VertexHelper vh,Vector2 a,Vector2 b,float width,Color32 color){Vector2 d=b-a;if(d.x*d.x+d.y*d.y<1e-6f)return;Vector2 v=d.normalized;Vector2 n=new Vector2(-v.y,v.x)*width*.5f;Quad(vh,a+n,b+n,b-n,a-n,color);}
+    // Smooth 12-segment anti-aliased style circle for 1:1 F1 Manager 24 car markers (replaces sharp diamonds!)
+    void Circle(VertexHelper vh,Vector2 center,float radius,Color32 color,int segs=12){
+        int cIdx=vh.currentVertCount;
+        vh.AddVert(center,color,Vector2.zero);
+        for(int s=0;s<=segs;s++){
+            float ang=s*(Mathf.PI*2f/segs);
+            vh.AddVert(center+new Vector2(Mathf.Cos(ang),Mathf.Sin(ang))*radius,color,Vector2.zero);
+        }
+        for(int s=0;s<segs;s++)vh.AddTriangle(cIdx,cIdx+1+s,cIdx+2+s);
+    }
     protected override void OnPopulateMesh(VertexHelper vh){
         vh.Clear();if((session==null&&race==null)||route==null)return;
-        for(int i=1;i<route.Length;i++)Line(vh,Project(route[i-1]),Project(route[i]),8,new Color32(72,90,118,255));
-        for(int i=1;i<route.Length;i++)Line(vh,Project(route[i-1]),Project(route[i]),5,new Color32(36,46,66,255));
+        // 1:1 F1M24 floating map: crisp white outer casing + dark charcoal road + vivid green DRS zone
+        var outerCol=new Color32(224,230,240,255);
+        var roadCol=new Color32(46,52,66,255);
+        var drsCol=new Color32(46,232,110,250);
+        for(int i=1;i<route.Length;i++)Line(vh,Project(route[i-1]),Project(route[i]),11f,outerCol);
+        for(int i=1;i<route.Length;i++)Line(vh,Project(route[i-1]),Project(route[i]),6.5f,roadCol);
         if(drsMask!=null){
-            for(int i=1;i<route.Length;i++)if(drsMask[i-1]&&drsMask[i])Line(vh,Project(route[i-1]),Project(route[i]),3.5f,new Color32(42,240,120,235));
+            for(int i=1;i<route.Length;i++)if(drsMask[i-1]&&drsMask[i])Line(vh,Project(route[i-1]),Project(route[i]),4.2f,drsCol);
         }
-        if(pitRoute!=null)for(int i=1;i<pitRoute.Length;i++)Line(vh,Project(pitRoute[i-1]),Project(pitRoute[i]),3,new Color32(248,185,46,225));
-        Dot(vh,Project(route[0]),6,new Color32(255,255,255,255));
-        Dot(vh,Project(route[0]),3.5f,new Color32(225,6,0,255));
+        if(pitRoute!=null)for(int i=1;i<pitRoute.Length;i++)Line(vh,Project(pitRoute[i-1]),Project(pitRoute[i]),2.8f,new Color32(198,206,220,210));
+        // Start/Finish perpendicular marker line
+        if(route.Length>2){
+            Vector2 s0=Project(route[0]),s1=Project(route[1]);
+            Vector2 dir=(s1-s0).normalized;
+            Vector2 perp=new Vector2(-dir.y,dir.x);
+            Line(vh,s0-perp*7.5f,s0+perp*7.5f,3.2f,new Color32(255,255,255,255));
+        }
         if(race!=null){
-            for(int i=0;i<race.cars.Length;i++){
-                var c=race.cars[i];if(c.cooldownDone)continue;
-                var p=race.track.lanePoint(c.redPresentation?c.redD:c.d,c.redPresentation?c.redLane:c.lane);var pos=Project(new Vector2(p.x,p.z));
-                bool player=race.isPlayer(i);if(player)Dot(vh,pos,8,Color.white);
-                Dot(vh,pos,player?5.5f:4,raceTeamColors[i/2]);
+            // Draw AI cars first, then player cars on top so player markers are always crisp and visible
+            for(int pass=0;pass<2;pass++){
+                for(int i=0;i<race.cars.Length;i++){
+                    var c=race.cars[i];if(c.cooldownDone)continue;
+                    bool player=race.isPlayer(i);
+                    if((pass==0&&player)||(pass==1&&!player))continue;
+                    var p=race.track.lanePoint(c.redPresentation?c.redD:c.d,c.redPresentation?c.redLane:c.lane);
+                    var pos=Project(new Vector2(p.x,p.z));
+                    if(player){
+                        Circle(vh,pos,10.5f,new Color32(255,255,255,255),16);
+                        Circle(vh,pos,8.2f,raceTeamColors[i/2],16);
+                    }else{
+                        Circle(vh,pos,5.2f,new Color32(20,24,34,220),12);
+                        Circle(vh,pos,4.0f,raceTeamColors[i/2],12);
+                    }
+                }
             }
             if(race.control.Safety.Visible){
                 var s=race.control.Safety;var p=race.track.lanePoint(s.Distance,s.Lane);
-                var q=Project(new Vector2(p.x,p.z));Dot(vh,q,8,Color.white);Dot(vh,q,6,new Color32(255,180,30,255));
+                var q=Project(new Vector2(p.x,p.z));
+                Circle(vh,q,8.5f,new Color32(255,255,255,255),14);
+                Circle(vh,q,6.2f,new Color32(255,180,30,255),14);
             }
             return;
         }
-        foreach(var c in session.cars){
-            if(!c.OnTrack)continue;var p=session.weekend.track.lanePoint(c.renderDistance,c.renderLane);var q=Project(new Vector2(p.x,p.z));
-            Color col=raceTeamColors[c.id/2];
-            if(c.player)Dot(vh,q,8,Color.white);Dot(vh,q,c.player?6:4,col);
+        for(int pass=0;pass<2;pass++){
+            foreach(var c in session.cars){
+                if(!c.OnTrack)continue;
+                if((pass==0&&c.player)||(pass==1&&!c.player))continue;
+                var p=session.weekend.track.lanePoint(c.renderDistance,c.renderLane);
+                var q=Project(new Vector2(p.x,p.z));
+                Color32 col=raceTeamColors[c.id/2];
+                if(c.player){
+                    Circle(vh,q,10.0f,new Color32(255,255,255,255),16);
+                    Circle(vh,q,7.8f,col,16);
+                }else{
+                    Circle(vh,q,5.0f,new Color32(20,24,34,220),12);
+                    Circle(vh,q,3.8f,col,12);
+                }
+            }
         }
     }
 }
