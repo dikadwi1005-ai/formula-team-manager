@@ -60,38 +60,30 @@ public sealed partial class Pitwall {
         if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
         themedPage=true;EnsureTheme();
         screen=Rect(safe,"RACE PREPARATION",0,0,W,H);
-        ThemedBackdrop();
+        F1LightBackdrop(true);
 
-        // ── TOP BAR (EXACT IMAGE 4: ←  // RACE PREPARATION   ...   [Start Race / GRAND PRIX] Red Banner) ──
-        PanelBox(screen,-360,0,W+720,80,new Color(.086f,.102f,.146f,.94f));
-        PanelBox(screen,-360,80,W+720,1,HudBorder);
-
-        var backBtn=Block(screen,18,12,56,56,F1SlateHi);SkinRound(backBtn.GetComponent<Image>());
-        backBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>{if(notStarted)HQ();else PauseQuit();});
-        ChildText(backBtn,56,56,"←",0,0,56,56,28,White,TextAnchor.MiddleCenter,true);
-
-        // Signature Twin Crimson Slash "//"
-        HqText(screen,"//",82,12,38,56,30,F1Red,TextAnchor.MiddleCenter,true);
-        HqText(screen,weekendFlow.RaceReady?"RACE PREPARATION":"WEEKEND PREPARATION",122,12,410,56,26,White,TextAnchor.MiddleLeft,true);
+        // ── TOP BAR: [←] // RACE PREPARATION + Session Stepper + Signature Action Ribbon ──
+        F1LightHeader(weekendFlow.RaceReady?"RACE PREPARATION":"WEEKEND PREPARATION",null,()=>{if(notStarted)HQ();else PauseQuit();},false);
 
         // Compact Session Stepper in top-center (FP1 FP2 FP3 Q1 Q2 Q3)
         for(int s=0;s<WeekendFlow.Names.Length;s++){
-            float sx=536+s*64;bool done=s<weekendFlow.Completed,curr=s==weekendFlow.Completed;
-            PanelBox(screen,sx,18,58,44,curr?F1SelWhite:done?new Color(.12f,.28f,.22f,.95f):F1SlateHi);
-            HqText(screen,WeekendFlow.Names[s],sx,18,58,44,16,curr?F1DarkInk:done?F1Green:F1Sub,TextAnchor.MiddleCenter,true);
+            float sx=536+s*62;bool done=s<weekendFlow.Completed,curr=s==weekendFlow.Completed;
+            var pill=Block(screen,sx,20,56,42,curr?F1ActiveWhite:done?new Color(.12f,.28f,.22f,.96f):F1CardDark);
+            SkinRound(pill.GetComponent<Image>());pill.GetComponent<Image>().raycastTarget=false;
+            ChildText(pill,56,42,WeekendFlow.Names[s],0,0,56,42,15,curr?F1ActiveInk:done?F1Green:F1Sub,TextAnchor.MiddleCenter,true);
         }
         if(!weekendFlow.RaceReady){
-            var simBtn=Block(screen,932,14,152,52,F1SlateHi);SkinRound(simBtn.GetComponent<Image>());
+            var simBtn=Block(screen,916,20,148,42,F1CardDark);SkinRound(simBtn.GetComponent<Image>());
             simBtn.gameObject.AddComponent<Button>().onClick.AddListener(SimulateSession);
-            ChildText(simBtn,152,52,"SIM "+WeekendFlow.Names[weekendFlow.Completed],0,0,152,52,16,White,TextAnchor.MiddleCenter,true);
+            ChildText(simBtn,148,42,"SIM "+WeekendFlow.Names[weekendFlow.Completed],0,0,148,42,15,F1RibbonCyan,TextAnchor.MiddleCenter,true);
         }
 
-        // Top-Right Signature Crimson/Teal Angled Banner (EXACT IMAGE 4 & Batch 4 image_7!)
+        // Top-Right Signature Crimson/Teal Angled Banner
         F1ActionRibbon(weekendFlow.RaceReady?"Start Race":"Go to "+WeekendFlow.Names[weekendFlow.Completed],track.country.ToUpperInvariant()+" GRAND PRIX",()=>{
             if(weekendFlow.RaceReady)Qualifying();else ShowSessionOptionsScreen();
         },weekendFlow.RaceReady,false);
 
-        // ── COLUMN 1 (CAR 1) & COLUMN 2 (CAR 2) — EXACT 1:1 IMAGE 4 SIDE-BY-SIDE CARDS ──
+        // ── COLUMN 1 (CAR 1) & COLUMN 2 (CAR 2) — SIDE-BY-SIDE CARDS ──
         for(int d=0;d<2;d++){
             int seat=d;
             float cx=24+d*530;
@@ -104,12 +96,11 @@ public sealed partial class Pitwall {
             int confPct=Mathf.RoundToInt(dr.confidence*100);
             if(confPct>bestSetupPct[seat])bestSetupPct[seat]=confPct;
 
-            // Card Outer Border (Crisp White Glow on selected car card — EXACT IMAGE 4!)
-            PanelBox(screen,cx-2,94,516,748,isCardActive?F1SelWhite:HudBorder);
-            PanelBox(screen,cx,96,512,744,new Color(.110f,.128f,.178f,.95f));
+            // Crisp Rounded F1DarkCard (Pure White Border on selected car)
+            F1DarkCard(cx,94,514,746,isCardActive,F1CardDark);
 
             // 1. Driver Header Strip (Portrait/Number + CAR 1 + 2ND | NAME)
-            var hdrClick=Block(screen,cx+10,104,492,76,new Color(.135f,.158f,.218f,.96f));
+            var hdrClick=Block(screen,cx+10,104,494,76,F1CardRow);SkinRound(hdrClick.GetComponent<Image>());
             hdrClick.gameObject.AddComponent<Button>().onClick.AddListener(()=>{weekendSeat=seat;WeekendPage();});
             PanelBox(screen,cx+16,110,64,64,new Color(tCol.r*.28f,tCol.g*.28f,tCol.b*.28f,.98f));
             PanelBox(screen,cx+16,170,64,4,tCol);
@@ -197,11 +188,10 @@ public sealed partial class Pitwall {
             HqText(screen,footLbl,cx+12,768,488,60,18,White,TextAnchor.MiddleCenter,true);
         }
 
-        // ── COLUMN 3: CONTEXTUAL RIGHT INSPECTOR PANEL (EXACT 1:1 IMAGE 4: x=1086..1576) ──
+        // ── COLUMN 3: CONTEXTUAL RIGHT INSPECTOR PANEL (x=1084..1576) ──
         var actDr=weekend.drivers[weekendSeat];
         var actDrv=roster.slotDriver(roster.playerSlot(weekendSeat));
-        PanelBox(screen,1084,94,494,748,HudBorder);
-        PanelBox(screen,1086,96,490,744,new Color(.110f,.128f,.178f,.95f));
+        F1DarkCard(1084,94,492,746,false,F1CardDark);
 
         if(prepInspectorRow==1){
             // CAR PARTS INSPECTOR (EXACT IMAGE 4 RIGHT PANEL!)
@@ -215,7 +205,7 @@ public sealed partial class Pitwall {
             };
             for(int a=0;a<aeroParts.Length;a++){
                 float ay=196+a*42;
-                PanelBox(screen,1110,ay,442,36,new Color(.135f,.156f,.216f,.82f));
+                PanelBox(screen,1110,ay,442,36,F1CardRow);
                 HqText(screen,aeroParts[a],1124,ay,220,36,15,White,TextAnchor.MiddleLeft,false);
                 HqText(screen,"Spec "+specLevels[a]+" · No Issue",1330,ay,208,36,14,F1Sub,TextAnchor.MiddleRight,false);
             }
@@ -224,12 +214,12 @@ public sealed partial class Pitwall {
             int[] ptCond={94,86,91};
             for(int p=0;p<3;p++){
                 float py=496+p*44;
-                PanelBox(screen,1110,py,442,38,new Color(.135f,.156f,.216f,.82f));
+                PanelBox(screen,1110,py,442,38,F1CardRow);
                 HqText(screen,ptParts[p],1124,py,220,38,15,White,TextAnchor.MiddleLeft,false);
                 HqText(screen,ptCond[p]+"%",1350,py,188,38,15,F1Green,TextAnchor.MiddleRight,true);
             }
-            // FIA Parc Fermé Notice Card (EXACT IMAGE 4 bottom-right box!)
-            PanelBox(screen,1110,646,442,172,new Color(.086f,.102f,.146f,.96f));
+            // FIA Parc Fermé Notice Card
+            var pfBox=Block(screen,1110,646,442,172,F1CardSub);SkinRound(pfBox.GetComponent<Image>());pfBox.GetComponent<Image>().raycastTarget=false;
             PanelBox(screen,1110,646,442,3,F1Cyan);
             HqText(screen,"FIA   Parc Fermé",1128,660,400,30,17,White,TextAnchor.MiddleLeft,true);
             HqText(screen,parcFerme?"Parc Fermé is active. Car set-up is locked until the chequered flag; tyre strategy and fuel remain adjustable.":"Once a car goes out on track during Q1, car set-up locks under Parc Fermé rules. Complete FP1–FP3 runs to optimize driver confidence.",1128,696,406,110,14,F1Sub,TextAnchor.UpperLeft,false);
@@ -250,7 +240,7 @@ public sealed partial class Pitwall {
                 int stint=s;float sy=338+s*112;
                 int sLap=s==0?1:actDr.boxLap[s],eLap=s==actDr.stops?weekend.laps:actDr.boxLap[s+1];
                 float endW=weekend.projectedWear(weekendSeat,s);
-                PanelBox(screen,1108,sy,446,100,new Color(.135f,.156f,.216f,.92f));
+                var stBox=Block(screen,1108,sy,446,100,F1CardRow);SkinRound(stBox.GetComponent<Image>());stBox.GetComponent<Image>().raycastTarget=false;
                 Image rImg;Text rTxt;MakeTyreBadge(screen,1120,sy+24,52,actDr.compound[s],out rImg,out rTxt,18);
                 HqText(screen,"STINT "+(s+1)+"  ·  LAP "+sLap+" → "+eLap,1186,sy+8,240,26,15,White,TextAnchor.MiddleLeft,true);
                 HqText(screen,"END WEAR "+Mathf.RoundToInt(endW)+"%",1186,sy+34,200,22,13,endW<28?F1Red:F1Green,TextAnchor.MiddleLeft,true);
@@ -284,13 +274,12 @@ public sealed partial class Pitwall {
             HqButton("OPEN CAR SET-UP SCREEN  ›",1108,436,446,64,()=>ShowCarSetupScreen(weekendSeat,false),true,true,19,"sliders");
         }
 
-        // ── BOTTOM-RIGHT WEATHER & SETTINGS BAR (EXACT IMAGE 4!) ──
-        PanelBox(screen,1194,846,384,46,new Color(.086f,.102f,.146f,.94f));
-        PanelBox(screen,1194,846,384,1,HudBorder);
-        HqText(screen,rain?"Partly Cloudy  |  Dynamic":"Clear Sky  |  0.00 mm",1208,846,304,46,16,White,TextAnchor.MiddleLeft,false);
-        var setMini=Block(screen,1520,848,56,42,F1SlateHi);SkinRound(setMini.GetComponent<Image>());
+        // ── BOTTOM-RIGHT WEATHER & SETTINGS STRIP (Matches HQ Bottom-Right Status Strip!) ──
+        var wBar=Block(screen,1194,846,382,44,F1CardDark);SkinRound(wBar.GetComponent<Image>());wBar.GetComponent<Image>().raycastTarget=false;
+        HqText(screen,rain?"Partly Cloudy  |  Dynamic":"Clear Sky  |  0.00 mm",1210,846,300,44,15,White,TextAnchor.MiddleLeft,false);
+        var setMini=Block(screen,1520,848,54,40,F1CardRow);SkinRound(setMini.GetComponent<Image>());
         setMini.gameObject.AddComponent<Button>().onClick.AddListener(()=>{settingsReturn=WeekendPage;Settings();});
-        ChildIcon(setMini,56,42,"gear",16,9,24,24,White);
+        ChildIcon(setMini,54,40,"gear",15,8,24,24,White);
     }
 
     // ────────────────────────────── 1:1 IMAGE 3 (TOP-LEFT): CAR SET-UP SCREEN ──────────────────────────────
@@ -304,7 +293,7 @@ public sealed partial class Pitwall {
         Transform root;
         if(live){
             if(pauseOverlay){pauseOverlay.SetActive(false);Destroy(pauseOverlay);}
-            var dim=Block(fullRoot,0,0,W,H,new Color(.052f,.068f,.108f,.96f));
+            var dim=Block(fullRoot,0,0,W,H,new Color(.052f,.060f,.094f,.96f));
             pauseOverlay=dim.gameObject;dim.SetAsLastSibling();
             var frame=new GameObject("LiveSetupFrame",typeof(RectTransform)).GetComponent<RectTransform>();
             frame.SetParent(dim,false);frame.anchorMin=safe.anchorMin;frame.anchorMax=safe.anchorMax;frame.offsetMin=frame.offsetMax=Vector2.zero;
@@ -315,24 +304,26 @@ public sealed partial class Pitwall {
             if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
             themedPage=true;EnsureTheme();
             screen=Rect(safe,"CAR SETUP",0,0,W,H);
-            ThemedBackdrop();
+            F1LightBackdrop(true);
             root=screen;
         }
 
-        // Top Bar: ←  // P1 / CAR 1   [SWITCH CAR]
-        PanelBox(root,-360,0,W+720,78,new Color(.086f,.102f,.146f,.95f));
-        PanelBox(root,-360,78,W+720,1,HudBorder);
-        var backBtn=Block(root,20,12,56,54,F1SlateHi);SkinRound(backBtn.GetComponent<Image>());
+        // Top Bar: [←] // P1 / CAR 1   [SWITCH CAR]
+        if(live){
+            PanelBox(root,-360,0,W+720,78,F1CardDark);
+            PanelBox(root,-360,78,W+720,1,F1CardBorder);
+        }
+        var backBtn=Block(root,24,18,50,50,F1CardDark);SkinRound(backBtn.GetComponent<Image>());
         backBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
             if(live){ResumeCurrent();RefreshManaged();}else WeekendPage();
         });
-        ChildText(backBtn,56,54,"←",0,0,56,54,28,White,TextAnchor.MiddleCenter,true);
-        HqText(root,"//",84,10,36,58,30,F1Red,TextAnchor.MiddleCenter,true);
-        HqText(root,sessionTag+" / CAR "+(weekendSeat+1)+"  ·  "+roster.slotDriver(roster.playerSlot(weekendSeat)).name.ToUpperInvariant(),124,10,720,58,25,White,TextAnchor.MiddleLeft,true);
+        ChildText(backBtn,50,50,"←",0,0,50,50,24,White,TextAnchor.MiddleCenter,true);
+        HqText(root,"//",86,18,34,50,28,F1Red,TextAnchor.MiddleLeft,true);
+        HqText(root,sessionTag+" / CAR "+(weekendSeat+1)+"  ·  "+roster.slotDriver(roster.playerSlot(weekendSeat)).name.ToUpperInvariant(),122,18,760,50,25,live?White:F1LightInk,TextAnchor.MiddleLeft,true);
 
-        var swBtn=Block(root,1280,12,296,54,F1SlateHi);SkinRound(swBtn.GetComponent<Image>());
+        var swBtn=Block(root,1280,18,296,50,F1CardDark);SkinRound(swBtn.GetComponent<Image>());
         swBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>{ShowCarSetupScreen(1-weekendSeat,live);});
-        ChildText(swBtn,296,54,"SWITCH TO CAR "+(2-weekendSeat)+"  ⇄",0,0,296,54,18,White,TextAnchor.MiddleCenter,true);
+        ChildText(swBtn,296,50,"SWITCH TO CAR "+(2-weekendSeat)+"  ⇄",0,0,296,50,17,White,TextAnchor.MiddleCenter,true);
 
         // ── LEFT ACCORDION COLUMN (EXACT IMAGE 3 TOP-LEFT: x=24..516, y=92..880) ──
         PanelBox(root,24,90,492,46,new Color(.110f,.128f,.178f,.92f));
@@ -490,20 +481,21 @@ public sealed partial class Pitwall {
         themedPage=true;EnsureTheme();
         screen=Rect(safe,"SESSION OPTIONS",0,0,W,H);
 
-        // Dark F1M24 Geometric Session Options Backdrop (Exact Batch 4 image_11!)
-        Block(screen,-160,-40,W+320,H+80,new Color(.102f,.110f,.160f,1f)).GetComponent<Image>().raycastTarget=false;
-        var backBtn=Block(screen,24,20,52,52,F1CardRow);SkinRound(backBtn.GetComponent<Image>());
-        backBtn.gameObject.AddComponent<Button>().onClick.AddListener(WeekendPage);
-        ChildText(backBtn,52,52,"←",0,0,52,52,24,White,TextAnchor.MiddleCenter,true);
+        // Unified Main Menu Split Architectural Grid Backdrop (Silver Grid Left -> Jet Black Right!)
+        var splitBg=Rect(screen,"SessionOpts Split Backdrop",-160,-40,W+320,H+80).gameObject.AddComponent<Image>();
+        splitBg.sprite=f1MenuSplitSprite;splitBg.color=Color.white;splitBg.raycastTarget=false;
+        var veil=Rect(screen,"SessionOpts Dark Veil",-160,-40,W+320,H+80).gameObject.AddComponent<Image>();
+        veil.color=new Color(.04f,.05f,.08f,.44f);veil.raycastTarget=false;
 
         string sName=WeekendFlow.Names[Mathf.Clamp(weekendFlow.Completed,0,WeekendFlow.Names.Length-1)];
-        HqText(screen,"SESSION OPTIONS",300,56,1000,28,18,F1Sub,TextAnchor.MiddleCenter,true);
-        HqLine(720,88,160,3,F1Red);
-        HqText(screen,sName.ToUpperInvariant()+"  ·  "+track.country.ToUpperInvariant()+" GRAND PRIX",300,98,1000,48,34,White,TextAnchor.MiddleCenter,true);
+        F1LightHeader("SESSION OPTIONS",sName,WeekendPage,true);
+
+        HqText(screen,sName.ToUpperInvariant()+"  ·  "+track.country.ToUpperInvariant()+" GRAND PRIX",260,96,1080,46,34,White,TextAnchor.MiddleCenter,true);
+        HqLine(720,148,160,3,F1Red);
 
         // Left Giant Pure-White MANAGE SESSION Card (Exact Batch 4 image_11!)
-        var manageCard=Block(screen,272,226,536,348,F1ActiveWhite);SkinRound(manageCard.GetComponent<Image>());
-        manageCard.gameObject.AddComponent<Button>().onClick.AddListener(OpenManagedSession);
+        F1DarkCard(270,224,540,352,true,F1ActiveWhite,OpenManagedSession);
+        var manageCard=Rect(screen,"ManageSessionContent",272,226,536,348);
         ChildIcon(manageCard.transform,536,348,"brand",218,88,100,66,F1ActiveInk);
         ChildText(manageCard.transform,536,348,"MANAGE SESSION",24,186,488,52,32,F1ActiveInk,TextAnchor.MiddleCenter,true);
         ChildText(manageCard.transform,536,348,"Manually direct your team during "+sName,24,244,488,30,16,new Color(.24f,.28f,.36f,1f),TextAnchor.MiddleCenter,false);

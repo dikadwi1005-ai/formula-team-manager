@@ -56,17 +56,29 @@ public sealed partial class Pitwall {
     }
 
     void RenderQuickRaceCircuitSelect(){
-        NewPage("QUICK RACE  ·  CIRCUIT SELECT",calendar.venues.Length+" GRAND PRIX CIRCUITS  ·  TRACK TELEMETRY & OPTIMAL LINES");
+        ClearPauseOverlay();CloseMainMenu();EndGaragePreview();
+        if(fullBackdrop)fullBackdrop.SetActive(true);
+        if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
+        themedPage=true;EnsureTheme();
+        screen=Rect(safe,"RACE REPLAY",0,0,W,H);
+
         var ev=calendar.venues[venue];
         var previewTrack=GetPreviewTrack(ev.key);
         AnalyzeTrackTelemetry(previewTrack,out int drsZones,out int corners,out float topKmh,out float estLapSec,out float pitLossSec,out float downforce,out float tyreWear,out float overtaking);
 
-        // ── LEFT COLUMN: CIRCUIT DIRECTORY (x=24..536, y=90..784) ──
-        HqCard(24,90,512,694,"SELECT CIRCUIT",F1Red,"R"+(venue+1).ToString("00")+" / "+calendar.venues.Length);
+        F1LightBackdrop(false);
+        F1LightHeader("RACE REPLAY",calendar.venues.Length+" CIRCUITS",venueReturn??(Action)HQ,false);
+        F1ActionRibbon("Launch Weekend",ev.country.ToUpperInvariant()+" Grand Prix",()=>Prepare(false),true,false);
 
-        // Clean 2-tab page switcher (R01-R12 | R13-R24)
-        HqButton("ROUNDS 01 – 12",40,144,236,42,()=>{quickRacePage=0;RenderQuickRaceCircuitSelect();},quickRacePage==0,true,15);
-        HqButton("ROUNDS 13 – 24",284,144,236,42,()=>{quickRacePage=1;RenderQuickRaceCircuitSelect();},quickRacePage==1,true,15);
+        // Sub-tabs matching Settings & HQ (pure white active tab!)
+        F1SubTabBar(new[]{"ROUNDS 01 - 12","ROUNDS 13 - 24"},quickRacePage,24,90,idx=>{quickRacePage=idx;RenderQuickRaceCircuitSelect();});
+
+        // ── LEFT COLUMN: CIRCUIT DIRECTORY CARD (x=24..536, y=144..868) ──
+        F1DarkCard(24,144,512,724,true,F1CardDark);
+        HqText(screen,"//",42,158,30,32,20,F1Red,TextAnchor.MiddleLeft,true);
+        HqText(screen,"SELECT CIRCUIT",74,158,310,32,20,White,TextAnchor.MiddleLeft,true);
+        HqText(screen,"R"+(venue+1).ToString("00")+" / "+calendar.venues.Length,400,158,118,32,15,F1RibbonCyan,TextAnchor.MiddleRight,true);
+        HqLine(42,196,476,1,F1Divider);
 
         int startIdx=quickRacePage*12;
         int endIdx=Mathf.Min(calendar.venues.Length,startIdx+12);
@@ -74,55 +86,61 @@ public sealed partial class Pitwall {
             int idx=i;
             var item=calendar.venues[i];
             bool selected=idx==venue;
-            float ry=196+(i-startIdx)*48;
-            var row=Block(screen,38,ry,484,43,selected?F1CardHi:((i%2==0)?F1CardSub:new Color(.048f,.063f,.098f,.92f)));
-            if(selected)SkinChamfer(row.GetComponent<Image>());
+            float ry=206+(i-startIdx)*54f;
+            var row=Block(screen,38,ry,484,48,selected?F1ActiveWhite:F1CardRow);
+            SkinRound(row.GetComponent<Image>());
             var btn=row.gameObject.AddComponent<Button>();btn.targetGraphic=row.GetComponent<Image>();
-            var cols=btn.colors;cols.highlightedColor=new Color(1.18f,1.22f,1.30f,1f);cols.pressedColor=new Color(.76f,.80f,.88f,1f);btn.colors=cols;
+            var cols=btn.colors;cols.highlightedColor=selected?new Color(.92f,.94f,.98f,1f):new Color(1.18f,1.22f,1.30f,1f);cols.pressedColor=new Color(.76f,.80f,.88f,1f);btn.colors=cols;
             btn.onClick.AddListener(()=>{venue=idx;RenderQuickRaceCircuitSelect();});
 
-            HqLine(38,ry,6,43,selected?F1Red:F1Border);
-            HqText(screen,"R"+(i+1).ToString("00"),50,ry,46,43,15,selected?F1Red:F1Sub,TextAnchor.MiddleCenter,true);
-            HqText(screen,item.country.ToUpperInvariant(),100,ry+2,238,22,16,selected?White:new Color(.88f,.92f,.97f),TextAnchor.MiddleLeft,true);
-            HqText(screen,item.name,100,ry+22,268,19,12,selected?F1Teal:F1Sub,TextAnchor.MiddleLeft,false);
-            HqText(screen,(item.length/1000f).ToString("0.0")+" km · "+item.laps+"L",370,ry,142,43,13,selected?White:F1Sub,TextAnchor.MiddleRight,true);
+            ChildBox(row.transform,484,48,0,6,6,36,selected?F1Red:F1CardBorder,false,false);
+            ChildText(row.transform,484,48,"R"+(i+1).ToString("00"),14,0,46,48,15,selected?F1Red:F1Sub,TextAnchor.MiddleCenter,true);
+            ChildText(row.transform,484,48,item.country.ToUpperInvariant(),64,3,254,23,16,selected?F1ActiveInk:White,TextAnchor.MiddleLeft,true);
+            ChildText(row.transform,484,48,item.name,64,25,264,19,12,selected?new Color(.24f,.28f,.38f,1f):F1Sub,TextAnchor.MiddleLeft,false);
+            ChildText(row.transform,484,48,(item.length/1000f).ToString("0.0")+" km · "+item.laps+"L",334,0,138,48,13,selected?F1ActiveInk:F1RibbonCyan,TextAnchor.MiddleRight,true);
         }
 
-        // ── RIGHT PANE: CIRCUIT LAYOUT + OPTIMAL LINE + DRS + FULL TELEMETRY (x=554..1576, y=90..784) ──
-        HqCard(554,90,1022,694,ev.country.ToUpperInvariant()+" GRAND PRIX  ·  "+ev.name.ToUpperInvariant(),F1Teal,"ROUND "+(venue+1).ToString("00"));
+        // ── RIGHT PANE: CIRCUIT LAYOUT + OPTIMAL LINE + DRS + FULL TELEMETRY (x=554..1576, y=96..868) ──
+        F1DarkCard(554,96,1022,772,false,F1CardDark);
+        HqLine(558,100,1014,4,F1Magenta);
+        HqText(screen,"//",574,114,30,36,24,F1Red,TextAnchor.MiddleLeft,true);
+        HqText(screen,ev.country.ToUpperInvariant()+" GRAND PRIX  ·  "+ev.name.ToUpperInvariant(),606,114,790,36,22,White,TextAnchor.MiddleLeft,true);
+        HqText(screen,"ROUND "+(venue+1).ToString("00"),1414,114,142,36,16,F1RibbonCyan,TextAnchor.MiddleRight,true);
+        HqLine(574,158,982,1,F1Divider);
 
         // Top Circuit Quick Controls Strip (Location + Race Distance + Weather)
-        HqLine(572,146,986,54,F1CardSub);HqLine(572,146,5,54,F1Red);
-        HqText(screen,ev.location.ToUpperInvariant()+", "+ev.country.ToUpperInvariant()+"  ·  "+(string.IsNullOrEmpty(ev.style)?"PERMANENT CIRCUIT":ev.style.ToUpperInvariant()+" CIRCUIT"),588,150,490,46,16,White,TextAnchor.MiddleLeft,true);
-        HqButton("LENGTH: "+(lapMode==0?"12 LAPS":lapMode==1?"HALF GP":"FULL GP"),1090,152,226,42,()=>{lapMode=(lapMode+1)%3;RenderQuickRaceCircuitSelect();},false,true,14);
-        HqButton(rain?"WEATHER: DYNAMIC":"WEATHER: DRY",1326,152,222,42,()=>{rain=!rain;RenderQuickRaceCircuitSelect();},rain,true,14);
+        var ctrlStrip=Block(screen,574,170,982,56,F1CardSub);SkinRound(ctrlStrip.GetComponent<Image>());ctrlStrip.GetComponent<Image>().raycastTarget=false;
+        HqLine(574,178,6,40,F1Red);
+        HqText(screen,ev.location.ToUpperInvariant()+", "+ev.country.ToUpperInvariant()+"  ·  "+(string.IsNullOrEmpty(ev.style)?"PERMANENT CIRCUIT":ev.style.ToUpperInvariant()+" CIRCUIT"),592,174,480,48,16,White,TextAnchor.MiddleLeft,true);
+        HqButton("LENGTH: "+(lapMode==0?"12 LAPS":lapMode==1?"HALF GP":"FULL GP"),1086,177,228,42,()=>{lapMode=(lapMode+1)%3;RenderQuickRaceCircuitSelect();},false,true,14);
+        HqButton(rain?"WEATHER: DYNAMIC":"WEATHER: DRY",1324,177,220,42,()=>{rain=!rain;RenderQuickRaceCircuitSelect();},rain,true,14);
 
-        // CENTER-LEFT: LARGE TRACK LAYOUT MAP WITH OPTIMAL LINE, DRS & BRAKING ZONES (x=572..1168, y=214..658)
-        HqLine(572,214,596,444,new Color(.032f,.044f,.072f,.98f));
-        HqLine(572,214,596,3,F1Teal);
-        HqText(screen,"CIRCUIT LAYOUT  ·  RACING LINE & OVERTAKE ZONES",588,220,440,28,14,F1Teal,TextAnchor.MiddleLeft,true);
-        HqText(screen,drsZones+" DRS / OVERTAKE",1010,220,146,28,13,F1Green,TextAnchor.MiddleRight,true);
+        // CENTER-LEFT: LARGE TRACK LAYOUT MAP WITH OPTIMAL LINE, DRS & BRAKING ZONES (x=574..1168, y=240..734)
+        var mapCard=Block(screen,574,240,594,494,F1CardSub);SkinRound(mapCard.GetComponent<Image>());mapCard.GetComponent<Image>().raycastTarget=false;
+        HqLine(576,242,590,3,F1RibbonCyan);
+        HqText(screen,"CIRCUIT LAYOUT  ·  RACING LINE & OVERTAKE ZONES",590,250,420,28,14,F1RibbonCyan,TextAnchor.MiddleLeft,true);
+        HqText(screen,drsZones+" DRS / OVERTAKE",1012,250,144,28,13,F1Green,TextAnchor.MiddleRight,true);
 
-        var mapRt=Rect(screen,"QuickRace Detailed Circuit Map",586,252,568,342);
+        var mapRt=Rect(screen,"QuickRace Detailed Circuit Map",588,284,566,386);
         var mapGfx=mapRt.gameObject.AddComponent<TitleCircuitGraphic>();
         mapGfx.raycastTarget=false;
         mapGfx.BindTrack(previewTrack);
 
-        // Authentic Track Map Legend Bar (bottom of map box)
-        HqLine(572,602,596,56,new Color(.048f,.064f,.102f,.98f));
-        HqLine(572,602,596,1,F1Divider);
+        // Track Map Legend Bar
+        HqLine(576,676,590,56,new Color(.08f,.09f,.13f,.98f));
+        HqLine(576,676,590,1,F1Divider);
         Color[] legCol={F1Teal,F1Green,F1Red,F1Amber,White};
         string[] legTxt={"OPTIMAL LINE","DRS / OVERTAKE","BRAKING APEX","PIT LANE","START / FINISH"};
         for(int l=0;l<legCol.Length;l++){
-            float lx=584+l*116;
-            HqLine(lx,624,14,10,legCol[l]);
-            HqText(screen,legTxt[l],lx+18,610,96,38,11,White,TextAnchor.MiddleLeft,true);
+            float lx=586+l*116;
+            HqLine(lx,699,14,10,legCol[l]);
+            HqText(screen,legTxt[l],lx+18,684,96,40,11,White,TextAnchor.MiddleLeft,true);
         }
 
-        // CENTER-RIGHT: TRACK TELEMETRY & ENGINEERING CHARACTERISTICS (x=1182..1558, y=214..658)
-        HqLine(1182,214,376,444,F1CardSub);
-        HqLine(1182,214,376,3,F1Red);
-        HqText(screen,"TRACK TELEMETRY DOSSIER",1198,222,344,28,15,White,TextAnchor.MiddleLeft,true);
+        // CENTER-RIGHT: TRACK TELEMETRY & ENGINEERING CHARACTERISTICS (x=1182..1556, y=240..734)
+        var telCard=Block(screen,1182,240,374,494,F1CardSub);SkinRound(telCard.GetComponent<Image>());telCard.GetComponent<Image>().raycastTarget=false;
+        HqLine(1184,242,370,3,F1Red);
+        HqText(screen,"TRACK TELEMETRY DOSSIER",1198,250,344,28,15,White,TextAnchor.MiddleLeft,true);
 
         int selLaps=lapMode==0?12:lapMode==1?Mathf.Max(12,ev.laps/2):ev.laps;
         float raceDistKm=(ev.length*selLaps)/1000f;
@@ -137,44 +155,43 @@ public sealed partial class Pitwall {
         };
         for(int i=0;i<tKeys.Length;i++){
             int col=i%2,row=i/2;
-            float kx=1194+col*180,ky=258+row*64;
-            HqLine(kx,ky,172,56,F1Card);
-            HqText(screen,tKeys[i],kx+10,ky+4,152,20,11,F1Sub,TextAnchor.MiddleLeft,true);
-            HqText(screen,tVals[i],kx+10,ky+24,152,28,16,i==2||i==3?F1Teal:White,TextAnchor.MiddleLeft,true);
+            float kx=1194+col*178,ky=288+row*68;
+            var kb=Block(screen,kx,ky,170,60,F1CardRow);SkinRound(kb.GetComponent<Image>());kb.GetComponent<Image>().raycastTarget=false;
+            ChildText(kb.transform,170,60,tKeys[i],10,5,150,20,11,F1Sub,TextAnchor.MiddleLeft,true);
+            ChildText(kb.transform,170,60,tVals[i],10,26,150,28,16,i==2||i==3?F1RibbonCyan:White,TextAnchor.MiddleLeft,true);
         }
 
         // 3 F1 Manager 24 Circuit Characteristic Demand Bars
-        HqLine(1194,458,352,1,F1Divider);
+        HqLine(1194,502,350,1,F1Divider);
         string[] dLbl={"DOWNFORCE DEMAND","TYRE DEGRADATION","OVERTAKING POTENTIAL"};
         float[] dVal={downforce,tyreWear,overtaking};
         for(int i=0;i<3;i++){
-            float dy=468+i*44;
-            HqText(screen,dLbl[i],1194,dy,216,20,12,F1Sub,TextAnchor.MiddleLeft,true);
-            HqText(screen,DemandRating(dVal[i]),1412,dy,134,20,12,DemandColor(dVal[i]),TextAnchor.MiddleRight,true);
-            HqBar(1194,dy+24,352,9,dVal[i],DemandColor(dVal[i]));
+            float dy=516+i*48;
+            HqText(screen,dLbl[i],1194,dy,216,22,12,F1Sub,TextAnchor.MiddleLeft,true);
+            HqText(screen,DemandRating(dVal[i]),1410,dy,134,22,12,DemandColor(dVal[i]),TextAnchor.MiddleRight,true);
+            HqBar(1194,dy+26,350,9,dVal[i],DemandColor(dVal[i]));
         }
 
-        // Pirelli Tyre Allocation Preview (circular rings S / M / H)
-        HqText(screen,"PIRELLI ALLOCATION",1194,610,164,34,12,F1Sub,TextAnchor.MiddleLeft,true);
+        // Pirelli Tyre Allocation Preview (1:1 circular rings S / M / H)
+        HqText(screen,"PIRELLI ALLOCATION",1194,672,164,40,12,F1Sub,TextAnchor.MiddleLeft,true);
         for(int c=0;c<3;c++){
             Image rImg;Text rTxt;
-            MakeTyreBadge(screen,1380+c*56,608,38,c,out rImg,out rTxt,15);
+            MakeTyreBadge(screen,1376+c*56,672,40,c,out rImg,out rTxt,15);
         }
 
-        // BOTTOM ACTION BAR INSIDE RIGHT PANE (x=572..1558, y=676..766)
+        // BOTTOM ACTION BAR INSIDE RIGHT PANE (x=574..1556, y=750..848)
         var selTeam=roster.sourceTeam(team);
         Color tc=TeamTint(selTeam.color);
-        HqLine(572,676,472,88,F1CardSub);HqLine(572,676,7,88,tc);
-        HqText(screen,"CONSTRUCTOR ENTRY  ·  24-CAR GRID",592,684,440,22,13,F1Sub,TextAnchor.MiddleLeft,true);
-        HqText(screen,selTeam.code+" · "+selTeam.name.ToUpperInvariant(),592,706,320,30,20,White,TextAnchor.MiddleLeft,true);
-        HqText(screen,selTeam.drivers[0].name+"  /  "+selTeam.drivers[1].name,592,736,330,22,13,F1Teal,TextAnchor.MiddleLeft,true);
-        HqButton("CHANGE",932,698,100,44,()=>{venueReturn=Venues;Teams();},false,true,13);
+        var teamStrip=Block(screen,574,750,486,98,F1CardRow);SkinRound(teamStrip.GetComponent<Image>());teamStrip.GetComponent<Image>().raycastTarget=false;
+        HqLine(574,758,6,82,tc);
+        var tmRt=Rect(screen,"QrTeamCrest",592,768,60,52);
+        var tmk=tmRt.gameObject.AddComponent<TimingTeamMark>();tmk.SetIdentity(team,tc);tmk.raycastTarget=false;
+        HqText(screen,"CONSTRUCTOR ENTRY  ·  24-CAR GRID",662,758,310,22,12,F1Sub,TextAnchor.MiddleLeft,true);
+        HqText(screen,selTeam.code+" · "+selTeam.name.ToUpperInvariant(),662,780,290,30,19,White,TextAnchor.MiddleLeft,true);
+        HqText(screen,selTeam.drivers[0].name+"  /  "+selTeam.drivers[1].name,662,812,290,22,13,F1RibbonCyan,TextAnchor.MiddleLeft,true);
+        HqButton("CHANGE",952,776,96,46,()=>{venueReturn=Venues;Teams();},false,true,13);
 
-        HqButton("LAUNCH RACE WEEKEND  ›",1062,676,496,88,()=>Prepare(false),true,true,22,"play");
-
-        // Bottom Left Back button
-        HqButton("BACK",24,798,300,74,venueReturn??(Action)HQ,false,true,20);
-        HqText(screen,"TIP: Select any circuit on the left to inspect its optimal racing line, DRS overtake zones, braking apexes and pit loss.",346,798,1230,74,17,F1Sub,TextAnchor.MiddleLeft,false);
+        HqButton("LAUNCH RACE WEEKEND  ›",1078,750,478,98,()=>Prepare(false),true,true,21,"play");
     }
 }
 }

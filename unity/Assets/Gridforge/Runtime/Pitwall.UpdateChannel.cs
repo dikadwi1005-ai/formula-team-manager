@@ -105,20 +105,41 @@ public sealed partial class Pitwall {
         if(updateAction){ButtonText(updateAction).text=updateState=="available"?"DOWNLOAD "+updateVersion:updateState=="ready"?"INSTALL UPDATE":updateState=="downloading"?"DOWNLOADING ("+updatePercent+"%)":updateState=="checking"?"CHECKING":"CHECK FOR UPDATE";updateAction.interactable=updateState!="downloading"&&updateState!="checking"&&updateState!="installing"&&updateState!="verifying";}
     }
     void UpdateSettings(){
-        NewPage("ONLINE UPDATE","PRIVATE CHANNEL  ·  v"+Application.version);
-        HqCard(28,104,1544,616,"IN-PLACE BACKGROUND APK UPDATES",F1Teal,"FOREGROUND SERVICE");
-        HqText(screen,"Downloads run in an Android Foreground Service with a progress notification even if you close the game. Uses a read-only GitHub Actions token stored securely in Android Keystore.",54,166,1488,76,20,F1Sub);
-        updateToken=Entry("Private channel access token (optional)","",266,54,1050);updateToken.contentType=InputField.ContentType.Password;updateToken.inputType=InputField.InputType.Password;updateToken.ForceLabelUpdate();
-        Btn(screen,"CONNECT",1130,302,414,62,ConnectChannel,true);
-        updateStatus=HqText(screen,updateDescription,54,392,1488,72,22,White,TextAnchor.MiddleLeft,true);
-        updateAction=Btn(screen,"CHECK FOR UPDATE",54,484,520,76,ChannelAction,true);
-        Btn(screen,"DISCONNECT",592,484,260,76,DisconnectChannel);
-        Btn(screen,PlayerPrefs.GetInt("autoDownloadUpdates",1)==1?"AUTO DL: ON":"AUTO DL: OFF",870,484,310,76,()=>{PlayerPrefs.SetInt("autoDownloadUpdates",1-PlayerPrefs.GetInt("autoDownloadUpdates",1));UpdateSettings();},PlayerPrefs.GetInt("autoDownloadUpdates",1)==1);
-        Btn(screen,RemindersEnabled()?"NOTIF: ON":"NOTIF: OFF",1198,484,344,76,()=>{bool next=!RemindersEnabled();SetRemindersEnabled(next);if(next)RequestAndroidNotifications();UpdateSettings();},RemindersEnabled());
-        HqText(screen,"Background download verifies SHA-256 & signing key automatically. Comeback reminders are limited to at most 1 notification every 24–48 hours.",54,584,1488,64,18,F1Sub);
-        Btn(screen,"STABLE / MAIN",28,726,748,54,()=>SelectUpdateChannel("main"),SelectedUpdateChannel()=="main");
-        Btn(screen,"RRACING / SOURCE",796,726,776,54,()=>SelectUpdateChannel("rracing-v031-source"),SelectedUpdateChannel()=="rracing-v031-source");
-        Btn(screen,"BACK",28,796,300,76,Settings);
+        ClearPauseOverlay();CloseMainMenu();EndGaragePreview();
+        if(fullBackdrop)fullBackdrop.SetActive(true);
+        if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
+        themedPage=true;EnsureTheme();
+        screen=Rect(safe,"ONLINE UPDATE",0,0,W,H);
+
+        F1LightBackdrop(false);
+        F1LightHeader("LIVE UPDATES","v"+Application.version,settingsReturn??(Action)Settings,false);
+        F1ActionRibbon("Check Update","Foreground APK Channel",ChannelAction,false,false);
+
+        int chIdx=SelectedUpdateChannel()=="rracing-v031-source"?1:0;
+        F1SubTabBar(new[]{"STABLE / MAIN","RRACING / SOURCE"},chIdx,24,92,idx=>SelectUpdateChannel(idx==0?"main":"rracing-v031-source"));
+
+        F1DarkCard(24,152,1552,636,true,F1CardDark);
+        HqLine(28,156,1544,4,F1RibbonCyan);
+        HqText(screen,"//",48,172,30,34,22,F1Red,TextAnchor.MiddleLeft,true);
+        HqText(screen,"IN-PLACE BACKGROUND APK UPDATES",80,172,820,34,22,White,TextAnchor.MiddleLeft,true);
+        HqText(screen,"FOREGROUND SERVICE",1220,172,328,34,15,F1RibbonCyan,TextAnchor.MiddleRight,true);
+        HqLine(48,214,1504,1,F1Divider);
+
+        HqText(screen,"Downloads run in an Android Foreground Service with a progress notification even if you close the game. Uses a read-only GitHub Actions token stored securely in Android Keystore.",48,232,1500,66,18,F1Sub,TextAnchor.UpperLeft,false);
+        updateToken=Entry("PRIVATE CHANNEL ACCESS TOKEN (OPTIONAL)","",312,48,1080);updateToken.contentType=InputField.ContentType.Password;updateToken.inputType=InputField.InputType.Password;updateToken.ForceLabelUpdate();
+        HqButton("CONNECT TOKEN",1148,342,400,64,ConnectChannel,true,true,18);
+
+        var stBox=Block(screen,48,432,1500,68,F1CardSub);SkinRound(stBox.GetComponent<Image>());stBox.GetComponent<Image>().raycastTarget=false;
+        HqLine(48,440,6,52,F1RibbonCyan);
+        updateStatus=HqText(screen,updateDescription,70,432,1460,68,20,White,TextAnchor.MiddleLeft,true);
+
+        updateAction=HqButton("CHECK FOR UPDATE",48,524,490,74,ChannelAction,true,true,19,"play");
+        HqButton("DISCONNECT",556,524,256,74,DisconnectChannel,false,true,17);
+        HqButton(PlayerPrefs.GetInt("autoDownloadUpdates",1)==1?"AUTO DL: ON":"AUTO DL: OFF",830,524,344,74,()=>{PlayerPrefs.SetInt("autoDownloadUpdates",1-PlayerPrefs.GetInt("autoDownloadUpdates",1));UpdateSettings();},PlayerPrefs.GetInt("autoDownloadUpdates",1)==1,true,17);
+        HqButton(RemindersEnabled()?"NOTIF: ON":"NOTIF: OFF",1192,524,356,74,()=>{bool next=!RemindersEnabled();SetRemindersEnabled(next);if(next)RequestAndroidNotifications();UpdateSettings();},RemindersEnabled(),true,17);
+
+        HqText(screen,"Background download verifies SHA-256 & signing key automatically. Comeback reminders are limited to at most 1 notification every 24–48 hours.",48,626,1500,64,17,F1Sub,TextAnchor.UpperLeft,false);
+        HqButton("←  BACK TO SETTINGS",24,804,340,66,Settings,false,true,18);
         TickUpdateChannel(1f);
     }
 }

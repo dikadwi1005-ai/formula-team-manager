@@ -53,9 +53,20 @@ public sealed partial class Pitwall {
                 if(restored.order.Distinct().Count()!=roster.carCount()||restored.order.Any(i=>i<0||i>=roster.carCount())||!JavaMath.Finite(restored.time)||restored.time<0||restored.cars.Any(c=>!JavaMath.Finite(c.d)||!JavaMath.Finite(c.lane)||!JavaMath.Finite(c.speed)||c.tyre<0||c.tyre>4||c.pit<0||c.pit>4))throw new InvalidOperationException("Invalid saved race state");
             }
             EndWorld();venue=s.venue;track=pendingTrack;rain=s.weather;careerRace=s.careerMode;weekend=w;weekendFlow=flow;race=restored;formation=lap;recorded=false;introTime=-1;lightTime=s.lights;lightRelease=s.release;BeginCheckpoint();
-            if(race!=null){startingRace=true;NewPage("RESUMING WEEKEND",track.name);var label=Label(screen,"Restoring circuit and cars…",48,300,1504,120,30,White);StartCoroutine(LoadCheckpointWorld(s,label));}
+            if(race!=null){
+                startingRace=true;NewPage("RESUMING WEEKEND",track.name);
+                F1DarkCard(240,248,1120,340,true,F1CardDark);HqLine(244,252,1112,4,F1RibbonCyan);
+                HqText(screen,track.country.ToUpperInvariant()+" GRAND PRIX  ·  CHECKPOINT RESTORE",280,292,1040,42,24,F1RibbonCyan,TextAnchor.MiddleCenter,true);
+                var label=HqText(screen,"Restoring circuit and cars…",280,368,1040,80,32,White,TextAnchor.MiddleCenter,true);
+                StartCoroutine(LoadCheckpointWorld(s,label));
+            }
             else if(flow.Active!=null){checkpointSession=s;OpenManagedSession();}else WeekendPage();
-        }catch(Exception e){status="WEEKEND RETAINED — "+e.Message;NewPage("CANNOT RESUME WEEKEND","Your saved file has not been overwritten");Label(screen,status,48,240,1504,170,26,White);Btn(screen,"BACK",48,700,500,80,HQ);}
+        }catch(Exception e){
+            status="WEEKEND RETAINED — "+e.Message;NewPage("CANNOT RESUME WEEKEND","Your saved file has not been overwritten");
+            F1DarkCard(120,164,1360,560,false,F1CardDark);HqLine(124,168,1352,4,F1Red);
+            HqText(screen,status,168,220,1264,220,24,White,TextAnchor.UpperLeft,false);
+            HqButton("←  RETURN TO HQ",168,588,480,76,HQ,true,true,20);
+        }
     }
     IEnumerator LoadCheckpointWorld(SessionCheckpoint s,Text label){
         var pending=new GameObject("Recovered race broadcast").AddComponent<RaceWorld>();Exception error;
