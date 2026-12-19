@@ -130,6 +130,13 @@ public sealed class VehicleRig {
             case "team-audi":primary=Hex("B4B9C0");secondary=Hex("24262B");accent=Hex("EB4B3A");break;
             case "team-cadillac":primary=Hex("292C31");secondary=Hex("E0DDD1");accent=Hex("B6A16B");break;
         }
+        ApplyPaint(primary,secondary,accent,teamId,number);
+    }
+    public void PaintCustom(Color primary,Color secondary,Color accent,int number=1,string layoutTeamId=""){
+        this.teamId=layoutTeamId??"";
+        ApplyPaint(primary,secondary,accent,this.teamId,number);
+    }
+    void ApplyPaint(Color primary,Color secondary,Color accent,string teamId,int number){
         var block=new MaterialPropertyBlock();
         var livery=Resources.Load<Material>("Gridforge/LiveryPaint");
         if(!livery)throw new InvalidOperationException("Original livery coat material missing");

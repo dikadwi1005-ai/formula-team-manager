@@ -102,7 +102,7 @@ public sealed partial class Pitwall {
     //  1:1 F1 MANAGER 24 MAIN MENU (Exact Batch 1 image.png Layout & Aesthetic)
     // ════════════════════════════════════════════════════════════════════════════════
     void MainMenu(){bootSplashActive=false;checkpointEnabled=false;onlineScreenOpen=false;RestoreOfflineRosterIfNeeded();
-        CloseMainMenu();EndGaragePreview();DestroySessionWorld();themedPage=true;EnsureTheme();
+        CloseMainMenu();EndGaragePreview();EndStudioShowcase();DestroySessionWorld();themedPage=true;EnsureTheme();
         if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
         if(fullBackdrop)fullBackdrop.SetActive(true);
         screen=Rect(safe,"Gridforge Title",0,0,W,H);
@@ -248,8 +248,11 @@ public sealed partial class Pitwall {
         var selTeam=pick.t;int selId=pick.i;Color tc=TeamTint(selTeam.color);
         bool hasSave=SaveFile.HasCareer(selTeam);
 
-        // Exact Batch 1 image_2.png: Full-bleed Vivid Studio Car Photo + Soft Frosted Light Top Header Band
-        F1StudioBackdrop(true);
+        // Exact Batch 1 image_2.png: Live 3D Animated Team Car + Standing 3D Drivers + Soft Frosted Light Top Header Band
+        MountLiveStudio(
+            StudioMode.ChooseTeam,selTeam.id,tc,new Color(.10f,.12f,.16f,1f),Color.Lerp(tc,White,.28f),
+            selTeam.drivers[0].number,selTeam.drivers[1].number,false,0,chooseTeamSubTab,
+            true,false,false);
 
         // Top-Left: [←] // CHOOSE TEAM
         F1LightHeader("CHOOSE TEAM",startNew?"NEW CAREER":"LOAD / SWITCH TEAM",MainMenu,false);
@@ -267,7 +270,7 @@ public sealed partial class Pitwall {
             int tIdx=i;bool act=chooseTeamSubTab==i;
             var tb=Block(screen,24+i*68,98,60,48,act?F1ActiveWhite:F1CardDark);SkinRound(tb.GetComponent<Image>());
             tb.gameObject.AddComponent<Button>().onClick.AddListener(()=>{chooseTeamSubTab=tIdx;CareerPicker(startNew);});
-            MenuIcon(tb,tabIcons[i],16,10,28,28,act?F1ActiveInk:White);
+            ChildIcon(tb,60,48,tabIcons[i],16,10,28,28,act?F1ActiveInk:White);
         }
 
         // Left Dark Floating Team Dossier Card (x=24..544, y=154..702)
@@ -331,11 +334,14 @@ public sealed partial class Pitwall {
             MenuText(screen,"Lead "+selTeam.name+" through the 24-round 2026 Championship with "+selTeam.drivers[0].name+" and "+selTeam.drivers[1].name+". Manage car design, wind tunnel & CFD hours, facilities, sponsors, and live pit-wall race strategy.",46,408,476,260,20,White,TextAnchor.UpperLeft,false);
         }
 
-        // Bottom-Center Commentator Quote Box (Exact Batch 1 image_2.png!)
-        F1DarkCard(620,540,952,162,false,new Color(.10f,.11f,.16f,.93f));
-        MenuText(screen,"PADDOCK COMMENTARY",646,554,900,28,17,F1Sub,TextAnchor.MiddleLeft,true);
-        MenuLine(646,586,900,1,F1Divider);
-        MenuText(screen,"\""+selTeam.name+" line up with "+selTeam.drivers[0].name+" and "+selTeam.drivers[1].name+" targeting "+seasonObj+" in the 2026 Constructors' Championship. Can your pit wall guide them to silverware this season?\"",646,596,900,96,20,White,TextAnchor.UpperLeft,false);
+        // Bottom-Center Commentator Quote Box (Exact Batch 1 image_2.png!) + Right Rotate 3D Pill
+        F1DarkCard(620,540,806,162,false,new Color(.10f,.11f,.16f,.90f));
+        MenuText(screen,"PADDOCK COMMENTARY",646,554,754,28,17,F1Sub,TextAnchor.MiddleLeft,true);
+        MenuLine(646,586,754,1,F1Divider);
+        MenuText(screen,"\""+selTeam.name+" line up with "+selTeam.drivers[0].name+" and "+selTeam.drivers[1].name+" targeting "+seasonObj+" in the 2026 Constructors' Championship. Can your pit wall guide them to silverware this season?\"",646,596,754,96,20,White,TextAnchor.UpperLeft,false);
+
+        F1DarkCard(1442,642,130,60,false,new Color(.10f,.11f,.16f,.92f),()=>{if(studioShowcase)studioShowcase.RotateBy(45f);});
+        MenuText(screen,"↻  3D",1442,642,130,60,20,White,TextAnchor.MiddleCenter,true);
 
         // Bottom Horizontal Team Logo Strip (11-12 crisp 1:1 tiles — Exact Batch 1 image_2.png!)
         int n=allTeams.Count;

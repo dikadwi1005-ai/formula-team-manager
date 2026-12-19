@@ -105,8 +105,8 @@ public sealed partial class Pitwall {
         if(!timingItalic)timingItalic=Resources.Load<Font>("Gridforge/Barlow-BoldItalic");
         screen=Rect(safe,"HQ_"+activeTab,0,0,W,H);
 
-        // Authentic F1 Manager 24 Light Silver Architectural Grid Backdrop
-        F1LightBackdrop(showStudioRight);
+        // Authentic F1 Manager 24 Light Silver Architectural Grid Backdrop + Live 3D HQ Garage/Drivers Showroom
+        F1LightBackdrop(showStudioRight,activeTab=="DRIVERS"?1:0);
 
         var selected=roster.sourceTeam(team);
         var ev=calendar.venues[Mathf.Clamp(venue,0,calendar.venues.Length-1)];
@@ -255,7 +255,7 @@ public sealed partial class Pitwall {
                 if(ti==2){Standings();return;}
                 standingsConstructors=ti==1;RenderHqHome();
             });
-            HqIcon(tb,stIc[t],22,7,26,26,act?F1ActiveInk:White);
+            ChildIcon(tb,70,40,stIc[t],22,7,26,26,act?F1ActiveInk:White);
         }
         if(!standingsConstructors){
             var cOrder=Enumerable.Range(0,roster.teamCount()).OrderByDescending(i=>career.constructorPoints(i)).Take(6).ToArray();
@@ -562,11 +562,19 @@ public sealed partial class Pitwall {
         hqCarFocus=Mathf.Clamp(hqCarFocus,0,1);
         var drv=selected.drivers[hqCarFocus];
 
-        // Left Column (x=24..596): CAR 1 | CAR 2 + CAR PARTS DEVELOPMENT + Team Branding
+        // Left Column (x=24..596): CAR 1 | CAR 2 (live 3D car preview!) + CAR PARTS DEVELOPMENT + Team Branding
         for(int c=0;c<2;c++){
             int ci=c;bool act=hqCarFocus==c;float cx=24+c*292f;
             F1DarkCard(cx,104,280,220,act,F1CardDark,()=>{hqCarFocus=ci;RenderHqDevelopment();});
-            HqIcon(screen,"car",cx+74,132,132,110,act?teamCol:F1Sub);
+            if(studioShowcase&&studioShowcase.Texture){
+                var pvRt=Rect(screen,"CarCard3D_"+c,cx+4,108,272,162);
+                var pvIm=pvRt.gameObject.AddComponent<RawImage>();pvIm.texture=studioShowcase.Texture;pvIm.raycastTarget=false;
+                pvIm.uvRect=c==0?new UnityEngine.Rect(.32f,.14f,.64f,.72f):new UnityEngine.Rect(.24f,.14f,.64f,.72f);
+            }else{
+                HqIcon(screen,"car",cx+74,132,132,110,act?teamCol:F1Sub);
+            }
+            HqLine(cx+4,268,272,52,new Color(.09f,.10f,.15f,.96f));
+            HqLine(cx+4,268,272,3,act?teamCol:F1Divider);
             HqText(screen,"CAR "+(c+1),cx+18,274,140,36,21,White,TextAnchor.MiddleLeft,true);
             HqText(screen,"#"+selected.drivers[c].number,cx+168,274,94,36,18,F1Teal,TextAnchor.MiddleRight,true);
         }

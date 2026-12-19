@@ -10,6 +10,7 @@ public sealed partial class Pitwall {
     Texture2D panelTexture,f1CardTex,f1ChamferTex,f1PillTex,f1TyreRingTex,f1GradTopTex,f1GradLeftTex,f1RoundedTex,f1DotTex;
     Texture2D f1LightGridTex,f1CyanGridTex,f1MenuSplitTex,f1DarkGridTex,f1DonutTex;
     GaragePreview garagePreview;
+    StudioShowcase studioShowcase;
 
     // ── AUTHENTIC F1 MANAGER 24 DESIGN TOKENS (Matched 1:1 to 70 reference screenshots) ──
     static readonly Color F1LightBg=new Color(.84f,.86f,.89f,1f);
@@ -27,6 +28,14 @@ public sealed partial class Pitwall {
     static readonly Color F1YellowFlag=new Color(.94f,.83f,.04f,1f);
 
     void EndGaragePreview(){if(garagePreview){garagePreview.gameObject.SetActive(false);Destroy(garagePreview.gameObject);garagePreview=null;}}
+    void EndStudioShowcase(){if(studioShowcase){studioShowcase.gameObject.SetActive(false);Destroy(studioShowcase.gameObject);studioShowcase=null;}}
+    StudioShowcase EnsureStudioShowcase(){
+        if(!studioShowcase){
+            studioShowcase=new GameObject("Live 3D Studio Showcase").AddComponent<StudioShowcase>();
+            studioShowcase.EnsureBuilt();
+        }
+        return studioShowcase;
+    }
 
     void EnsureTheme(){
         if(!menuFont){menuFont=Resources.Load<Font>("Gridforge/Barlow-Medium");menuBold=Resources.Load<Font>("Gridforge/Barlow-SemiBold");}
@@ -301,21 +310,58 @@ public sealed partial class Pitwall {
         letter=TimingText(rt,RaceSim.TYRE_LETTERS[Mathf.Clamp(compound,0,4)].ToString(),0,0,W,H,fontSize,TyreTint(compound),TextAnchor.MiddleCenter,true);
     }
 
-    // ── AUTHENTIC F1 MANAGER 24 SHARED BACKDROPS & UI PRIMITIVES ──
-    void F1LightBackdrop(bool showStudioRight=false){
+    // ── AUTHENTIC F1 MANAGER 24 SHARED BACKDROPS & LIVE 3D STUDIO SHOWROOM ──
+    RawImage MountLiveStudio(
+        StudioMode mode,string teamId,Color primary,Color secondary,Color accent,
+        int num1,int num2,bool customPaint=false,int compound=0,int subView=0,
+        bool topFrostedBar=false,bool leftSilverBlend=false,bool leftDarkBlend=false){
         if(!f1LightGridSprite)EnsureTheme();
-        var bg=Rect(screen,"F1M24 Light Architectural Grid",-500,-120,W+1000,H+240).gameObject.AddComponent<Image>();
-        bg.sprite=f1LightGridSprite;bg.color=Color.white;bg.raycastTarget=false;
-        if(showStudioRight){
+        var sc=EnsureStudioShowcase();
+        sc.Configure(mode,teamId,primary,secondary,accent,num1,num2,customPaint,compound,subView);
+        RawImage pr=null;
+        if(sc.Texture){
+            pr=Rect(screen,"Live3DStudio",-500,-120,W+1000,H+240).gameObject.AddComponent<RawImage>();
+            pr.texture=sc.Texture;pr.color=Color.white;pr.raycastTarget=false;
+            CoverCrop(pr,W+1000,H+240);
+        }else{
             var photo=Resources.Load<Texture2D>("Gridforge/title-garage-069");
             if(photo){
-                var pr=Rect(screen,"HQ Studio Right",460,-120,W+540,H+240).gameObject.AddComponent<RawImage>();
-                pr.texture=photo;pr.color=new Color(.84f,.88f,.94f,.60f);pr.raycastTarget=false;
-                CoverCrop(pr,W+540,H+240);
+                pr=Rect(screen,"Live3DStudioFallback",-500,-120,W+1000,H+240).gameObject.AddComponent<RawImage>();
+                pr.texture=photo;pr.color=new Color(.90f,.93f,.98f,1f);pr.raycastTarget=false;
+                CoverCrop(pr,W+1000,H+240);
             }
-            var fade=Rect(screen,"Left Architectural Blend",320,-120,660,H+240).gameObject.AddComponent<Image>();
+        }
+        if(leftSilverBlend){
+            var grid=Rect(screen,"LeftSilverGrid",-500,-120,1040,H+240).gameObject.AddComponent<Image>();
+            grid.sprite=f1LightGridSprite;grid.color=Color.white;grid.raycastTarget=false;
+            var fade=Rect(screen,"LeftSilverFade",320,-120,560,H+240).gameObject.AddComponent<Image>();
             fade.sprite=f1GradLeftSprite;fade.color=new Color(.84f,.86f,.89f,.98f);fade.raycastTarget=false;
         }
+        if(leftDarkBlend){
+            var darkBase=Rect(screen,"LeftDarkPanel",-500,-120,1040,H+240).gameObject.AddComponent<Image>();
+            darkBase.color=new Color(.086f,.094f,.145f,.99f);darkBase.raycastTarget=false;
+            var fade=Rect(screen,"LeftDarkFade",440,-120,440,H+240).gameObject.AddComponent<Image>();
+            fade.sprite=f1GradLeftSprite;fade.color=new Color(.086f,.094f,.145f,.99f);fade.raycastTarget=false;
+        }
+        if(topFrostedBar){
+            var topBar=Rect(screen,"Top Frosted Band",-500,-120,W+1000,206).gameObject.AddComponent<Image>();
+            topBar.color=new Color(.86f,.88f,.92f,.84f);topBar.raycastTarget=false;
+        }
+        return pr;
+    }
+    void F1LightBackdrop(bool showStudioRight=false,int hqSubView=0){
+        if(!f1LightGridSprite)EnsureTheme();
+        if(showStudioRight&&roster!=null){
+            var sel=roster.sourceTeam(team);
+            Color tc=TeamTint(sel.color);
+            MountLiveStudio(
+                StudioMode.HqGarage,sel.id,tc,new Color(.10f,.12f,.16f,1f),Color.Lerp(tc,White,.28f),
+                sel.drivers[0].number,sel.drivers[1].number,false,0,hqSubView,
+                false,true,false);
+            return;
+        }
+        var bg=Rect(screen,"F1M24 Light Architectural Grid",-500,-120,W+1000,H+240).gameObject.AddComponent<Image>();
+        bg.sprite=f1LightGridSprite;bg.color=Color.white;bg.raycastTarget=false;
     }
     void F1StudioBackdrop(bool topFrostedBar=true){
         if(!f1LightGridSprite)EnsureTheme();

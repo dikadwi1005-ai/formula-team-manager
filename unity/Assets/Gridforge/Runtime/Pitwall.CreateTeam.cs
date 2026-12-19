@@ -50,15 +50,21 @@ public sealed partial class Pitwall {
         screen=Rect(safe,"CREATE A TEAM",0,0,W,H);
 
         // Authentic F1 Manager 24 Dark-Navy -> Cyan-Teal Blueprint Grid Backdrop (Batch 1 image_3..10)
-        F1CyanBackdrop();
         if(ctStep==4||ctStep==5){
-            var photo=Resources.Load<Texture2D>("Gridforge/title-team-069");
-            if(photo){
-                var pr=Rect(screen,"BrandingStage",480,-120,W+540,H+240).gameObject.AddComponent<RawImage>();
-                pr.texture=photo;pr.color=Color.white;pr.raycastTarget=false;CoverCrop(pr,W+540,H+240);
-                var blend=Rect(screen,"BrandingLeftFade",-500,-120,1320,H+240).gameObject.AddComponent<Image>();
-                blend.sprite=f1GradLeftSprite;blend.color=new Color(.086f,.094f,.145f,.99f);blend.raycastTarget=false;
-            }
+            string[] liveries={"","team-mclaren","team-ferrari","team-red-bull-racing","team-mercedes","team-aston-martin"};
+            string layId=liveries[Mathf.Abs(ctLiveryPreset)%liveries.Length];
+            int n1=int.TryParse(ctNum1,out int p1)?p1:2;
+            int n2=int.TryParse(ctNum2,out int p2)?p2:4;
+            MountLiveStudio(
+                ctStep==4?StudioMode.CreateBranding:StudioMode.CreatePrincipal,
+                layId,
+                TeamTint(ctColorHex),
+                TeamTint(ctSecondaryHex),
+                TeamTint(ctAccentHex),
+                n1,n2,true,0,0,
+                false,false,true);
+        }else{
+            F1CyanBackdrop();
         }
 
         // Top-Left: [←] // CREATE A TEAM
@@ -75,7 +81,7 @@ public sealed partial class Pitwall {
             if(i<5)MenuLine(sx+54,40,14,2,done?F1RibbonCyan:F1CardBorder);
             var box=Block(screen,sx,15,54,52,act?F1ActiveWhite:F1CardDark);SkinRound(box.GetComponent<Image>());
             box.gameObject.AddComponent<Button>().onClick.AddListener(()=>{ctStep=idx;ctConfirmModal=false;RenderCreateTeamWizard();});
-            MenuIcon(box,CtStepIcons[i],13,12,28,28,act?F1ActiveInk:done?F1RibbonCyan:F1Sub);
+            ChildIcon(box,54,52,CtStepIcons[i],13,12,28,28,act?F1ActiveInk:done?F1RibbonCyan:F1Sub);
             if(done){
                 ChildText(box,54,52,"✓",32,0,20,20,15,F1RibbonCyan,TextAnchor.MiddleCenter,true);
             }
@@ -278,27 +284,27 @@ public sealed partial class Pitwall {
             pBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>{ctColorHex=hex;RenderCreateTeamWizard();});
         }
 
-        // Exact Batch 1 image_8 cards: CAR LIVERY | DRIVER SUIT | LOGO
+        // Exact Batch 1 image_8 cards: CAR LIVERY | DRIVER SUIT | LOGO | ACCENT COLOUR (clears right 60% for live 3D Car + 2 Drivers!)
         F1DarkCard(42,510,256,136,false,F1CardDark,()=>{ctLiveryPreset=(ctLiveryPreset+1)%6;RenderCreateTeamWizard();});
-        MenuIcon(screen,"car",146,532,48,48,c1);
-        HqText(screen,"CAR LIVERY  #"+(ctLiveryPreset+1),42,592,256,36,18,White,TextAnchor.MiddleCenter,true);
+        MenuIcon(screen,"car",146,530,48,48,c1);
+        HqText(screen,"CAR LIVERY  #"+(ctLiveryPreset+1),42,590,256,36,19,White,TextAnchor.MiddleCenter,true);
 
         F1DarkCard(314,510,256,136,false,F1CardDark,()=>{ctSecondaryHex=CtPaletteHex[(Array.IndexOf(CtPaletteHex,ctSecondaryHex)+1)%CtPaletteHex.Length];RenderCreateTeamWizard();});
-        MenuIcon(screen,"helmet",418,532,48,48,c2);
-        HqText(screen,"DRIVER SUIT",314,592,256,36,18,White,TextAnchor.MiddleCenter,true);
+        MenuIcon(screen,"helmet",418,530,48,48,c2);
+        HqText(screen,"DRIVER SUIT",314,590,256,36,19,White,TextAnchor.MiddleCenter,true);
 
         F1DarkCard(42,664,256,136,false,F1CardDark,()=>{ctLogoStyle=(ctLogoStyle+1)%12;RenderCreateTeamWizard();});
-        var lgRt=Rect(screen,"BrandLogoPick",136,684,68,54);
+        var lgRt=Rect(screen,"BrandLogoPick",136,682,68,54);
         var lg=lgRt.gameObject.AddComponent<TimingTeamMark>();lg.SetIdentity(ctLogoStyle,c1);lg.raycastTarget=false;
-        HqText(screen,"LOGO  #"+(ctLogoStyle+1),42,748,256,36,18,White,TextAnchor.MiddleCenter,true);
+        HqText(screen,"LOGO  #"+(ctLogoStyle+1),42,746,256,36,19,White,TextAnchor.MiddleCenter,true);
 
-        // Right Live Emblem Preview Card
-        F1DarkCard(1120,564,440,236,false,new Color(.08f,.10f,.15f,.92f));
-        MenuLine(1124,568,432,5,c1);
-        var pvRt=Rect(screen,"BrandPreviewMark",1282,596,116,92);
-        var pv=pvRt.gameObject.AddComponent<TimingTeamMark>();pv.SetIdentity(ctLogoStyle,c1);pv.raycastTarget=false;
-        HqText(screen,ctName.ToUpperInvariant(),1140,702,400,40,28,White,TextAnchor.MiddleCenter,true);
-        HqText(screen,ctCode+"  ·  "+CtPowertrains[ctPowertrain]+" POWER",1140,746,400,28,15,F1RibbonCyan,TextAnchor.MiddleCenter,true);
+        F1DarkCard(314,664,256,136,false,F1CardDark,()=>{ctAccentHex=CtPaletteHex[(Array.IndexOf(CtPaletteHex,ctAccentHex)+1)%CtPaletteHex.Length];RenderCreateTeamWizard();});
+        var acSw=Block(screen,410,686,64,44,c3);SkinRound(acSw.GetComponent<Image>());acSw.GetComponent<Image>().raycastTarget=false;
+        HqText(screen,"ACCENT TRIM",314,746,256,36,19,White,TextAnchor.MiddleCenter,true);
+
+        // Bottom-Right Live 3D Rotate Button (Matches Batch 1 image_8 "Rotate"!)
+        F1DarkCard(1354,804,218,58,false,new Color(.09f,.11f,.16f,.92f),()=>{if(studioShowcase)studioShowcase.RotateBy(45f);});
+        HqText(screen,"↻   ROTATE 3D",1354,804,218,58,20,White,TextAnchor.MiddleCenter,true);
     }
 
     void RenderCtStepPrincipal(){

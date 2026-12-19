@@ -60,7 +60,10 @@ public sealed partial class Pitwall {
         if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
         themedPage=true;EnsureTheme();
         screen=Rect(safe,"RACE PREPARATION",0,0,W,H);
-        F1StudioBackdrop(true);
+        MountLiveStudio(
+            StudioMode.RacePrep,selectedTeam.id,tCol,new Color(.10f,.12f,.16f,1f),Color.Lerp(tCol,White,.28f),
+            selectedTeam.drivers[0].number,selectedTeam.drivers[1].number,false,
+            weekend.drivers[weekendSeat].compound[0],0,true,false,false);
 
         // ── TOP BAR: [←] // RACE PREPARATION + Session Stepper + Signature Action Ribbon ──
         F1LightHeader(weekendFlow.RaceReady?"RACE PREPARATION":"WEEKEND PREP",null,()=>{if(notStarted)HQ();else PauseQuit();},false);
@@ -303,7 +306,11 @@ public sealed partial class Pitwall {
             if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
             themedPage=true;EnsureTheme();
             screen=Rect(safe,"CAR SETUP",0,0,W,H);
-            F1LightBackdrop(true);
+            var st=roster.sourceTeam(team);Color stCol=TeamTint(st.color);
+            MountLiveStudio(
+                StudioMode.RacePrep,st.id,stCol,new Color(.10f,.12f,.16f,1f),Color.Lerp(stCol,White,.28f),
+                st.drivers[0].number,st.drivers[1].number,false,d.compound[0],0,
+                true,false,false);
             root=screen;
         }
 

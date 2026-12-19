@@ -97,7 +97,7 @@ public sealed partial class Pitwall : MonoBehaviour {
         sessionWorld=null;if(cam)cam.enabled=false;
     }
     void OpenManagedSession(){
-        if(sessionLoading)return;weekendFlow.OpenNext();managedFocus=roster.playerSlot(0);managedCameraFocus=-1;managedPage=0;
+        if(sessionLoading)return;EndStudioShowcase();weekendFlow.OpenNext();managedFocus=roster.playerSlot(0);managedCameraFocus=-1;managedPage=0;
         if(sessionWorld&&sessionWorld.Ready){sessionWorld.SetDaylight(weekendFlow.Active.IsDaylight);ManagedSessionPage();return;}
         sessionLoading=true;cam.enabled=false;NewPage("LOADING "+WeekendFlow.Names[weekendFlow.Active.index],track.name);
         F1DarkCard(240,248,1120,340,true,F1CardDark);
@@ -308,7 +308,7 @@ public sealed partial class Pitwall : MonoBehaviour {
             HqButton("RETURN TO PREPARATION",560,446,480,76,WeekendPage,true,true,20);
             return;
         }
-        startingRace=true;cam.enabled=false;
+        startingRace=true;EndStudioShowcase();cam.enabled=false;
         NewPage("STARTING RACE",track.name);
         F1DarkCard(240,228,1120,380,true,F1CardDark);
         HqLine(244,232,1112,4,F1Red);
