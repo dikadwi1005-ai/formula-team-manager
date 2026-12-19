@@ -20,7 +20,7 @@ public sealed partial class Pitwall {
     }
     TowerRow[] raceTower,sessionTower;Text raceTowerFooter,sessionTowerFooter,raceTowerTitle,sessionTowerTitle;
     Text raceTowerLapText,sessionTowerLapText,raceTowerPageText,sessionTowerPageText;
-    Image raceTowerFrame,sessionTowerFrame;
+    Image raceTowerFrame,sessionTowerFrame,raceTowerLapBand,sessionTowerLapBand;
     Font timingItalic;TowerMetric towerMetric=TowerMetric.Interval;
     int hudFocusSeat=0,towerOffset=0;
 
@@ -56,7 +56,9 @@ public sealed partial class Pitwall {
         ChildIcon(parent,tw,th,"brand",14,7,54,24,White);
         ChildText(parent,tw,th,title=="RACE"?"RACE":title,78,2,tw-92,34,18,White,TextAnchor.MiddleRight,true);
 
-        // Row 2: LAP 1 / 70 (centered, h=28)
+        // Row 2: LAP 1 / 70 or Yellow SAFETY CAR / INCIDENT Band (h=28)
+        var lapBand=ChildBox(parent,tw,th,2,36,tw-4,28,new Color(.065f,.078f,.116f,.92f),false,false);
+        if(title=="RACE")raceTowerLapBand=lapBand;else sessionTowerLapBand=lapBand;
         var lapLbl=ChildText(parent,tw,th,title=="RACE"?"LAP 1 / 12":title,8,36,tw-16,28,17,White,TextAnchor.MiddleCenter,true);
         if(title=="RACE")raceTowerLapText=lapLbl;else sessionTowerLapText=lapLbl;
 
@@ -183,6 +185,7 @@ public sealed partial class Pitwall {
         if(raceTower==null||race==null||!raceTowerTitle)return;
         int curLap=Math.Min(race.laps,(int)race.leaderLap()+1);
         Color frameCol=new Color(.62f,.67f,.76f,.64f);
+        Color bandCol=new Color(.065f,.078f,.116f,.92f);
         if(raceTowerLapText){
             if(formation!=null){
                 raceTowerLapText.text="FORMATION  "+formation.CarsSettled+"/"+race.cars.Length;
@@ -194,12 +197,19 @@ public sealed partial class Pitwall {
             }else{
                 string ctrl=race.control.label().ToUpperInvariant();
                 bool isGreen=ctrl=="GREEN"||ctrl=="GREEN FLAG";
-                raceTowerLapText.text=isGreen?"LAP "+curLap+" / "+race.laps:"LAP "+curLap+"/"+race.laps+" · "+ctrl;
-                if(ctrl.Contains("RED")){raceTowerLapText.color=F1Red;frameCol=F1Red;}
-                else if(ctrl.Contains("YELLOW")||ctrl.Contains("SC")||ctrl.Contains("VSC")){raceTowerLapText.color=F1Amber;frameCol=F1Amber;}
-                else raceTowerLapText.color=White;
+                if(ctrl.Contains("RED")){
+                    raceTowerLapText.text="RED FLAG";raceTowerLapText.color=White;
+                    bandCol=F1Red;frameCol=F1Red;
+                }else if(ctrl.Contains("YELLOW")||ctrl.Contains("SC")||ctrl.Contains("VSC")||ctrl.Contains("SAFETY")){
+                    raceTowerLapText.text=ctrl.Contains("VSC")?"VIRTUAL SAFETY CAR":ctrl.Contains("SC")||ctrl.Contains("SAFETY")?"SAFETY CAR":"INCIDENT";
+                    raceTowerLapText.color=F1ActiveInk;bandCol=F1YellowFlag;frameCol=F1YellowFlag;
+                }else{
+                    raceTowerLapText.text=isGreen?"LAP "+curLap+" / "+race.laps:"LAP "+curLap+"/"+race.laps+" · "+ctrl;
+                    raceTowerLapText.color=White;
+                }
             }
         }
+        if(raceTowerLapBand)raceTowerLapBand.color=bandCol;
         if(raceTowerFrame)raceTowerFrame.color=frameCol;
         raceTowerTitle.text=BroadcastFeatures.Heading(towerMetric).ToUpperInvariant();
         int maxOff=Math.Max(0,race.order.Length-raceTower.Length);
@@ -213,19 +223,22 @@ public sealed partial class Pitwall {
             int id=race.order[i];var c=race.cars[id];
             string gap=BroadcastFeatures.RaceTiming(race,i,towerMetric,formation!=null);
             if(formation!=null)gap=formation.DriverStatus(i);
+            else if(c.retired)gap="Out";
+            else if(c.pit==3||c.pit==2||c.pit==4)gap="IN PIT";
             else if(towerMetric==TowerMetric.Interval&&i==0)gap="-";
             FillTower(row,i,id,gap,c.tyre,race.isPlayer(id),fastest==id,showTyre);
             if(formation==null){
-                if(c.pit==3||c.pit==2||c.pit==4){row.fast.text=c.pit==3?"PIT":c.pit==2?"IN":"OUT";row.fast.color=F1Amber;}
+                if(c.retired){row.gap.color=F1Sub;row.code.color=F1Sub;row.position.text="×";}
+                else if(c.pit==3||c.pit==2||c.pit==4){row.gap.color=F1Teal;row.fast.text="";}
                 else if(c.punctured){row.fast.text="PUNC";row.fast.color=F1Red;}
                 else if(c.finish>0&&race.complete){row.fast.text="FIN";row.fast.color=White;}
                 else if(c.blueFlag){row.fast.text="BLUE";row.fast.color=F1Cyan;}
                 else{row.fast.color=FastPurple;}
-                if(towerMetric==TowerMetric.Sector&&c.pit<2){
+                if(towerMetric==TowerMetric.Sector&&c.pit<2&&!c.retired){
                     int status=BroadcastFeatures.SectorStatus(race,c);
                     row.gap.color=status==3?FastPurple:status==2?F1Green:status==1?F1Amber:row.gap.color;
                 }
-                if(towerMetric==TowerMetric.GridDelta){int delta=c.gridPosition-i-1;row.gap.color=delta>0?F1Green:delta<0?F1Red:row.gap.color;}
+                if(towerMetric==TowerMetric.GridDelta&&!c.retired){int delta=c.gridPosition-i-1;row.gap.color=delta>0?F1Green:delta<0?F1Red:row.gap.color;}
             }
         }
     }

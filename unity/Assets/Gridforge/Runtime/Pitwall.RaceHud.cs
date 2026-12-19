@@ -903,13 +903,16 @@ public sealed partial class Pitwall {
     }
 
     void BuildRadio(){
-        var p=HudEdgeRect("TeamRadio",.5f,1f,0f,-12f,480,88);radioRoot=p.gameObject;
-        ChildBox(p,480,88,0,0,480,88,HudBorder,true,false);
-        ChildBox(p,480,88,1.5f,1.5f,477,85,HudCardBg,true,false);
-        ChildBox(p,480,88,5,10,5,68,F1Cyan,false,false);
-        radioHeader=ChildText(p,480,88,"TEAM RADIO",22,8,290,26,16,F1Cyan,TextAnchor.MiddleLeft,true);
-        ChildText(p,480,88,"▂▅▇▃▆▅▂",324,6,138,26,16,F1Cyan,TextAnchor.MiddleRight,true);
-        radioText=ChildText(p,480,88,"",22,36,440,46,18,White,TextAnchor.MiddleLeft,false);
+        var p=HudEdgeRect("TeamRadio",0f,0f,10f,242f,560,96);radioRoot=p.gameObject;
+        ChildBox(p,560,96,0,0,560,96,HudBorder,true,false);
+        ChildBox(p,560,96,1.5f,1.5f,557,93,HudCardBg,true,false);
+        ChildBox(p,560,96,10,10,76,76,F1CardSub,true,false);
+        ChildIcon(p,560,96,"radio",26,26,44,44,F1Teal);
+        ChildBox(p,560,96,10,82,76,4,F1Teal,false,false);
+        radioHeader=ChildText(p,560,96,"TEAM RADIO",98,10,330,28,17,White,TextAnchor.MiddleLeft,true);
+        ChildText(p,560,96,"▂▅▇▃▆▅▂",430,10,114,28,15,F1Sub,TextAnchor.MiddleRight,true);
+        ChildBox(p,560,96,98,40,446,1,F1Divider,false,false);
+        radioText=ChildText(p,560,96,"",98,46,446,42,17,new Color(.90f,.93f,.98f,1f),TextAnchor.MiddleLeft,false);
         radioText.horizontalOverflow=HorizontalWrapMode.Wrap;
         radioRoot.SetActive(false);
     }

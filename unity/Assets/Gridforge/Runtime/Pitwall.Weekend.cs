@@ -86,18 +86,10 @@ public sealed partial class Pitwall {
             ChildText(simBtn,152,52,"SIM "+WeekendFlow.Names[weekendFlow.Completed],0,0,152,52,16,White,TextAnchor.MiddleCenter,true);
         }
 
-        // Top-Right Signature Crimson Angled "Start Race" Banner (EXACT IMAGE 4!)
-        var startBanner=Block(screen,1096,0,504,78,new Color(.56f,.07f,.10f,.96f));
-        var sbBtn=startBanner.gameObject.AddComponent<Button>();sbBtn.targetGraphic=startBanner.GetComponent<Image>();
-        var sbCols=sbBtn.colors;sbCols.highlightedColor=new Color(1.16f,.20f,.20f,1f);sbCols.pressedColor=new Color(.75f,.05f,.08f,1f);sbBtn.colors=sbCols;
-        sbBtn.onClick.AddListener(()=>{if(weekendFlow.RaceReady)Qualifying();else OpenManagedSession();});
-        // Red angled stripes on right edge
-        PanelBox(screen,1504,0,28,78,F1Red);
-        PanelBox(screen,1544,0,22,78,new Color(.76f,.06f,.08f,1f));
-        HqIcon(screen,"brand",1120,20,44,34,F1Red);
-        string startTitle=weekendFlow.RaceReady?"Start Race":"Start "+WeekendFlow.Names[weekendFlow.Completed];
-        HqText(screen,startTitle,1180,8,310,36,24,White,TextAnchor.MiddleLeft,true);
-        HqText(screen,track.country.ToUpperInvariant()+" GRAND PRIX",1180,42,310,26,14,new Color(.96f,.76f,.76f,1f),TextAnchor.MiddleLeft,true);
+        // Top-Right Signature Crimson/Teal Angled Banner (EXACT IMAGE 4 & Batch 4 image_7!)
+        F1ActionRibbon(weekendFlow.RaceReady?"Start Race":"Go to "+WeekendFlow.Names[weekendFlow.Completed],track.country.ToUpperInvariant()+" GRAND PRIX",()=>{
+            if(weekendFlow.RaceReady)Qualifying();else ShowSessionOptionsScreen();
+        },weekendFlow.RaceReady,false);
 
         // ── COLUMN 1 (CAR 1) & COLUMN 2 (CAR 2) — EXACT 1:1 IMAGE 4 SIDE-BY-SIDE CARDS ──
         for(int d=0;d<2;d++){
@@ -489,6 +481,64 @@ public sealed partial class Pitwall {
         Btn(root,live?"CONFIRM & RETURN TO SESSION":"DONE  ·  BACK TO RACE PREPARATION",566,804,520,46,()=>{
             if(live){ResumeCurrent();RefreshManaged();}else WeekendPage();
         },false);
+    }
+
+    void ShowSessionOptionsScreen(){
+        ClearPauseOverlay();CloseMainMenu();EndGaragePreview();
+        if(fullBackdrop)fullBackdrop.SetActive(true);
+        if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
+        themedPage=true;EnsureTheme();
+        screen=Rect(safe,"SESSION OPTIONS",0,0,W,H);
+
+        // Dark F1M24 Geometric Session Options Backdrop (Exact Batch 4 image_11!)
+        Block(screen,-160,-40,W+320,H+80,new Color(.102f,.110f,.160f,1f)).GetComponent<Image>().raycastTarget=false;
+        var backBtn=Block(screen,24,20,52,52,F1CardRow);SkinRound(backBtn.GetComponent<Image>());
+        backBtn.gameObject.AddComponent<Button>().onClick.AddListener(WeekendPage);
+        ChildText(backBtn,52,52,"←",0,0,52,52,24,White,TextAnchor.MiddleCenter,true);
+
+        string sName=WeekendFlow.Names[Mathf.Clamp(weekendFlow.Completed,0,WeekendFlow.Names.Length-1)];
+        HqText(screen,"SESSION OPTIONS",300,56,1000,28,18,F1Sub,TextAnchor.MiddleCenter,true);
+        HqLine(720,88,160,3,F1Red);
+        HqText(screen,sName.ToUpperInvariant()+"  ·  "+track.country.ToUpperInvariant()+" GRAND PRIX",300,98,1000,48,34,White,TextAnchor.MiddleCenter,true);
+
+        // Left Giant Pure-White MANAGE SESSION Card (Exact Batch 4 image_11!)
+        var manageCard=Block(screen,272,226,536,348,F1ActiveWhite);SkinRound(manageCard.GetComponent<Image>());
+        manageCard.gameObject.AddComponent<Button>().onClick.AddListener(OpenManagedSession);
+        ChildIcon(manageCard.transform,536,348,"brand",218,88,100,66,F1ActiveInk);
+        ChildText(manageCard.transform,536,348,"MANAGE SESSION",24,186,488,52,32,F1ActiveInk,TextAnchor.MiddleCenter,true);
+        ChildText(manageCard.transform,536,348,"Manually direct your team during "+sName,24,244,488,30,16,new Color(.24f,.28f,.36f,1f),TextAnchor.MiddleCenter,false);
+
+        // Bottom-Left Dark SIMULATE SESSION Card
+        F1DarkCard(272,592,536,154,false,F1CardRow,SimulateSession);
+        HqText(screen,"↺",272,616,536,52,38,F1Sub,TextAnchor.MiddleCenter,true);
+        HqText(screen,"SIMULATE SESSION",272,676,536,42,24,White,TextAnchor.MiddleCenter,true);
+
+        // Right Panel: SIMULATE TO: Q QUALIFYING / R RACE (Exact Batch 4 image_11!)
+        F1DarkCard(846,226,482,520,false,new Color(.12f,.13f,.19f,.90f));
+        HqText(screen,"SIMULATE TO:",874,252,424,32,18,F1Sub,TextAnchor.MiddleRight,true);
+        bool beforeQuali=weekendFlow.Completed<3;
+        F1DarkCard(874,310,426,96,false,F1CardRow,()=>{
+            while(!weekendFlow.RaceReady&&weekendFlow.Completed<3){
+                var s=weekendFlow.OpenNext();s.EnableAutoManagement();
+                while(!s.Finished)s.AdvanceTick();
+                weekendFlow.CloseSession();
+            }
+            WeekendPage();
+        });
+        HqText(screen,"Q",900,326,56,64,40,beforeQuali?F1Teal:F1Sub,TextAnchor.MiddleCenter,true);
+        HqText(screen,beforeQuali?"QUALIFYING":"QUALIFYING READY",972,326,306,64,22,beforeQuali?White:F1Sub,TextAnchor.MiddleLeft,true);
+
+        F1DarkCard(874,424,426,96,false,F1CardRow,()=>{
+            while(!weekendFlow.RaceReady){
+                var s=weekendFlow.OpenNext();s.EnableAutoManagement();
+                while(!s.Finished)s.AdvanceTick();
+                weekendFlow.CloseSession();
+            }
+            WeekendPage();
+        });
+        HqText(screen,"R",900,440,56,64,40,F1Red,TextAnchor.MiddleCenter,true);
+        HqText(screen,"RACE",972,440,306,64,22,White,TextAnchor.MiddleLeft,true);
+        HqText(screen,"Fast-forwards remaining practice & qualifying runs with engineer auto-setup.",874,552,426,96,16,F1Sub,TextAnchor.UpperLeft,false);
     }
 
     void ShowEngineering(int seat,bool live)=>ShowCarSetupScreen(seat,live);
