@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 namespace Gridforge.UnityApp {
 public sealed partial class Pitwall {
-    const int TowerVisibleRows=15;
+    const int TowerVisibleRows=13;
     static readonly Color FastPurple=new Color(.74f,.30f,1f,1);
     static readonly Color F1Slate=new Color(.088f,.106f,.150f,.92f);
     static readonly Color F1SlateHi=new Color(.155f,.184f,.248f,.94f);
@@ -38,10 +38,10 @@ public sealed partial class Pitwall {
         int totalCars=Math.Min(BroadcastHudLayout.Rows,roster.carCount());
         int count=Math.Min(TowerVisibleRows,totalCars);
         towerOffset=0;
-        float tw=296f;
-        float topHdrH=98f;
-        float rowH=33f;
-        float pageBarH=totalCars>count?34f:0f;
+        float tw=316f;
+        float topHdrH=104f;
+        float rowH=36f;
+        float pageBarH=totalCars>count?38f:0f;
         float th=topHdrH+count*rowH+pageBarH+6f;
         var parent=HudEdgeRect("Full field timing",0f,1f,10f,-10f,tw,th);
         if(title=="RACE")raceTowerRoot=parent.gameObject;else sessionTowerRoot=parent.gameObject;
@@ -51,50 +51,50 @@ public sealed partial class Pitwall {
         if(title=="RACE")raceTowerFrame=frame;else sessionTowerFrame=frame;
         ChildBox(parent,tw,th,2,2,tw-4,th-4,F1Slate,true,false);
 
-        // Row 1: [Brand Logo]   RACE (h=34)
-        ChildBox(parent,tw,th,2,2,tw-4,34,new Color(.110f,.132f,.184f,.96f),false,false);
-        ChildIcon(parent,tw,th,"brand",14,7,54,24,White);
-        ChildText(parent,tw,th,title=="RACE"?"RACE":title,78,2,tw-92,34,18,White,TextAnchor.MiddleRight,true);
+        // Row 1: [Brand Logo]   RACE (h=36)
+        ChildBox(parent,tw,th,2,2,tw-4,36,new Color(.110f,.132f,.184f,.96f),false,false);
+        ChildIcon(parent,tw,th,"brand",14,6,58,25,White);
+        ChildText(parent,tw,th,title=="RACE"?"RACE":title,80,2,tw-94,36,20,White,TextAnchor.MiddleRight,true);
 
-        // Row 2: LAP 1 / 70 or Yellow SAFETY CAR / INCIDENT Band (h=28)
-        var lapBand=ChildBox(parent,tw,th,2,36,tw-4,28,new Color(.065f,.078f,.116f,.92f),false,false);
+        // Row 2: LAP 1 / 70 or Yellow SAFETY CAR / INCIDENT Band (h=30)
+        var lapBand=ChildBox(parent,tw,th,2,38,tw-4,30,new Color(.065f,.078f,.116f,.92f),false,false);
         if(title=="RACE")raceTowerLapBand=lapBand;else sessionTowerLapBand=lapBand;
-        var lapLbl=ChildText(parent,tw,th,title=="RACE"?"LAP 1 / 12":title,8,36,tw-16,28,17,White,TextAnchor.MiddleCenter,true);
+        var lapLbl=ChildText(parent,tw,th,title=="RACE"?"LAP 1 / 12":title,8,38,tw-16,30,19,White,TextAnchor.MiddleCenter,true);
         if(title=="RACE")raceTowerLapText=lapLbl;else sessionTowerLapText=lapLbl;
 
-        // Row 3: <   INTERVAL   > (h=34 with wide 44px mobile touch arrows!)
-        ChildBox(parent,tw,th,2,64,tw-4,34,F1SlateHi,false,false);
-        header=ChildText(parent,tw,th,title=="RACE"?"INTERVAL":"BEST LAP",46,64,tw-92,34,16,White,TextAnchor.MiddleCenter,true);
+        // Row 3: <   INTERVAL   > (h=36 with wide 46px mobile touch arrows!)
+        ChildBox(parent,tw,th,2,68,tw-4,36,F1SlateHi,false,false);
+        header=ChildText(parent,tw,th,title=="RACE"?"INTERVAL":"BEST LAP",48,68,tw-96,36,18,White,TextAnchor.MiddleCenter,true);
         if(title=="RACE"){
             int metricCount=Enum.GetValues(typeof(TowerMetric)).Length;
-            var prevBtn=ChildRect(parent,tw,th,2,64,44,34,"PrevMetric");
+            var prevBtn=ChildRect(parent,tw,th,2,68,46,36,"PrevMetric");
             prevBtn.gameObject.AddComponent<Image>().color=new Color(0,0,0,.001f);
             prevBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
                 towerMetric=(TowerMetric)(((int)towerMetric+metricCount-1)%metricCount);RefreshRaceTower();
             });
-            ChildText(prevBtn,44,34,"‹",0,0,44,34,22,White,TextAnchor.MiddleCenter,true);
+            ChildText(prevBtn,46,36,"‹",0,0,46,36,24,White,TextAnchor.MiddleCenter,true);
 
-            var nextBtn=ChildRect(parent,tw,th,tw-46,64,44,34,"NextMetric");
+            var nextBtn=ChildRect(parent,tw,th,tw-48,68,46,36,"NextMetric");
             nextBtn.gameObject.AddComponent<Image>().color=new Color(0,0,0,.001f);
             nextBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
                 towerMetric=(TowerMetric)(((int)towerMetric+1)%metricCount);RefreshRaceTower();
             });
-            ChildText(nextBtn,44,34,"›",0,0,44,34,22,White,TextAnchor.MiddleCenter,true);
+            ChildText(nextBtn,46,36,"›",0,0,46,36,24,White,TextAnchor.MiddleCenter,true);
 
-            var midBtn=ChildRect(parent,tw,th,46,64,tw-92,34,"MetricMenu");
+            var midBtn=ChildRect(parent,tw,th,48,68,tw-96,36,"MetricMenu");
             midBtn.gameObject.AddComponent<Image>().color=new Color(0,0,0,.001f);
             midBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
                 if(hudPopup&&hudPopup.name=="Timing metrics"){CloseHudPopup();return;}
-                float popW=264f,popH=metricCount*48f+16f;
-                var popup=HudPopupAnchored("Timing metrics",0f,1f,tw+18f,-64f,popW,popH);popup.name="Timing metrics";
+                float popW=276f,popH=metricCount*50f+16f;
+                var popup=HudPopupAnchored("Timing metrics",0f,1f,tw+18f,-68f,popW,popH);popup.name="Timing metrics";
                 foreach(TowerMetric metric in Enum.GetValues(typeof(TowerMetric))){
                     var chosen=metric;
-                    HudButtonChild(popup,popW-3,popH-3,BroadcastFeatures.Heading(chosen),10,8+(int)chosen*48,popW-23,42,()=>{towerMetric=chosen;CloseHudPopup();RefreshRaceTower();},chosen==towerMetric,17);
+                    HudButtonChild(popup,popW-3,popH-3,BroadcastFeatures.Heading(chosen),10,8+(int)chosen*50,popW-23,44,()=>{towerMetric=chosen;CloseHudPopup();RefreshRaceTower();},chosen==towerMetric,18);
                 }
             });
         }
 
-        // Driver rows: spacious 33px height, 17-18px bold font, 2-tone split matching F1M24 Images 1 & 2!
+        // Driver rows: spacious 36px height, 19-20px bold font, 2-tone split matching F1M24 Images 1 & 2!
         var rows=new TowerRow[count];
         float rw=tw-4;
         for(int i=0;i<count;i++){
@@ -104,21 +104,20 @@ public sealed partial class Pitwall {
             var hit=rt.gameObject.AddComponent<Button>();hit.targetGraphic=bg;hit.onClick.AddListener(()=>focus(towerOffset+slot));
 
             // Right-half frosted translucent gap strip
-            var gapBg=ChildBox(rt,rw,rowH,136,0,rw-136,rowH,F1TowerGapTint,false,false);
-            var tBar=ChildBox(rt,rw,rowH,38,5,4,rowH-10,White,false,false);
-            // Crisp clean team emblem (NO overlapping text on top of the emblem!)
-            var mark=ChildRect(rt,rw,rowH,46,6,24,21,"Team identity").gameObject.AddComponent<TimingTeamMark>();mark.raycastTarget=false;
+            var gapBg=ChildBox(rt,rw,rowH,146,0,rw-146,rowH,F1TowerGapTint,false,false);
+            var tBar=ChildBox(rt,rw,rowH,40,5,5,rowH-10,White,false,false);
+            var mark=ChildRect(rt,rw,rowH,50,6.5f,26,23,"Team identity").gameObject.AddComponent<TimingTeamMark>();mark.raycastTarget=false;
 
-            // Crisp square 24x24 circular Pirelli Tyre Ring — shown ONLY in TYRE AGE metric mode!
-            var tRingRt=ChildRect(rt,rw,rowH,rw-30,4.5f,24,24,"TyreRing");
+            // Crisp square 26x26 circular Pirelli Tyre Ring — shown ONLY in TYRE AGE metric mode!
+            var tRingRt=ChildRect(rt,rw,rowH,rw-32,5f,26,26,"TyreRing");
             var tRing=tRingRt.gameObject.AddComponent<Image>();
             tRing.sprite=f1TyreRingSprite;tRing.color=White;tRing.raycastTarget=false;
 
-            var posLbl=ChildText(rt,rw,rowH,"",2,0,36,rowH,17,White,TextAnchor.MiddleCenter,true);
-            var codeLbl=ChildText(rt,rw,rowH,"",76,0,58,rowH,18,White,TextAnchor.MiddleLeft,true);
-            var fastLbl=ChildText(rt,rw,rowH,"",140,0,44,rowH,13,FastPurple,TextAnchor.MiddleLeft,true);
-            var gapLbl=ChildText(rt,rw,rowH,"",140,0,rw-148,rowH,17,White,TextAnchor.MiddleRight,true);
-            var tyreLbl=ChildText(tRingRt,24,24,"",0,0,24,24,13,White,TextAnchor.MiddleCenter,true);
+            var posLbl=ChildText(rt,rw,rowH,"",2,0,38,rowH,19,White,TextAnchor.MiddleCenter,true);
+            var codeLbl=ChildText(rt,rw,rowH,"",82,0,62,rowH,20,White,TextAnchor.MiddleLeft,true);
+            var fastLbl=ChildText(rt,rw,rowH,"",150,0,46,rowH,15,FastPurple,TextAnchor.MiddleLeft,true);
+            var gapLbl=ChildText(rt,rw,rowH,"",150,0,rw-158,rowH,19,White,TextAnchor.MiddleRight,true);
+            var tyreLbl=ChildText(tRingRt,26,26,"",0,0,26,26,15,White,TextAnchor.MiddleCenter,true);
 
             rows[i]=new TowerRow{
                 root=rt.gameObject,background=bg,gapBg=gapBg,teamBar=tBar,mark=mark,tyreRing=tRing,
@@ -135,7 +134,7 @@ public sealed partial class Pitwall {
                 towerOffset=towerOffset==0?maxOff:0;
                 if(title=="RACE")RefreshRaceTower();else if(weekendFlow?.Active!=null)RefreshSessionTower(weekendFlow.Active);
             });
-            var pgLbl=ChildText(pBar.transform,rw,pageBarH-2,"P1–P15   ·   TAP FOR P10–P24 ▾",6,0,rw-12,pageBarH-2,14,F1Cyan,TextAnchor.MiddleCenter,true);
+            var pgLbl=ChildText(pBar.transform,rw,pageBarH-2,"P1–P13   ·   TAP FOR P12–P24 ▾",6,0,rw-12,pageBarH-2,16,F1Cyan,TextAnchor.MiddleCenter,true);
             if(title=="RACE")raceTowerPageText=pgLbl;else sessionTowerPageText=pgLbl;
         }
         footer=null;return rows;

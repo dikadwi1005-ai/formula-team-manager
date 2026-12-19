@@ -54,9 +54,9 @@ public sealed partial class Pitwall {
         if(ctStep==4||ctStep==5){
             var photo=Resources.Load<Texture2D>("Gridforge/title-team-069");
             if(photo){
-                var pr=Rect(screen,"BrandingStage",520,-40,W-360,H+80).gameObject.AddComponent<RawImage>();
-                pr.texture=photo;pr.color=Color.white;pr.raycastTarget=false;CoverCrop(pr,W-360,H+80);
-                var blend=Rect(screen,"BrandingLeftFade",-160,-40,940,H+80).gameObject.AddComponent<Image>();
+                var pr=Rect(screen,"BrandingStage",480,-120,W+540,H+240).gameObject.AddComponent<RawImage>();
+                pr.texture=photo;pr.color=Color.white;pr.raycastTarget=false;CoverCrop(pr,W+540,H+240);
+                var blend=Rect(screen,"BrandingLeftFade",-500,-120,1320,H+240).gameObject.AddComponent<Image>();
                 blend.sprite=f1GradLeftSprite;blend.color=new Color(.086f,.094f,.145f,.99f);blend.raycastTarget=false;
             }
         }
@@ -68,16 +68,16 @@ public sealed partial class Pitwall {
         },true);
 
         // Top-Center 6-Step Icon Stepper (Exact Batch 1 image_3..10!)
-        float sx0=606f;
+        float sx0=574f;
         for(int i=0;i<6;i++){
             int idx=i;bool act=i==ctStep,done=i<ctStep;
-            float sx=sx0+i*64f;
-            if(i<5)MenuLine(sx+50,39,14,2,done?F1RibbonCyan:F1CardBorder);
-            var box=Block(screen,sx,16,50,48,act?F1ActiveWhite:F1CardDark);SkinRound(box.GetComponent<Image>());
+            float sx=sx0+i*68f;
+            if(i<5)MenuLine(sx+54,40,14,2,done?F1RibbonCyan:F1CardBorder);
+            var box=Block(screen,sx,15,54,52,act?F1ActiveWhite:F1CardDark);SkinRound(box.GetComponent<Image>());
             box.gameObject.AddComponent<Button>().onClick.AddListener(()=>{ctStep=idx;ctConfirmModal=false;RenderCreateTeamWizard();});
-            MenuIcon(box,CtStepIcons[i],12,11,26,26,act?F1ActiveInk:done?F1RibbonCyan:F1Sub);
+            MenuIcon(box,CtStepIcons[i],13,12,28,28,act?F1ActiveInk:done?F1RibbonCyan:F1Sub);
             if(done){
-                ChildText(box,50,48,"✓",30,0,18,18,13,F1RibbonCyan,TextAnchor.MiddleCenter,true);
+                ChildText(box,54,52,"✓",32,0,20,20,15,F1RibbonCyan,TextAnchor.MiddleCenter,true);
             }
         }
 
@@ -97,8 +97,8 @@ public sealed partial class Pitwall {
         else RenderCtStepPrincipal();
 
         if(!string.IsNullOrEmpty(ctError)){
-            F1DarkCard(28,808,960,54,false,new Color(.42f,.08f,.12f,.95f));
-            HqText(screen,ctError,46,808,924,54,17,White,TextAnchor.MiddleLeft,true);
+            F1DarkCard(28,808,960,56,false,new Color(.42f,.08f,.12f,.95f));
+            HqText(screen,ctError,46,808,924,56,19,White,TextAnchor.MiddleLeft,true);
         }
 
         // Centered "START NEW GAME" Confirmation Modal (Exact Batch 1 image_11!)
@@ -106,29 +106,28 @@ public sealed partial class Pitwall {
     }
 
     void CtSectionTitle(string icon,string title,string subtitle,float x=42f,float y=114f){
-        MenuIcon(screen,icon,x,y,42,42,F1Sub);
-        HqText(screen,title,x+56,y-2,560,42,30,White,TextAnchor.MiddleLeft,true);
-        MenuLine(x+56,y+44,240,3,F1Red);
-        HqText(screen,subtitle,x,y+56,640,28,16,F1Sub,TextAnchor.MiddleLeft,false);
+        MenuIcon(screen,icon,x,y,44,44,F1Sub);
+        HqText(screen,title,x+58,y-2,580,44,32,White,TextAnchor.MiddleLeft,true);
+        MenuLine(x+58,y+46,250,3,F1Red);
+        HqText(screen,subtitle,x,y+58,700,30,18,F1Sub,TextAnchor.MiddleLeft,false);
     }
 
     void CtDotStepper(float x,float y,float w,string icon,string label,string valueText,int current,int max,Action<int> onChange){
-        F1DarkCard(x,y,w,76,false,F1CardDark);
-        MenuIcon(screen,icon,x+18,y+20,34,34,F1Sub);
-        HqText(screen,label,x+68,y+10,280,56,22,White,TextAnchor.MiddleLeft,true);
+        F1DarkCard(x,y,w,78,false,F1CardDark);
+        MenuIcon(screen,icon,x+18,y+21,36,36,F1Sub);
+        HqText(screen,label,x+68,y+10,280,58,23,White,TextAnchor.MiddleLeft,true);
         if(!string.IsNullOrEmpty(valueText))
-            HqText(screen,valueText,x+280,y+10,160,56,20,F1RibbonCyan,TextAnchor.MiddleRight,true);
-        var dec=Block(screen,x+w-230,y+16,42,44,F1CardRow);SkinRound(dec.GetComponent<Image>());
+            HqText(screen,valueText,x+280,y+10,160,58,21,F1RibbonCyan,TextAnchor.MiddleRight,true);
+        var dec=Block(screen,x+w-236,y+16,46,46,F1CardRow);SkinRound(dec.GetComponent<Image>());
         dec.gameObject.AddComponent<Button>().onClick.AddListener(()=>onChange(Mathf.Clamp(current-1,0,max-1)));
-        ChildText(dec,42,44,"‹",0,0,42,44,24,White,TextAnchor.MiddleCenter,true);
+        ChildText(dec,46,46,"‹",0,0,46,46,26,White,TextAnchor.MiddleCenter,true);
         for(int d=0;d<max;d++){
-            float sqW=12f/Mathf.Max(1f,safeAspectScale);
-            var dot=Rect(screen,"StepDot"+d,x+w-176+d*24f,y+32,sqW,12).gameObject.AddComponent<Image>();
+            var dot=Rect(screen,"StepDot"+d,x+w-178+d*24f,y+32,14,14).gameObject.AddComponent<Image>();
             dot.sprite=f1DotSprite;dot.color=d<=current?White:F1CardBorder;dot.raycastTarget=false;
         }
-        var inc=Block(screen,x+w-54,y+16,42,44,F1CardRow);SkinRound(inc.GetComponent<Image>());
+        var inc=Block(screen,x+w-56,y+16,46,46,F1CardRow);SkinRound(inc.GetComponent<Image>());
         inc.gameObject.AddComponent<Button>().onClick.AddListener(()=>onChange(Mathf.Clamp(current+1,0,max-1)));
-        ChildText(inc,42,44,"›",0,0,42,44,24,White,TextAnchor.MiddleCenter,true);
+        ChildText(inc,46,46,"›",0,0,46,46,26,White,TextAnchor.MiddleCenter,true);
     }
 
     void RenderCtStepProfile(){
@@ -329,7 +328,7 @@ public sealed partial class Pitwall {
     }
 
     void RenderCtConfirmModal(){
-        var dim=Block(screen,-160,-40,W+320,H+80,new Color(.04f,.05f,.09f,.84f));
+        var dim=Block(screen,-500,-120,W+1000,H+240,new Color(.04f,.05f,.09f,.84f));
         F1DarkCard(360,156,880,572,false,new Color(.11f,.12f,.17f,.98f));
         HqText(screen,"START NEW GAME",380,206,840,46,32,White,TextAnchor.MiddleCenter,true);
         HqText(screen,(ctPrincipalFirst+" "+ctPrincipalLast).ToUpperInvariant(),380,256,840,30,18,F1Sub,TextAnchor.MiddleCenter,true);

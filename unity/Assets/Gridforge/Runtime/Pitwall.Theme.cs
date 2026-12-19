@@ -6,9 +6,9 @@ namespace Gridforge.UnityApp {
 public sealed partial class Pitwall {
     bool themedPage;
     Sprite panelSprite,f1CardSprite,f1ChamferSprite,f1PillSprite,f1TyreRingSprite,f1GradTopSprite,f1GradLeftSprite,f1RoundedSprite,f1DotSprite;
-    Sprite f1LightGridSprite,f1CyanGridSprite,f1MenuSplitSprite,f1DonutSprite;
+    Sprite f1LightGridSprite,f1CyanGridSprite,f1MenuSplitSprite,f1DarkGridSprite,f1DonutSprite;
     Texture2D panelTexture,f1CardTex,f1ChamferTex,f1PillTex,f1TyreRingTex,f1GradTopTex,f1GradLeftTex,f1RoundedTex,f1DotTex;
-    Texture2D f1LightGridTex,f1CyanGridTex,f1MenuSplitTex,f1DonutTex;
+    Texture2D f1LightGridTex,f1CyanGridTex,f1MenuSplitTex,f1DarkGridTex,f1DonutTex;
     GaragePreview garagePreview;
 
     // ── AUTHENTIC F1 MANAGER 24 DESIGN TOKENS (Matched 1:1 to 70 reference screenshots) ──
@@ -157,18 +157,17 @@ public sealed partial class Pitwall {
         f1GradLeftTex.SetPixels(hpx);f1GradLeftTex.Apply(false,true);
         f1GradLeftSprite=Sprite.Create(f1GradLeftTex,new UnityEngine.Rect(0,0,64,4),new Vector2(.5f,.5f),100);
 
-        // 6. Signature F1M24 Light Architectural Silver-Grid Backdrop (HQ / Settings / Board / Calendar / Circuits)
-        const int gw=256,gh=144;
+        // 6. Signature F1M24 Light Architectural Silver-Grid Backdrop (384x168 matches 2600x1140 full-bleed -> 1:1 square cells!)
+        const int gw=384,gh=168;
         f1LightGridTex=new Texture2D(gw,gh,TextureFormat.RGBA32,false){name="F1M24 Light Grid",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
         var lpx=new Color[gw*gh];
         for(int y=0;y<gh;y++)for(int x=0;x<gw;x++){
             float fx=x/(float)(gw-1),fy=y/(float)(gh-1);
             float baseL=Mathf.Lerp(.89f,.76f,fy)+Mathf.Lerp(.04f,-.04f,fx);
-            bool major=(x%32==0)||(y%32==0);
-            bool minor=(x%8==0&&y%8==0);
+            bool major=(x%24==0)||(y%24==0);
+            bool minor=(x%6==0&&y%6==0);
             float line=major?-.055f:minor?-.025f:0f;
-            // Subtle architectural diagonal F1 swoosh on right side
-            float diag=Mathf.Abs((fx*1.4f+fy*.9f)-1.55f)<.08f?0.035f:0f;
+            float diag=Mathf.Abs((fx*1.4f+fy*.9f)-1.55f)<.07f?0.035f:0f;
             float r=Mathf.Clamp01(baseL+line+diag-.01f);
             float g=Mathf.Clamp01(baseL+line+diag);
             float b=Mathf.Clamp01(baseL+line+diag+.025f);
@@ -182,7 +181,7 @@ public sealed partial class Pitwall {
         var cpx=new Color[gw*gh];
         for(int y=0;y<gh;y++)for(int x=0;x<gw;x++){
             float fx=x/(float)(gw-1),fy=y/(float)(gh-1);
-            float mix=Mathf.Pow(Mathf.Clamp01((fx-.18f)/.82f),1.35f);
+            float mix=Mathf.Pow(Mathf.Clamp01((fx-.22f)/.72f),1.35f);
             Color dark=new Color(.086f,.094f,.145f,1f);
             Color cyan=new Color(.055f,.475f,.545f,1f);
             Color c=Color.Lerp(dark,cyan,mix*(.82f+.18f*(1f-fy)));
@@ -197,16 +196,30 @@ public sealed partial class Pitwall {
         var mpx=new Color[gw*gh];
         for(int y=0;y<gh;y++)for(int x=0;x<gw;x++){
             float fx=x/(float)(gw-1),fy=y/(float)(gh-1);
-            float t=Mathf.Clamp01((fx-.18f)/.30f);
+            float t=Mathf.Clamp01((fx-.29f)/.21f);
             t=t*t*(3f-2f*t);
             float sil=Mathf.Lerp(.82f,.68f,fy);
-            if(x%28==0||y%28==0)sil-=.04f;
+            if(x%24==0||y%24==0)sil-=.04f;
             Color leftCol=new Color(sil-.01f,sil,sil+.015f,1f);
             Color rightCol=new Color(.018f,.020f,.028f,1f);
             mpx[y*gw+x]=Color.Lerp(leftCol,rightCol,t);
         }
         f1MenuSplitTex.SetPixels(mpx);f1MenuSplitTex.Apply(false,true);
         f1MenuSplitSprite=Sprite.Create(f1MenuSplitTex,new UnityEngine.Rect(0,0,gw,gh),new Vector2(.5f,.5f),100);
+
+        // 9. Signature F1M24 Dark Slate Architectural Backdrop (Session Options — Exact Batch 4 image_11.png!)
+        f1DarkGridTex=new Texture2D(gw,gh,TextureFormat.RGBA32,false){name="F1M24 Dark Grid",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
+        var dgx=new Color[gw*gh];
+        for(int y=0;y<gh;y++)for(int x=0;x<gw;x++){
+            float fx=x/(float)(gw-1),fy=y/(float)(gh-1);
+            bool cornerBand=(fx*1.1f+fy*.7f<.55f)||(fx*1.1f+fy*.7f>1.32f);
+            float baseR=cornerBand?.092f:.118f,baseG=cornerBand?.098f:.126f,baseB=cornerBand?.142f:.178f;
+            bool dot=cornerBand&&(x%6==0&&y%6==0);
+            if(dot){baseR+=.028f;baseG+=.030f;baseB+=.040f;}
+            dgx[y*gw+x]=new Color(baseR,baseG,baseB,1f);
+        }
+        f1DarkGridTex.SetPixels(dgx);f1DarkGridTex.Apply(false,true);
+        f1DarkGridSprite=Sprite.Create(f1DarkGridTex,new UnityEngine.Rect(0,0,gw,gh),new Vector2(.5f,.5f),100);
     }
 
     void Skin(Image image){
@@ -291,23 +304,46 @@ public sealed partial class Pitwall {
     // ── AUTHENTIC F1 MANAGER 24 SHARED BACKDROPS & UI PRIMITIVES ──
     void F1LightBackdrop(bool showStudioRight=false){
         if(!f1LightGridSprite)EnsureTheme();
-        var bg=Rect(screen,"F1M24 Light Architectural Grid",-160,-40,W+320,H+80).gameObject.AddComponent<Image>();
+        var bg=Rect(screen,"F1M24 Light Architectural Grid",-500,-120,W+1000,H+240).gameObject.AddComponent<Image>();
         bg.sprite=f1LightGridSprite;bg.color=Color.white;bg.raycastTarget=false;
         if(showStudioRight){
             var photo=Resources.Load<Texture2D>("Gridforge/title-garage-069");
             if(photo){
-                var pr=Rect(screen,"HQ Studio Right",480,-40,W-320,H+80).gameObject.AddComponent<RawImage>();
-                pr.texture=photo;pr.color=new Color(.82f,.86f,.92f,.52f);pr.raycastTarget=false;
-                CoverCrop(pr,W-320,H+80);
+                var pr=Rect(screen,"HQ Studio Right",460,-120,W+540,H+240).gameObject.AddComponent<RawImage>();
+                pr.texture=photo;pr.color=new Color(.84f,.88f,.94f,.60f);pr.raycastTarget=false;
+                CoverCrop(pr,W+540,H+240);
             }
-            var fade=Rect(screen,"Left Architectural Blend",360,-40,640,H+80).gameObject.AddComponent<Image>();
+            var fade=Rect(screen,"Left Architectural Blend",320,-120,660,H+240).gameObject.AddComponent<Image>();
             fade.sprite=f1GradLeftSprite;fade.color=new Color(.84f,.86f,.89f,.98f);fade.raycastTarget=false;
+        }
+    }
+    void F1StudioBackdrop(bool topFrostedBar=true){
+        if(!f1LightGridSprite)EnsureTheme();
+        var photo=Resources.Load<Texture2D>("Gridforge/title-garage-069");
+        if(photo){
+            var pr=Rect(screen,"F1M24 Full Studio Photo",-500,-120,W+1000,H+240).gameObject.AddComponent<RawImage>();
+            pr.texture=photo;pr.color=new Color(.90f,.93f,.98f,1f);pr.raycastTarget=false;
+            CoverCrop(pr,W+1000,H+240);
+        }else{
+            var bg=Rect(screen,"F1M24 Studio Fallback",-500,-120,W+1000,H+240).gameObject.AddComponent<Image>();
+            bg.sprite=f1LightGridSprite;bg.color=Color.white;bg.raycastTarget=false;
+        }
+        var wash=Rect(screen,"Studio Subtle Wash",-500,-120,W+1000,H+240).gameObject.AddComponent<Image>();
+        wash.color=new Color(.08f,.10f,.15f,.18f);wash.raycastTarget=false;
+        if(topFrostedBar){
+            var topBar=Rect(screen,"Top Frosted Band",-500,-120,W+1000,206).gameObject.AddComponent<Image>();
+            topBar.color=new Color(.86f,.88f,.92f,.86f);topBar.raycastTarget=false;
         }
     }
     void F1CyanBackdrop(){
         if(!f1CyanGridSprite)EnsureTheme();
-        var bg=Rect(screen,"F1M24 Cyan Blueprint Grid",-160,-40,W+320,H+80).gameObject.AddComponent<Image>();
+        var bg=Rect(screen,"F1M24 Cyan Blueprint Grid",-500,-120,W+1000,H+240).gameObject.AddComponent<Image>();
         bg.sprite=f1CyanGridSprite;bg.color=Color.white;bg.raycastTarget=false;
+    }
+    void F1DarkGridBackdrop(){
+        if(!f1DarkGridSprite)EnsureTheme();
+        var bg=Rect(screen,"F1M24 Dark Architectural Grid",-500,-120,W+1000,H+240).gameObject.AddComponent<Image>();
+        bg.sprite=f1DarkGridSprite;bg.color=Color.white;bg.raycastTarget=false;
     }
     RectTransform F1DarkCard(float x,float y,float w,float h,bool whiteHighlight=false,Color? customFill=null,Action onClick=null){
         if(!f1RoundedSprite)EnsureTheme();
@@ -325,34 +361,34 @@ public sealed partial class Pitwall {
         return outer;
     }
     void F1LightHeader(string title,string subTitle=null,Action backAction=null,bool darkMode=false){
-        float tx=28f;
+        float tx=26f;
         if(backAction!=null){
-            var back=Block(screen,24,18,50,50,F1CardDark);SkinRound(back.GetComponent<Image>());
+            var back=Block(screen,24,14,56,56,F1CardDark);SkinRound(back.GetComponent<Image>());
             var b=back.gameObject.AddComponent<Button>();b.targetGraphic=back.GetComponent<Image>();
             b.onClick.AddListener(()=>backAction());
-            ChildText(back,50,50,"←",0,0,50,50,24,White,TextAnchor.MiddleCenter,true);
-            tx=86f;
+            ChildText(back,56,56,"←",0,0,56,56,28,White,TextAnchor.MiddleCenter,true);
+            tx=92f;
         }
-        HqText(screen,"//",tx,18,34,50,28,F1Red,TextAnchor.MiddleLeft,true);
-        HqText(screen,title.ToUpperInvariant(),tx+34,18,620,50,26,darkMode?White:F1LightInk,TextAnchor.MiddleLeft,true);
+        HqText(screen,"//",tx,14,38,56,32,F1Red,TextAnchor.MiddleLeft,true);
+        HqText(screen,title.ToUpperInvariant(),tx+38,14,620,56,30,darkMode?White:F1LightInk,TextAnchor.MiddleLeft,true);
         if(!string.IsNullOrEmpty(subTitle)){
-            float titleW=Mathf.Min(420f,title.Length*17f+48f);
-            HqText(screen,"/  "+subTitle.ToUpperInvariant(),tx+34+titleW,20,380,46,20,darkMode?F1Sub:new Color(.34f,.38f,.46f,1f),TextAnchor.MiddleLeft,true);
+            float titleW=Mathf.Min(430f,title.Length*19f+44f);
+            HqText(screen,"/  "+subTitle.ToUpperInvariant(),tx+38+titleW,16,420,52,21,darkMode?F1Sub:new Color(.30f,.34f,.42f,1f),TextAnchor.MiddleLeft,true);
         }
     }
     void F1ActionRibbon(string title,string subtitle,Action onClick,bool crimson=false,bool blocked=false){
-        float rw=430f,rh=76f;
+        float rw=460f,rh=84f;
         var r=HudEdgeRect("F1ActionRibbon",1f,1f,0f,0f,rw,rh);
         Color bg=blocked?new Color(.24f,.26f,.32f,.94f):(crimson?F1RibbonCrimson:F1RibbonTeal);
         Color accent=blocked?F1Sub:(crimson?F1Red:F1RibbonCyan);
         var im=ChildBox(r,rw,rh,0,0,rw,rh,bg,false,onClick!=null&&!blocked);
         ChildBox(r,rw,rh,0,rh-4,rw,4,accent,false,false);
-        ChildBox(r,rw,rh,rw-56,0,20,rh,new Color(accent.r,accent.g,accent.b,.34f),false,false);
-        ChildBox(r,rw,rh,rw-26,0,14,rh,new Color(accent.r,accent.g,accent.b,.52f),false,false);
-        ChildText(r,rw,rh,blocked?"⊘":(crimson?"»":"»"),18,0,46,rh,32,accent,TextAnchor.MiddleCenter,true);
-        ChildText(r,rw,rh,title,70,8,rw-110,34,23,blocked?F1Sub:White,TextAnchor.MiddleLeft,true);
+        ChildBox(r,rw,rh,rw-60,0,22,rh,new Color(accent.r,accent.g,accent.b,.34f),false,false);
+        ChildBox(r,rw,rh,rw-28,0,15,rh,new Color(accent.r,accent.g,accent.b,.52f),false,false);
+        ChildText(r,rw,rh,blocked?"⊘":"»",18,0,48,rh,36,accent,TextAnchor.MiddleCenter,true);
+        ChildText(r,rw,rh,title,72,10,rw-116,36,26,blocked?F1Sub:White,TextAnchor.MiddleLeft,true);
         if(!string.IsNullOrEmpty(subtitle))
-            ChildText(r,rw,rh,subtitle,70,40,rw-110,26,14,blocked?F1Sub:new Color(.82f,.88f,.94f,.92f),TextAnchor.MiddleLeft,false);
+            ChildText(r,rw,rh,subtitle,72,46,rw-116,28,16,blocked?F1Sub:new Color(.84f,.90f,.96f,.94f),TextAnchor.MiddleLeft,false);
         if(onClick!=null&&!blocked){
             var btn=im.gameObject.AddComponent<Button>();btn.targetGraphic=im;
             var cols=btn.colors;cols.highlightedColor=new Color(1.16f,1.20f,1.24f,1f);cols.pressedColor=new Color(.78f,.82f,.86f,1f);btn.colors=cols;
@@ -363,19 +399,18 @@ public sealed partial class Pitwall {
         float cx=x;
         for(int i=0;i<labels.Length;i++){
             int idx=i;bool act=i==activeIdx;
-            float tw=Mathf.Max(118f,labels[i].Length*12.5f+38f);
-            var tab=Block(screen,cx,y,tw,42,act?F1ActiveWhite:F1CardDark);
+            float tw=Mathf.Max(136f,labels[i].Length*13.8f+44f);
+            var tab=Block(screen,cx,y,tw,48,act?F1ActiveWhite:F1CardDark);
             SkinRound(tab.GetComponent<Image>());
             var btn=tab.gameObject.AddComponent<Button>();btn.targetGraphic=tab.GetComponent<Image>();
             btn.onClick.AddListener(()=>onSelect(idx));
-            ChildText(tab,tw,42,labels[i],0,0,tw,42,16,act?F1ActiveInk:White,TextAnchor.MiddleCenter,true);
-            cx+=tw+8f;
+            ChildText(tab,tw,48,labels[i],0,0,tw,48,18,act?F1ActiveInk:White,TextAnchor.MiddleCenter,true);
+            cx+=tw+10f;
         }
     }
-    void F1DonutWidget(Transform parent,float x,float y,float size,Color primary,string centerText,Color? centerCol=null,int fontSize=20){
+    void F1DonutWidget(Transform parent,float x,float y,float size,Color primary,string centerText,Color? centerCol=null,int fontSize=24){
         if(!f1DonutSprite)EnsureTheme();
-        float sqW=size/Mathf.Max(1f,safeAspectScale);
-        var rt=Rect(parent,"F1Donut",x+(size-sqW)*.5f,y,sqW,size);
+        var rt=Rect(parent,"F1Donut",x,y,size,size);
         var bg=rt.gameObject.AddComponent<Image>();bg.sprite=f1DonutSprite;bg.color=new Color(.24f,.27f,.35f,.85f);bg.raycastTarget=false;
         var fgRt=Rect(rt,"F1DonutFill",0,0,W,H);
         var fg=fgRt.gameObject.AddComponent<Image>();fg.sprite=f1DonutSprite;fg.color=primary;fg.raycastTarget=false;
@@ -386,9 +421,9 @@ public sealed partial class Pitwall {
     void ThemedBackdrop(){
         if(!f1GradLeftSprite)EnsureTheme();
         var photo=Resources.Load<Texture2D>("Gridforge/title-garage-069");
-        if(photo){var rt=Rect(screen,"Cinematic glass backdrop",-160,-40,W+320,H+80);var r=rt.gameObject.AddComponent<RawImage>();r.texture=photo;r.color=new Color(.26f,.31f,.42f,1);r.raycastTarget=false;CoverCrop(r,W+320,H+80);}
-        var shade=Rect(screen,"Dark overlay",-160,-40,W+320,H+80).gameObject.AddComponent<Image>();shade.color=new Color(.026f,.035f,.056f,.74f);shade.raycastTarget=false;
-        var vig=Rect(screen,"Left vignette",-160,-40,1160,H+80).gameObject.AddComponent<Image>();vig.sprite=f1GradLeftSprite;vig.color=new Color(.020f,.028f,.046f,.72f);vig.raycastTarget=false;
+        if(photo){var rt=Rect(screen,"Cinematic glass backdrop",-500,-120,W+1000,H+240);var r=rt.gameObject.AddComponent<RawImage>();r.texture=photo;r.color=new Color(.26f,.31f,.42f,1);r.raycastTarget=false;CoverCrop(r,W+1000,H+240);}
+        var shade=Rect(screen,"Dark overlay",-500,-120,W+1000,H+240).gameObject.AddComponent<Image>();shade.color=new Color(.026f,.035f,.056f,.74f);shade.raycastTarget=false;
+        var vig=Rect(screen,"Left vignette",-500,-120,1500,H+240).gameObject.AddComponent<Image>();vig.sprite=f1GradLeftSprite;vig.color=new Color(.020f,.028f,.046f,.72f);vig.raycastTarget=false;
     }
     void AttachGaragePreview(){
         if(!garagePreview){garagePreview=new GameObject("Two stationary setup bay cameras").AddComponent<GaragePreview>();garagePreview.Build(roster,weekend);}

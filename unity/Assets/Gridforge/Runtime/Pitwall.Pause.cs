@@ -40,7 +40,7 @@ public sealed partial class Pitwall {
         var dim=Block(fullRoot,0,0,W,H,new Color(.035f,.042f,.068f,.88f));
         pauseOverlay=dim.gameObject;dim.SetAsLastSibling();
         var p=new GameObject("ModalFrame",typeof(RectTransform)).GetComponent<RectTransform>();
-        p.SetParent(dim,false);p.anchorMin=safe.anchorMin;p.anchorMax=safe.anchorMax;p.offsetMin=p.offsetMax=Vector2.zero;
+        p.SetParent(dim,false);p.anchorMin=safe.anchorMin;p.anchorMax=safe.anchorMax;p.pivot=safe.pivot;p.sizeDelta=safe.sizeDelta;p.anchoredPosition=safe.anchoredPosition;
         var border=Block(p,140,56,1320,788,F1ActiveWhite);SkinRound(border.GetComponent<Image>());border.GetComponent<Image>().raycastTarget=false;
         var card=Block(p,142.5f,58.5f,1315,783,F1CardDark);SkinRound(card.GetComponent<Image>());card.GetComponent<Image>().raycastTarget=false;
         Block(p,146,60,1308,4,F1Red).GetComponent<Image>().raycastTarget=false;
