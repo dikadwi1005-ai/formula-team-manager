@@ -66,7 +66,7 @@ public sealed partial class Pitwall {
             weekend.drivers[weekendSeat].compound[0],0,true,false,false);
 
         // ── TOP BAR: [←] // RACE PREPARATION + Session Stepper + Signature Action Ribbon ──
-        F1LightHeader(weekendFlow.RaceReady?"RACE PREPARATION":"WEEKEND PREP",null,()=>{if(notStarted)HQ();else PauseQuit();},false);
+        F1LightHeader(weekendFlow.RaceReady?"RACE PREPARATION":"WEEKEND PREP",null,()=>{if(notStarted){if(careerRace)HQ();else Venues();}else PauseQuit();},false);
 
         // Compact Session Stepper in top-center (FP1 FP2 FP3 Q1 Q2 Q3 — non-overlapping!)
         for(int s=0;s<WeekendFlow.Names.Length;s++){

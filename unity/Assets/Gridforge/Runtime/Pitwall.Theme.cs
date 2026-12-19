@@ -407,13 +407,14 @@ public sealed partial class Pitwall {
         return outer;
     }
     void F1LightHeader(string title,string subTitle=null,Action backAction=null,bool darkMode=false){
-        float tx=26f;
+        float edgeL=24f-sideExtra;
+        float tx=edgeL+2f;
         if(backAction!=null){
-            var back=Block(screen,24,14,56,56,F1CardDark);SkinRound(back.GetComponent<Image>());
+            var back=Block(screen,edgeL,14,56,56,F1CardDark);SkinRound(back.GetComponent<Image>());
             var b=back.gameObject.AddComponent<Button>();b.targetGraphic=back.GetComponent<Image>();
             b.onClick.AddListener(()=>backAction());
             ChildText(back,56,56,"←",0,0,56,56,28,White,TextAnchor.MiddleCenter,true);
-            tx=92f;
+            tx=edgeL+68f;
         }
         HqText(screen,"//",tx,14,38,56,32,F1Red,TextAnchor.MiddleLeft,true);
         HqText(screen,title.ToUpperInvariant(),tx+38,14,620,56,30,darkMode?White:F1LightInk,TextAnchor.MiddleLeft,true);
@@ -424,7 +425,7 @@ public sealed partial class Pitwall {
     }
     void F1ActionRibbon(string title,string subtitle,Action onClick,bool crimson=false,bool blocked=false){
         float rw=460f,rh=84f;
-        var r=HudEdgeRect("F1ActionRibbon",1f,1f,0f,0f,rw,rh);
+        var r=HudEdgeRect("F1ActionRibbon",1f,1f,sideExtra,0f,rw,rh);
         Color bg=blocked?new Color(.24f,.26f,.32f,.94f):(crimson?F1RibbonCrimson:F1RibbonTeal);
         Color accent=blocked?F1Sub:(crimson?F1Red:F1RibbonCyan);
         var im=ChildBox(r,rw,rh,0,0,rw,rh,bg,false,onClick!=null&&!blocked);

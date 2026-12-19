@@ -13,7 +13,7 @@ public sealed partial class Pitwall : MonoBehaviour {
     const float W=1600,H=900;
     RosterData rosterData;GridTuning tuning;CalendarData calendar;SeasonRoster standard,roster;TeamIdentity custom;
     Career career;Track track;Weekend weekend;RaceWorld sessionWorld;SessionPresentation sessionPresentation;bool sessionLoading;int managedPage,managedFocus,managedCameraFocus=-1;Text managedCamera;WeekendFlow weekendFlow;RaceSim race;FormationLap formation;RaceWorld world;Camera cam;RectTransform fullRoot,safe,hudSafe,screen;GameObject fullBackdrop;UnityEngine.Rect lastSafeArea;Font font;float introTime=-1f;
-    int venue,team=3,lapMode=0,speed=1,page,quality=1;bool rain=true,careerRace,saveLocked,recorded,profilerVisible=false,startingRace;float accum,hudTime,lastFrame,safeAspectScale=1f;string status="";
+    int venue,team=3,lapMode=0,speed=1,page,quality=1;bool rain=true,careerRace,saveLocked,recorded,profilerVisible=false,startingRace;float accum,hudTime,lastFrame,safeAspectScale=1f,sideExtra=0f;string status="";
     Text sessionText,weatherText,radioText,profileText,cameraText;Text[] timing,driverRead;Image[] timingColor;
     Text managedClock;Text[] managedRows,managedTimes,managedLaps,managedStates,managedDrivers,managedTyre,managedProgram,managedPace;Button[] managedRelease,managedBox,managedTyreBtn,managedProgramBtn,managedPaceBtn,managedSetupBtn;Button managedContinue;Button[] managedSpeedButtons;SessionTrackGraphic managedMap;
     int managedSpeed=1;float managedAccum,managedRefresh;Text formationText,lightsText;Image[] startLight;float lightTime=-1,lightRelease=6.2f;GameObject lightOverlay;
@@ -38,7 +38,9 @@ public sealed partial class Pitwall : MonoBehaviour {
         safeAspectScale=1f;
         previousWidth=Screen.width;previousHeight=Screen.height;lastSafeArea=a;
         var scaler=fullRoot.GetComponentInParent<CanvasScaler>();
-        if(scaler)scaler.scaleFactor=Mathf.Max(.1f,Mathf.Min(sw/W,sh/H));
+        float scale=Mathf.Max(.1f,Mathf.Min(sw/W,sh/H));
+        if(scaler)scaler.scaleFactor=scale;
+        sideExtra=Mathf.Max(0f,(sw/scale-W)*.5f);
         foreach(var glass in safe.GetComponentsInChildren<MenuGlassGraphic>(true))glass.SetVerticesDirty();
     }
     RectTransform Rect(Transform parent,string name,float x,float y,float w,float h){var rt=new GameObject(name,typeof(RectTransform)).GetComponent<RectTransform>();rt.SetParent(parent,false);rt.anchorMin=new Vector2(x/W,1-(y+h)/H);rt.anchorMax=new Vector2((x+w)/W,1-y/H);rt.offsetMin=rt.offsetMax=Vector2.zero;return rt;}
@@ -514,9 +516,9 @@ public sealed partial class Pitwall : MonoBehaviour {
         screen=Rect(safe,"FINAL CLASSIFICATION",0,0,W,H);
         F1LightBackdrop(false);
         F1LightHeader("FINAL CLASSIFICATION",track.country.ToUpperInvariant()+" GP",null,false);
-        F1ActionRibbon(onlineRaceActive?"Online League":"Continue",onlineRaceActive?"Return to Online Paddock":"Return to Team HQ",()=>{
+        F1ActionRibbon(onlineRaceActive?"Online League":careerRace?"Continue":"Race Replay",onlineRaceActive?"Return to Online Paddock":careerRace?"Return to Team HQ":"Choose Another Circuit",()=>{
             EndWorld();
-            if(onlineRaceActive)OpenOnlineLeague();else HQ();
+            if(onlineRaceActive)OpenOnlineLeague();else if(careerRace)HQ();else Venues();
         },false,false);
 
         F1DarkCard(24,96,1552,690,false,F1CardDark);
@@ -534,8 +536,10 @@ public sealed partial class Pitwall : MonoBehaviour {
             F1DarkCard(24,802,916,70,false,F1CardDark);
             HqText(screen,string.IsNullOrEmpty(onlineVerifyBanner)?"Submitting 24-car classification to Cloud Run Anti-Cheat...":onlineVerifyBanner,44,802,876,70,18,F1Teal,TextAnchor.MiddleLeft,true);
             HqButton("RETURN TO ONLINE LEAGUE  ›",960,802,616,70,()=>{EndWorld();OpenOnlineLeague();},true,true,19);
-        }else{
+        }else if(careerRace){
             HqButton("RETURN TO HQ  ›",960,802,616,70,()=>{EndWorld();HQ();},true,true,19);
+        }else{
+            HqButton("BACK TO RACE REPLAY  ›",960,802,616,70,()=>{EndWorld();Venues();},true,true,19);
         }
     }
     void EndWorld(){checkpointEnabled=false;DestroySessionWorld();race=null;formation=null;lightTime=-1;introTime=-1;if(world){world.FreezePresentation();world.gameObject.SetActive(false);Destroy(world.gameObject);}world=null;cam.enabled=false;}

@@ -22,7 +22,8 @@ public sealed partial class Pitwall {
 
     bool standingsConstructors;
     int hqInboxSelected,hqCalPage,hqCircuitSel,hqCarFocus,hqCarsSubMode,hqDesignPart,hqDriverFocus=-1,hqDriverDetailTab;
-    int hqFacTab,hqFacSel,hqBoardTab,hqFinanceTab,hqTargetIdx=1;
+    int hqFacTab,hqFacSel,hqBoardTab,hqFinanceTab,hqCarDevTab,hqMentalityTab,hqTargetIdx=1;
+    int[] hqSpareParts=new int[4];
     bool hqInboxRead;
 
     Text HqText(Transform parent,string value,float x,float y,float w,float h,int size,Color color,TextAnchor align=TextAnchor.MiddleLeft,bool bold=false,bool italic=false){
@@ -126,8 +127,8 @@ public sealed partial class Pitwall {
             },false,false);
         }
 
-        // ── BOTTOM-LEFT F1 MANAGER 24 FLOATING ICON DOCK (Chunky Mobile 956x70 — Exact Batch 1 image_12..15!) ──
-        var dock=HudEdgeRect("HqBottomDock",0f,0f,18f,8f,956f,70f);
+        // ── BOTTOM-LEFT F1 MANAGER 24 FLOATING ICON DOCK (Chunky Mobile 956x70 — Pinned to actual left edge!) ──
+        var dock=HudEdgeRect("HqBottomDock",0f,0f,18f-sideExtra,8f,956f,70f);
         ChildBox(dock,956,70,0,0,956,70,F1CardDark,true,false);
         ChildBox(dock,956,70,0,0,956,2,F1CardBorder,false,false);
 
@@ -165,8 +166,8 @@ public sealed partial class Pitwall {
         menuBox.gameObject.AddComponent<Button>().onClick.AddListener(MainMenu);
         ChildText(dock,956,70,"⌂",884,6,62,58,28,F1Sub,TextAnchor.MiddleCenter,true);
 
-        // ── BOTTOM-RIGHT DARK STATUS STRIP (Chunky Mobile 546x60 — Exact Batch 1 image_12!) ──
-        var stRt=HudEdgeRect("HqStatusStrip",1f,0f,-18f,10f,546f,60f);
+        // ── BOTTOM-RIGHT DARK STATUS STRIP (Chunky Mobile 546x60 — Pinned to actual right edge!) ──
+        var stRt=HudEdgeRect("HqStatusStrip",1f,0f,sideExtra-18f,10f,546f,60f);
         ChildBox(stRt,546,60,0,0,546,60,new Color(.11f,.12f,.17f,.95f),true,false);
         ChildText(stRt,546,60,"2026",14,0,64,60,20,F1Sub,TextAnchor.MiddleLeft,true);
         ChildBox(stRt,546,60,82,18,10,24,F1Red,false,false);
@@ -584,13 +585,13 @@ public sealed partial class Pitwall {
         HqText(screen,"|·|   Car Analysis & Specs",46,336,460,50,18,White,TextAnchor.MiddleLeft,true);
 
         // Large CAR PARTS DEVELOPMENT Blueprint Card (Exact Batch 2 image_1!)
-        F1DarkCard(24,404,572,226,false,new Color(.10f,.12f,.18f,.96f),()=>{hqCarsSubMode=1;RenderHqDevelopment();});
+        F1DarkCard(24,404,572,226,false,new Color(.10f,.12f,.18f,.96f),()=>{hqCarDevTab=0;hqCarsSubMode=1;RenderHqDevelopment();});
         HqIcon(screen,"car",196,432,228,136,new Color(.42f,.52f,.72f,.45f));
         HqIcon(screen,"wrench",44,574,30,30,F1Sub);
         HqText(screen,"CAR PARTS DEVELOPMENT",86,570,380,38,21,White,TextAnchor.MiddleLeft,true);
         HqText(screen,career.job==-1?"OPEN SLOT ›":"ACTIVE: "+Career.PARTS[career.job].ToUpperInvariant()+" ›",380,570,198,38,17,F1Purple,TextAnchor.MiddleRight,true);
 
-        F1DarkCard(24,648,572,54,false,F1CardDark,()=>{hqCarsSubMode=1;RenderHqDevelopment();});
+        F1DarkCard(24,648,572,54,false,F1CardDark,()=>{hqCarDevTab=1;hqCarsSubMode=1;RenderHqDevelopment();});
         HqText(screen,"Warehouse  ·  Fitted Parts: "+string.Join(" / ",career.parts.Select((p,idx)=>Career.PARTS[idx].Substring(0,2).ToUpperInvariant()+" S"+p)),44,648,532,54,18,White,TextAnchor.MiddleLeft,true);
 
         F1DarkCard(24,714,572,54,false,F1CardDark,()=>{creatorReturn=Development;OpenCreateTeamWizard();ctStep=4;RenderCreateTeamWizard();});
@@ -638,10 +639,62 @@ public sealed partial class Pitwall {
 
     void RenderHqCarDevelopmentQueue(){
         OpenHqShell("CARS","CARS / CAR PARTS DEVELOPMENT",true,()=>{hqCarsSubMode=0;RenderHqDevelopment();});
-        // Sub-tabs: DESIGN AND RESEARCH (active white) | MANUFACTURE
-        F1SubTabBar(new[]{"DESIGN AND RESEARCH","MANUFACTURE"},0,24,92,_=>{});
+        hqCarDevTab=Mathf.Clamp(hqCarDevTab,0,1);
+        hqDesignPart=Mathf.Clamp(hqDesignPart,0,Career.PARTS.Length-1);
+        if(hqSpareParts==null||hqSpareParts.Length<Career.PARTS.Length)hqSpareParts=new int[Career.PARTS.Length];
+        // Sub-tabs: DESIGN AND RESEARCH | MANUFACTURE
+        F1SubTabBar(new[]{"DESIGN AND RESEARCH","MANUFACTURE"},hqCarDevTab,24,92,idx=>{hqCarDevTab=idx;RenderHqCarDevelopmentQueue();});
 
-        // Left Queue + 6-Part Design Selector (Exact Batch 3 image_6 & image_10!)
+        if(hqCarDevTab==1){
+            // ── MANUFACTURE & WAREHOUSE STOCK TAB ──
+            F1DarkCard(24,152,780,658,true,F1CardDark);
+            HqText(screen,"//",44,168,30,34,22,F1Red,TextAnchor.MiddleLeft,true);
+            HqText(screen,"WAREHOUSE & MANUFACTURED PARTS",76,168,480,34,21,White,TextAnchor.MiddleLeft,true);
+            HqText(screen,"Factory Lv."+career.facilities[2],580,170,204,30,18,F1Teal,TextAnchor.MiddleRight,true);
+
+            for(int p=0;p<Career.PARTS.Length;p++){
+                int idx=p;bool sel=p==hqDesignPart;
+                int stock=2+hqSpareParts[p];
+                int cond=Mathf.Clamp(94+career.parts[p],90,100);
+                float ry=224f+p*126f;
+                var row=Block(screen,44,ry,740,112,sel?F1ActiveWhite:F1CardRow);SkinRound(row.GetComponent<Image>());
+                row.gameObject.AddComponent<Button>().onClick.AddListener(()=>{hqDesignPart=idx;RenderHqCarDevelopmentQueue();});
+                ChildIcon(row.transform,740,112,"wrench",18,36,36,36,sel?F1ActiveInk:F1Teal);
+                ChildText(row.transform,740,112,Career.PARTS[p].ToUpperInvariant()+"  ·  SPEC "+career.parts[p],68,14,420,32,20,sel?F1ActiveInk:White,TextAnchor.MiddleLeft,true);
+                ChildText(row.transform,740,112,"Car 1 & Car 2 Fitted  ·  Condition "+cond+"%",68,50,420,26,17,sel?new Color(.24f,.28f,.36f,1f):F1Sub,TextAnchor.MiddleLeft,false);
+                ChildText(row.transform,740,112,"SPARE STOCK: "+stock+" UNITS",68,78,420,24,16,sel?F1Red:F1Teal,TextAnchor.MiddleLeft,true);
+                ChildText(row.transform,740,112,stock>=4?"WELL STOCKED":"PRODUCE ›",540,36,182,38,18,sel?F1ActiveInk:(stock>=4?F1Green:F1Purple),TextAnchor.MiddleRight,true);
+            }
+
+            int spM=hqDesignPart;
+            double mfgCost=0.5;
+            bool canMfg=career.balance>=mfgCost&&career.spent+mfgCost<=95.0&&hqSpareParts[spM]<6;
+            F1DarkCard(828,152,748,658,false,F1CardDark);
+            HqText(screen,"//  MANUFACTURE "+Career.PARTS[spM].ToUpperInvariant(),856,174,690,36,24,White,TextAnchor.MiddleLeft,true);
+            HqLine(856,218,692,1,F1Divider);
+            HqText(screen,"PRODUCTION ORDER",856,236,400,26,18,F1Sub,TextAnchor.MiddleLeft,true);
+            HqText(screen,"Specification",856,274,300,32,18,F1Sub);HqText(screen,"Spec "+career.parts[spM]+" (Latest)",1220,274,324,32,19,White,TextAnchor.MiddleRight,true);
+            HqText(screen,"Fitted on Cars",856,316,300,32,18,F1Sub);HqText(screen,"Car 1 & Car 2 (2 / 2)",1220,316,324,32,19,F1Teal,TextAnchor.MiddleRight,true);
+            HqText(screen,"Warehouse Spares",856,358,300,32,18,F1Sub);HqText(screen,(2+hqSpareParts[spM])+" Units Ready",1220,358,324,32,19,White,TextAnchor.MiddleRight,true);
+            HqText(screen,"Unit Production Cost",856,400,300,32,18,F1Sub);HqText(screen,"$"+mfgCost.ToString("0.0")+"M",1220,400,324,32,20,F1Purple,TextAnchor.MiddleRight,true);
+            HqText(screen,"Turnaround Speed",856,442,300,32,18,F1Sub);HqText(screen,"Emergency Instant · Factory Lv."+career.facilities[2],1130,442,414,32,18,F1Green,TextAnchor.MiddleRight,true);
+            HqLine(856,492,692,1,F1Divider);
+            HqText(screen,"Keeping fresh spare parts in the warehouse prevents emergency race-weekend penalties and boosts driver confidence (+2% Team Morale per fresh batch).",856,512,692,110,17,F1Sub,TextAnchor.UpperLeft,false);
+
+            var mfgBtn=Block(screen,856,698,692,76,canMfg?F1Purple:F1CardRow);SkinRound(mfgBtn.GetComponent<Image>());
+            var mb=mfgBtn.gameObject.AddComponent<Button>();mb.targetGraphic=mfgBtn.GetComponent<Image>();mb.interactable=canMfg;
+            mb.onClick.AddListener(()=>{
+                if(career.balance>=mfgCost&&career.spent+mfgCost<=95.0&&hqSpareParts[spM]<6){
+                    career.balance-=mfgCost;career.spent+=mfgCost;hqSpareParts[spM]++;
+                    career.morale[0]=Mathf.Min(100,career.morale[0]+2);career.morale[1]=Mathf.Min(100,career.morale[1]+2);
+                    Save();RenderHqCarDevelopmentQueue();
+                }
+            });
+            ChildText(mfgBtn,692,76,hqSpareParts[spM]>=6?"WAREHOUSE AT FULL CAPACITY":canMfg?"✓   MANUFACTURE SPARE UNIT   ($0.5M)":"INSUFFICIENT FUNDS / COST CAP",0,0,692,76,20,canMfg?White:F1Sub,TextAnchor.MiddleCenter,true);
+            return;
+        }
+
+        // Left Queue + 4-Part Design Selector (Exact Batch 3 image_6 & image_10!)
         F1DarkCard(24,152,780,658,true,F1CardDark);
         HqText(screen,"//",44,168,30,34,22,F1Red,TextAnchor.MiddleLeft,true);
         HqText(screen,"CHOOSE A CAR PART TO DESIGN",76,168,520,34,21,White,TextAnchor.MiddleLeft,true);
@@ -656,7 +709,6 @@ public sealed partial class Pitwall {
         }
 
         // 4 Real Upgradable Core Parts (Front Wing, Rear Wing, Floor, Cooling) styled exactly like Batch 3 image_6!
-        hqDesignPart=Mathf.Clamp(hqDesignPart,0,Career.PARTS.Length-1);
         for(int p=0;p<Career.PARTS.Length;p++){
             int idx=p;bool sel=p==hqDesignPart;
             float ry=(career.job!=-1?300f:224f)+p*88f;
@@ -824,11 +876,74 @@ public sealed partial class Pitwall {
     }
 
     void RenderHqMentalityHub(){
-        OpenHqShell("DRIVERS","MENTALITY HUB",true,HQ);
+        OpenHqShell("DRIVERS","MENTALITY HUB",true,()=>{hqDriverFocus=-1;RenderHqDrivers();});
         int avgMor=(career.morale[0]+career.morale[1])/2;
         var selected=roster.sourceTeam(team);
+        hqMentalityTab=Mathf.Clamp(hqMentalityTab,0,1);
 
-        F1SubTabBar(new[]{"OVERVIEW","FULL REPORT"},0,24,92,_=>{});
+        F1SubTabBar(new[]{"OVERVIEW","FULL REPORT"},hqMentalityTab,24,92,idx=>{hqMentalityTab=idx;RenderHqMentalityHub();});
+
+        if(hqMentalityTab==1){
+            // ── MENTALITY HUB: FULL REPORT (Complete Personnel Roster Breakdown!) ──
+            F1DarkCard(24,152,996,658,true,F1CardDark);
+            HqText(screen,"//",46,170,30,34,22,F1Red,TextAnchor.MiddleLeft,true);
+            HqText(screen,"TEAM PERSONNEL MENTALITY REPORT",78,170,560,34,21,White,TextAnchor.MiddleLeft,true);
+            HqText(screen,"AVG: "+avgMor+"% ("+MoraleLabel(avgMor)+")",680,172,316,30,18,MoraleColor(avgMor),TextAnchor.MiddleRight,true);
+            HqLine(46,214,952,1,F1Divider);
+
+            int[] staffMor={
+                career.morale[0],
+                career.morale[1],
+                Mathf.Clamp(career.morale[0]+4,48,98),
+                Mathf.Clamp(career.morale[1]+3,48,98),
+                Mathf.Clamp(64+career.facilities[0]*6,52,96),
+                Mathf.Clamp(62+career.facilities[1]*6,52,96),
+                Mathf.Clamp(66+career.facilities[2]*5,52,96)
+            };
+            string[] staffRole={"CAR 1 DRIVER","CAR 2 DRIVER","RACE ENGINEER 1","RACE ENGINEER 2","TECHNICAL CHIEF","HEAD OF AERO","SPORTING DIRECTOR"};
+            string[] staffName={selected.drivers[0].name,""+selected.drivers[1].name,"Amaury Lardon","Alex Chan","Henrik Lindholm","Elena Rossi","Marcus Vance"};
+            string[] staffNote={
+                career.morale[0]>=70?"Confident in car pace":"Wants aero upgrade",
+                career.morale[1]>=70?"Happy with pit wall":"Seeking setup balance",
+                "High driver affinity",
+                "Strong tyre feedback",
+                career.job==-1?"Awaiting new R&D project":"Leading active spec R&D",
+                "Wind tunnel Lv."+career.facilities[1]+" active",
+                "Pit crew Lv."+career.facilities[2]+" ready"
+            };
+
+            for(int i=0;i<staffRole.Length;i++){
+                float ry=228f+i*80f;
+                var r=Block(screen,44,ry,956,70,i<2?F1CardRow:F1CardSub);SkinRound(r.GetComponent<Image>());r.GetComponent<Image>().raycastTarget=false;
+                ChildBox(r.transform,956,70,0,10,5,50,MoraleColor(staffMor[i]),false,false);
+                ChildText(r.transform,956,70,staffRole[i],18,10,200,22,15,F1Sub,TextAnchor.MiddleLeft,true);
+                ChildText(r.transform,956,70,staffName[i].ToUpperInvariant(),18,34,280,28,18,White,TextAnchor.MiddleLeft,true);
+                ChildText(r.transform,956,70,staffNote[i],310,18,290,34,16,F1Sub,TextAnchor.MiddleLeft,false);
+                // Progress bar + Morale badge
+                ChildBox(r.transform,956,70,616,30,172,10,F1CardDark,true,false);
+                ChildBox(r.transform,956,70,616,30,172f*(staffMor[i]/100f),10,MoraleColor(staffMor[i]),true,false);
+                ChildText(r.transform,956,70,staffMor[i]+"% · "+MoraleLabel(staffMor[i]),798,16,144,38,16,MoraleColor(staffMor[i]),TextAnchor.MiddleRight,true);
+            }
+
+            // Right Summary & Action Panel
+            F1DarkCard(1046,152,530,658,false,F1CardDark);
+            F1DonutWidget(screen,1208,186,204,MoraleColor(avgMor),avgMor+"%",White,34);
+            HqText(screen,"OVERALL TEAM COHESION",1072,406,478,30,20,White,TextAnchor.MiddleCenter,true);
+            HqText(screen,MoraleLabel(avgMor)+" Across 7 Key Roles",1072,438,478,26,17,MoraleColor(avgMor),TextAnchor.MiddleCenter,true);
+            HqLine(1072,482,478,1,F1Divider);
+            HqText(screen,"Top Strength",1072,500,220,30,17,F1Sub);
+            HqText(screen,"Driver-Engineer Affinity",1292,500,258,30,17,F1Teal,TextAnchor.MiddleRight,true);
+            HqText(screen,"Primary Risk",1072,542,220,30,17,F1Sub);
+            HqText(screen,career.job==-1?"Idle Car Development":"Cost Cap Discipline",1292,542,258,30,17,F1Amber,TextAnchor.MiddleRight,true);
+            HqText(screen,"Morale Bonus Effect",1072,584,220,30,17,F1Sub);
+            HqText(screen,"+"+Mathf.Max(0,(avgMor-60)/8)+"% Practice Confidence",1292,584,258,30,17,F1Green,TextAnchor.MiddleRight,true);
+
+            HqButton("BOOST ALL TEAM MORALE  ($0.8M)",1072,724,478,60,()=>{
+                if(career.balance>=0.8){career.balance-=0.8;career.morale[0]=Mathf.Min(100,career.morale[0]+10);career.morale[1]=Mathf.Min(100,career.morale[1]+10);Save();RenderHqMentalityHub();}
+            },career.balance>=0.8,career.balance>=0.8,17);
+            return;
+        }
+
         F1DarkCard(24,152,556,658,true,F1CardDark);
         F1DonutWidget(screen,192,186,220,MoraleColor(avgMor),avgMor+"%",White,34);
         HqText(screen,"MENTALITY SUMMARY",44,418,516,28,18,White,TextAnchor.MiddleCenter,true);
@@ -871,50 +986,82 @@ public sealed partial class Pitwall {
     }
 
     // ════════════════════════════════════════════════════════════════════════════════
-    //  7. // FACILITIES MANAGEMENT (Exact Batch 3 image_15 & Batch 4 image_1!)
+    //  7. // FACILITIES MANAGEMENT (Distinct CAR DEVELOPMENT | STAFF | OPERATIONS!)
     // ════════════════════════════════════════════════════════════════════════════════
     void RenderHqPersonnel(){
         OpenHqShell("FACILITIES","FACILITIES MANAGEMENT",true);
         string[] fTabs={"CAR DEVELOPMENT","STAFF","OPERATIONS"};
         hqFacTab=Mathf.Clamp(hqFacTab,0,2);
-        F1SubTabBar(fTabs,hqFacTab,24,92,idx=>{hqFacTab=idx;RenderHqPersonnel();});
+        F1SubTabBar(fTabs,hqFacTab,24,92,idx=>{hqFacTab=idx;hqFacSel=0;RenderHqPersonnel();});
 
-        // 2x3 Grid of Facility Cards (mapped cleanly to our 4 Career.FACILITIES + 2 operational wings!)
-        string[] allNames={"Design Centre","Wind Tunnel","Factory & Pit Crew","Race Simulator","Weather Centre","Board Room"};
-        string[] allDescs={
-            "Increases car part development speed and unlocks extra engineering slots.",
-            "Improves aerodynamic testing accuracy and cornering performance gains.",
-            "Reduces pit-stop times and speeds up part manufacturing turnaround.",
-            "Accelerates driver setup familiarity and confidence gain in practice.",
-            "Improves rainfall forecast accuracy for race-day tyre strategy.",
-            "Raises Board confidence gain and team attractiveness for top drivers."
+        string[][] tabNames={
+            new[]{"Design Centre","Wind Tunnel","CFD Simulator","Chassis & Aero Rig"},
+            new[]{"Race Simulator","Team Hub","Pit Crew Gym","Scouting Centre"},
+            new[]{"Factory & Warehouse","Weather Centre","Board Room","Hospitality Centre"}
         };
-        hqFacSel=Mathf.Clamp(hqFacSel,0,allNames.Length-1);
+        string[][] tabDescs={
+            new[]{
+                "Increases car part development speed and unlocks stronger spec gains every upgrade.",
+                "Improves aerodynamic testing accuracy for high-speed and medium-speed cornering.",
+                "Boosts computational fluid dynamics correlation for floor and wing efficiency.",
+                "Strengthens mechanical grip, suspension response, and tyre wear management."
+            },
+            new[]{
+                "Accelerates driver setup familiarity and boosts confidence during practice sessions.",
+                "Improves overall personnel morale, cohesion, and weekly training retention.",
+                "Speeds up race-day pit stops and lowers pit crew fatigue across the 24-round calendar.",
+                "Expands talent network and improves driver development potential season over season."
+            },
+            new[]{
+                "Speeds up spare car part manufacturing turnaround and expands warehouse stock.",
+                "Improves rainfall forecast accuracy for wet-dry crossover pit strategy calls.",
+                "Raises Board confidence gain and protects long-term constructor expectations.",
+                "Boosts sponsor attractiveness, hospitality revenue, and team prestige rating."
+            }
+        };
+        int[][] tabCore={
+            new[]{0,1,1,0},
+            new[]{2,2,3,3},
+            new[]{0,1,2,3}
+        };
+        string[][] tabBonusLbl={
+            new[]{"Design Pace Bonus","Aero Downforce Bonus","CFD Efficiency Bonus","Chassis Balance Bonus"},
+            new[]{"Setup Confidence Gain","Staff Morale Retention","Pit Stop Speed Gain","Driver Growth Rate"},
+            new[]{"Manufacture Speed","Forecast Accuracy","Board Confidence Gain","Sponsor Attractiveness"}
+        };
 
-        for(int f=0;f<allNames.Length;f++){
+        var curNames=tabNames[hqFacTab];
+        var curDescs=tabDescs[hqFacTab];
+        var curCores=tabCore[hqFacTab];
+        var curBonuses=tabBonusLbl[hqFacTab];
+        hqFacSel=Mathf.Clamp(hqFacSel,0,curNames.Length-1);
+
+        // 2x2 Grid of Distinct Category Facilities
+        for(int f=0;f<curNames.Length;f++){
             int idx=f;bool sel=f==hqFacSel;
-            int coreIdx=Mathf.Min(f,career.facilities.Length-1);
+            int coreIdx=Mathf.Clamp(curCores[f],0,career.facilities.Length-1);
             int lvl=career.facilities[coreIdx];
-            float fx=24+(f%2)*352f,fy=156+(f/2)*172f;
-            var card=Block(screen,fx,fy,336,154,sel?F1ActiveWhite:F1CardDark);SkinRound(card.GetComponent<Image>());
+            float fx=24+(f%2)*352f,fy=156+(f/2)*228f;
+            var card=Block(screen,fx,fy,336,210,sel?F1ActiveWhite:F1CardDark);SkinRound(card.GetComponent<Image>());
             if(!sel){
-                var ol=Block(screen,fx-1.5f,fy-1.5f,339,157,F1CardBorder);SkinRound(ol.GetComponent<Image>());ol.GetComponent<Image>().raycastTarget=false;
+                var ol=Block(screen,fx-1.5f,fy-1.5f,339,213,F1CardBorder);SkinRound(ol.GetComponent<Image>());ol.GetComponent<Image>().raycastTarget=false;
                 card.SetAsLastSibling();
             }
             card.gameObject.AddComponent<Button>().onClick.AddListener(()=>{hqFacSel=idx;RenderHqPersonnel();});
-            ChildText(card.transform,336,154,allNames[f],16,38,304,38,22,sel?F1ActiveInk:White,TextAnchor.MiddleCenter,true);
+            ChildText(card.transform,336,210,fTabs[hqFacTab],16,18,304,22,13,sel?F1Red:F1Teal,TextAnchor.MiddleCenter,true);
+            ChildText(card.transform,336,210,curNames[f],16,56,304,42,23,sel?F1ActiveInk:White,TextAnchor.MiddleCenter,true);
             for(int s=0;s<5;s++){
-                ChildBox(card.transform,336,154,96+s*30,92,24,8,s<lvl?(sel?F1ActiveInk:White):new Color(.42f,.46f,.56f,.55f),true,false);
+                ChildBox(card.transform,336,210,96+s*30,118,24,10,s<lvl?(sel?F1ActiveInk:White):new Color(.42f,.46f,.56f,.55f),true,false);
             }
-            ChildText(card.transform,336,154,"Level "+lvl+" / 5",16,112,304,26,17,sel?new Color(.24f,.28f,.36f,1f):F1Sub,TextAnchor.MiddleCenter,true);
+            ChildText(card.transform,336,210,"Level "+lvl+" / 5  ·  +"+(lvl*12)+"%",16,144,304,28,17,sel?new Color(.24f,.28f,.36f,1f):F1Sub,TextAnchor.MiddleCenter,true);
         }
 
         // Bottom Left Description Box
-        HqText(screen,allNames[hqFacSel].ToUpperInvariant(),24,696,688,26,18,F1LightInk,TextAnchor.MiddleLeft,true);
-        HqText(screen,allDescs[hqFacSel],24,724,688,74,18,new Color(.22f,.25f,.34f,1f),TextAnchor.UpperLeft,false);
+        HqText(screen,curNames[hqFacSel].ToUpperInvariant()+"  ·  "+fTabs[hqFacTab],24,638,688,28,18,F1LightInk,TextAnchor.MiddleLeft,true);
+        HqText(screen,curDescs[hqFacSel],24,672,688,100,18,new Color(.22f,.25f,.34f,1f),TextAnchor.UpperLeft,false);
 
-        // Right Detail & Upgrade Card (Exact Batch 3 image_15 & Batch 4 image_1!)
-        int selCore=Mathf.Min(hqFacSel,career.facilities.Length-1);
+        // Right Detail & Upgrade Card
+        int selCore=Mathf.Clamp(curCores[hqFacSel],0,career.facilities.Length-1);
         int curLvl=career.facilities[selCore];
         double upCost=career.facilityCost(selCore);
         bool canUp=curLvl<5&&career.balance>=upCost&&career.spent+upCost<=95.0;
@@ -922,14 +1069,15 @@ public sealed partial class Pitwall {
         F1DarkCard(1040,156,536,480,false,F1CardDark);
         var lvlBadge=Block(screen,1066,180,44,44,F1CardRow);SkinRound(lvlBadge.GetComponent<Image>());lvlBadge.GetComponent<Image>().raycastTarget=false;
         ChildText(lvlBadge,44,44,curLvl.ToString(),0,0,44,44,22,F1Purple,TextAnchor.MiddleCenter,true);
-        HqText(screen,allNames[hqFacSel],1124,178,420,34,24,White,TextAnchor.MiddleLeft,true);
+        HqText(screen,curNames[hqFacSel],1124,178,420,34,24,White,TextAnchor.MiddleLeft,true);
         HqSegments(1124,216,180,7,curLvl,5,F1Purple);
 
+        int condPct=Mathf.Clamp(92+curLvl*2,90,100);
         HqText(screen,"Condition",1066,258,200,26,18,F1Sub);
-        HqText(screen,"98%",1440,258,110,26,17,F1Teal,TextAnchor.MiddleRight,true);
-        HqBar(1066,290,484,8,.98f,F1Teal);
+        HqText(screen,condPct+"%",1440,258,110,26,17,F1Teal,TextAnchor.MiddleRight,true);
+        HqBar(1066,290,484,8,condPct/100f,F1Teal);
 
-        HqText(screen,"100%",1066,322,230,34,24,F1Teal,TextAnchor.MiddleCenter,true);
+        HqText(screen,condPct+"%",1066,322,230,34,24,F1Teal,TextAnchor.MiddleCenter,true);
         HqText(screen,"Effectiveness",1066,356,230,24,17,F1Sub,TextAnchor.MiddleCenter,false);
         HqLine(1308,326,1,54,F1Divider);
         HqText(screen,"$"+(curLvl*74)+"k",1320,322,230,34,24,White,TextAnchor.MiddleCenter,true);
@@ -937,7 +1085,7 @@ public sealed partial class Pitwall {
         HqLine(1066,400,484,1,F1Divider);
 
         HqText(screen,"FACILITY EFFECTS",1066,416,320,24,17,F1Sub,TextAnchor.MiddleLeft,true);
-        HqText(screen,"Performance Bonus",1066,450,280,28,17,White);
+        HqText(screen,curBonuses[hqFacSel],1066,450,280,28,17,White);
         HqText(screen,"+"+(curLvl*12)+"%  →  +"+((Mathf.Min(5,curLvl+1))*12)+"%",1320,450,230,28,17,F1Purple,TextAnchor.MiddleRight,true);
 
         var upBtn=Block(screen,1066,544,484,64,canUp?F1ActiveWhite:F1CardRow);SkinRound(upBtn.GetComponent<Image>());
@@ -947,17 +1095,113 @@ public sealed partial class Pitwall {
     }
 
     // ════════════════════════════════════════════════════════════════════════════════
-    //  8. // BOARD (Exact Batch 4 image_2.png!)
+    //  8. // BOARD (Distinct TEAM RATING | BOARD CONFIDENCE | BOARD BUDGET!)
     // ════════════════════════════════════════════════════════════════════════════════
     void RenderHqBoard(){
         OpenHqShell("BOARD","BOARD",true);
         var selected=roster.sourceTeam(team);
         var teamCol=TeamTint(selected.color);
+        hqBoardTab=Mathf.Clamp(hqBoardTab,0,2);
 
         F1SubTabBar(new[]{"TEAM RATING","BOARD CONFIDENCE","BOARD BUDGET"},hqBoardTab,24,92,idx=>{hqBoardTab=idx;RenderHqBoard();});
 
-        int rating=Mathf.Clamp(340+(12-career.constructorRank(team))*42+career.constructorPoints(team),140,950);
+        int cRank=career.constructorRank(team);
+        int rating=Mathf.Clamp(340+(12-cRank)*42+career.constructorPoints(team),140,950);
         string tier=rating>=750?"Leader":rating>=600?"Revered":rating>=525?"Noteworthy":rating>=450?"Established":"Underdog";
+        string seasonObj=cRank<=3?"Top 3 Finish":cRank<=6?"Top 6 Finish":"Points Contender";
+
+        if(hqBoardTab==1){
+            // ── BOARD CONFIDENCE TAB ──
+            int avgMor=(career.morale[0]+career.morale[1])/2;
+            int confPct=Mathf.Clamp(52+(12-cRank)*3+(avgMor-60)/3+(career.balance>=5?8:-8),25,98);
+            string confStatus=confPct>=78?"High Confidence":confPct>=58?"Satisfied":"Under Review";
+            Color confCol=confPct>=78?F1Teal:confPct>=58?F1Amber:F1Red;
+
+            F1DarkCard(24,156,560,654,true,F1CardDark);
+            F1DonutWidget(screen,196,194,216,confCol,confPct+"%",White,36);
+            HqText(screen,"BOARD CONFIDENCE",48,426,512,30,22,White,TextAnchor.MiddleCenter,true);
+            HqText(screen,confStatus.ToUpperInvariant(),48,460,512,28,18,confCol,TextAnchor.MiddleCenter,true);
+            HqLine(48,504,512,1,F1Divider);
+            HqText(screen,"Season Objective",48,522,230,34,18,F1Sub);HqText(screen,seasonObj,280,522,280,34,18,White,TextAnchor.MiddleRight,true);
+            HqText(screen,"Current Standing",48,566,230,34,18,F1Sub);HqText(screen,"P"+cRank+" ("+career.constructorPoints(team)+" PTS)",280,566,280,34,18,F1Teal,TextAnchor.MiddleRight,true);
+            HqText(screen,"Long-Term Target",48,610,230,34,18,F1Sub);HqText(screen,"Constructors' Champion",280,610,280,34,18,White,TextAnchor.MiddleRight,true);
+            HqText(screen,"Next Board Review",48,654,230,34,18,F1Sub);HqText(screen,"After Round "+Mathf.Min(calendar.venues.Length,career.round+3),280,654,280,34,18,F1Amber,TextAnchor.MiddleRight,true);
+
+            F1DarkCard(606,156,464,580,false,F1CardDark);
+            HqText(screen,"//  CONFIDENCE PILLARS",630,178,416,32,20,White,TextAnchor.MiddleLeft,true);
+            HqLine(630,220,416,1,F1Divider);
+            string[] pNames={"Championship Standing","Car Development Pace","Financial Discipline","Driver & Staff Morale"};
+            int[] pVals={
+                Mathf.Clamp(95-(cRank-1)*7,30,98),
+                Mathf.Clamp(58+career.parts.Sum()*4,40,98),
+                Mathf.Clamp(career.spent<=95.0&&career.balance>=2?86:45,25,96),
+                avgMor
+            };
+            for(int p=0;p<pNames.Length;p++){
+                float py=244+p*96f;
+                Color pc=pVals[p]>=75?F1Teal:pVals[p]>=55?F1Amber:F1Red;
+                HqText(screen,pNames[p],630,py,310,28,18,White,TextAnchor.MiddleLeft,true);
+                HqText(screen,pVals[p]+"%",940,py,106,28,18,pc,TextAnchor.MiddleRight,true);
+                HqBar(630,py+36,416,12,pVals[p]/100f,pc);
+                HqText(screen,pVals[p]>=75?"Exceeding Board Expectations":pVals[p]>=55?"On Track with Target":"Needs Immediate Focus",630,py+54,416,24,15,F1Sub);
+            }
+
+            F1DarkCard(1176,472,400,220,false,F1CardDark,RenderHqRaceTargets);
+            HqIcon(screen,"trophy",1350,496,52,52,F1Teal);
+            HqText(screen,"WEEKEND BONUS",1200,554,352,24,17,F1Sub,TextAnchor.MiddleCenter,true);
+            HqText(screen,"RACE TARGETS",1200,582,352,36,24,White,TextAnchor.MiddleCenter,true);
+            HqText(screen,"Inspect sponsor goals ›",1200,628,352,26,17,F1Teal,TextAnchor.MiddleCenter,true);
+            return;
+        }
+
+        if(hqBoardTab==2){
+            // ── BOARD BUDGET TAB ──
+            double capLeft=Math.Max(0,95.0-career.spent);
+            float capFrac=Mathf.Clamp01((float)(career.spent/95.0));
+
+            F1DarkCard(24,156,560,654,true,F1CardDark);
+            HqText(screen,"//  BOARD FINANCIAL MANDATE",48,182,512,32,21,White,TextAnchor.MiddleLeft,true);
+            HqLine(48,224,512,1,F1Divider);
+            HqText(screen,"Available Cash Balance",48,256,512,26,18,F1Sub,TextAnchor.MiddleCenter,false);
+            HqText(screen,"$"+career.balance.ToString("0.0")+"M",48,286,512,56,42,F1Teal,TextAnchor.MiddleCenter,true);
+            HqLine(48,366,512,1,F1Divider);
+            HqText(screen,"FIA Cost Cap Utilization",48,388,300,28,18,White,TextAnchor.MiddleLeft,true);
+            HqText(screen,"$"+career.spent.ToString("0.0")+"M / $95.0M",350,388,210,28,18,capFrac>.85f?F1Red:F1Purple,TextAnchor.MiddleRight,true);
+            HqBar(48,426,512,14,capFrac,capFrac>.85f?F1Red:F1Purple);
+            HqText(screen,"Remaining Cap Headroom",48,468,260,32,18,F1Sub);HqText(screen,"$"+capLeft.ToString("0.0")+"M",320,468,240,32,19,White,TextAnchor.MiddleRight,true);
+            HqText(screen,"Sponsor Rate / Race",48,512,260,32,18,F1Sub);HqText(screen,"+$"+career.sponsorIncome().ToString("0.0")+"M",320,512,240,32,19,F1Teal,TextAnchor.MiddleRight,true);
+            HqText(screen,"Board Debt Limit",48,556,260,32,18,F1Sub);HqText(screen,"$0.0M (Strict)",320,556,240,32,19,F1Green,TextAnchor.MiddleRight,true);
+            HqText(screen,"Financial Health",48,600,260,32,18,F1Sub);HqText(screen,career.balance>=5?"HEALTHY":career.balance>=1.5?"TIGHT":"CRITICAL",320,600,240,32,19,career.balance>=5?F1Teal:F1Amber,TextAnchor.MiddleRight,true);
+
+            F1DarkCard(606,156,464,580,false,F1CardDark);
+            HqText(screen,"//  BUDGET ALLOCATION",630,178,416,32,20,White,TextAnchor.MiddleLeft,true);
+            HqLine(630,220,416,1,F1Divider);
+            int partsUp=Mathf.Max(0,career.parts.Sum()-4);
+            int facUp=Mathf.Max(0,career.facilities.Sum()-4);
+            int trnUp=Mathf.Max(0,career.training.Sum());
+            double estParts=partsUp*2.8;
+            double estFac=facUp*4.0;
+            double estTrain=trnUp*1.5;
+            double estOps=Math.Max(0,career.spent-estParts-estFac-estTrain);
+            string[] bCats={"Car Parts R&D","HQ Facilities Upgrades","Driver Simulator Training","Operations & Spares"};
+            double[] bVals={estParts,estFac,estTrain,estOps};
+            Color[] bCols={F1Purple,F1Teal,F1Amber,White};
+            for(int b=0;b<bCats.Length;b++){
+                float by=244+b*96f;
+                float frac=career.spent>0.01?Mathf.Clamp01((float)(bVals[b]/career.spent)):.1f;
+                HqText(screen,bCats[b],630,by,280,28,18,White,TextAnchor.MiddleLeft,true);
+                HqText(screen,"$"+bVals[b].ToString("0.0")+"M",910,by,136,28,18,bCols[b],TextAnchor.MiddleRight,true);
+                HqBar(630,by+36,416,12,frac,bCols[b]);
+                HqText(screen,Mathf.RoundToInt(frac*100f)+"% of season spend",630,by+54,416,24,15,F1Sub);
+            }
+
+            F1DarkCard(1176,472,400,220,false,F1CardDark,()=>{hqFinanceTab=1;RenderHqFinance();});
+            HqIcon(screen,"chart",1350,496,52,52,F1Teal);
+            HqText(screen,"FULL LEDGER",1200,554,352,24,17,F1Sub,TextAnchor.MiddleCenter,true);
+            HqText(screen,"FINANCES",1200,582,352,36,24,White,TextAnchor.MiddleCenter,true);
+            HqText(screen,"Open Spending Breakdown ›",1200,628,352,26,17,F1Teal,TextAnchor.MiddleCenter,true);
+            return;
+        }
 
         // Left Team Rating Card (Exact Batch 4 image_2!)
         F1DarkCard(24,156,560,654,true,F1CardDark);
@@ -1007,7 +1251,7 @@ public sealed partial class Pitwall {
     }
 
     // ════════════════════════════════════════════════════════════════════════════════
-    //  9. // FINANCES & // SPONSORS (Exact Batch 4 image_3 & Batch 2 image_5..8!)
+    //  9. // FINANCES & // SPONSORS (Distinct OVERVIEW | SPENDING BREAKDOWN | SPONSORS!)
     // ════════════════════════════════════════════════════════════════════════════════
     void RenderHqFinance(){
         OpenHqShell("FINANCES","FINANCES",true);
@@ -1016,6 +1260,59 @@ public sealed partial class Pitwall {
 
         hqFinanceTab=Mathf.Clamp(hqFinanceTab,0,2);
         F1SubTabBar(new[]{"OVERVIEW","SPENDING BREAKDOWN","SPONSOR NEGOTIATION"},hqFinanceTab,24,92,idx=>{hqFinanceTab=idx;RenderHqFinance();});
+
+        if(hqFinanceTab==1){
+            // ── SPENDING BREAKDOWN TAB ──
+            double capLeftB=Math.Max(0,95.0-career.spent);
+            int capUsedPct=Mathf.RoundToInt(Mathf.Clamp01((float)(career.spent/95.0))*100f);
+            int partsUp=Mathf.Max(0,career.parts.Sum()-4);
+            int facUp=Mathf.Max(0,career.facilities.Sum()-4);
+            int trnUp=Mathf.Max(0,career.training.Sum());
+            double estParts=partsUp*2.8;
+            double estFac=facUp*4.0;
+            double estTrain=trnUp*1.5;
+            double estOps=Math.Max(0,career.spent-estParts-estFac-estTrain);
+            double monthlyUpkeep=career.facilities.Sum()*0.074;
+
+            F1DarkCard(24,156,770,654,true,F1CardDark);
+            HqText(screen,"//",48,176,30,34,22,F1Red,TextAnchor.MiddleLeft,true);
+            HqText(screen,"SEASON SPENDING BREAKDOWN",80,176,460,34,21,White,TextAnchor.MiddleLeft,true);
+            HqText(screen,capUsedPct+"% OF CAP USED",560,178,210,30,18,capUsedPct>=85?F1Red:F1Purple,TextAnchor.MiddleRight,true);
+            HqLine(48,220,722,1,F1Divider);
+
+            HqText(screen,"Total FIA Cost Cap Spend:  $"+career.spent.ToString("0.0")+"M / $95.0M",48,238,520,30,19,White,TextAnchor.MiddleLeft,true);
+            HqText(screen,"$"+capLeftB.ToString("0.0")+"M LEFT",580,238,190,30,19,F1Teal,TextAnchor.MiddleRight,true);
+            HqBar(48,278,722,14,Mathf.Clamp01((float)(career.spent/95.0)),capUsedPct>=85?F1Red:F1Purple);
+
+            string[] sCats={"Car Parts Design & Research","HQ Facilities Construction","Driver Simulator & Coaching","Factory Spares & Operations","Monthly Facility Upkeep (Est.)"};
+            string[] sSubs={partsUp+" upgraded part specs",facUp+" upgraded HQ wings",trnUp+" driver training levels","Spares + morale initiatives","Recurring monthly staff upkeep"};
+            double[] sAmts={estParts,estFac,estTrain,estOps,monthlyUpkeep};
+            Color[] sCols={F1Purple,F1Teal,F1Amber,White,F1Magenta};
+            for(int s=0;s<sCats.Length;s++){
+                float sy=318f+s*92f;
+                var row=Block(screen,48,sy,722,78,s%2==0?F1CardRow:F1CardSub);SkinRound(row.GetComponent<Image>());row.GetComponent<Image>().raycastTarget=false;
+                ChildBox(row.transform,722,78,0,10,5,58,sCols[s],false,false);
+                ChildText(row.transform,722,78,sCats[s],20,10,420,28,18,White,TextAnchor.MiddleLeft,true);
+                ChildText(row.transform,722,78,sSubs[s],20,42,420,24,15,F1Sub,TextAnchor.MiddleLeft,false);
+                ChildText(row.transform,722,78,"$"+sAmts[s].ToString("0.00")+"M",520,16,182,46,20,sCols[s],TextAnchor.MiddleRight,true);
+            }
+
+            // Right Revenue vs Expenditure Summary Card
+            F1DarkCard(818,156,758,654,false,F1CardDark);
+            HqText(screen,"//  CASHFLOW & REVENUE LEDGER",844,176,680,34,21,White,TextAnchor.MiddleLeft,true);
+            HqLine(844,220,706,1,F1Divider);
+            string spName=career.sponsor>0&&career.sponsor<Career.SPONSORS.Length?Career.SPONSORS[career.sponsor]:"No Title Sponsor Signed";
+            HqText(screen,"Active Title Sponsor",844,244,280,34,18,F1Sub);HqText(screen,spName,1130,244,420,34,19,career.sponsor>0?F1Teal:F1Amber,TextAnchor.MiddleRight,true);
+            HqText(screen,"Sponsor Income / Race",844,290,280,34,18,F1Sub);HqText(screen,"+$"+career.sponsorIncome().ToString("0.0")+"M",1230,290,320,34,20,F1Teal,TextAnchor.MiddleRight,true);
+            HqText(screen,"Last Race Prize Payout",844,336,280,34,18,F1Sub);HqText(screen,"+$"+career.lastIncome.ToString("0.0")+"M",1230,336,320,34,20,White,TextAnchor.MiddleRight,true);
+            HqText(screen,"Projected 24-Race Revenue",844,382,300,34,18,F1Sub);HqText(screen,"+$"+(career.sponsorIncome()*24).ToString("0.0")+"M",1230,382,320,34,20,F1Green,TextAnchor.MiddleRight,true);
+            HqLine(844,436,706,1,F1Divider);
+            HqText(screen,"Total Spent (Cost Cap)",844,458,280,34,18,F1Sub);HqText(screen,"-$"+career.spent.ToString("0.0")+"M",1230,458,320,34,20,F1Magenta,TextAnchor.MiddleRight,true);
+            HqText(screen,"Current Liquid Cash",844,504,280,34,18,F1Sub);HqText(screen,"$"+career.balance.ToString("0.0")+"M",1230,504,320,34,24,White,TextAnchor.MiddleRight,true);
+
+            HqButton("OPEN SPONSOR NEGOTIATION  ›",844,712,706,66,()=>{hqFinanceTab=2;RenderHqFinance();},true,true,18);
+            return;
+        }
 
         if(hqFinanceTab==2){
             // Exact Batch 2 image_5 Sponsor Negotiation 3-Card Showcase!
