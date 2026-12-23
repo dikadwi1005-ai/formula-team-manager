@@ -447,10 +447,10 @@ public sealed partial class Pitwall {
             SettingRow(408,"Performance Profiler",profilerVisible?"VISIBLE":"HIDDEN",profilerVisible?1f:0f,false,()=>{profilerVisible=!profilerVisible;PlayerPrefs.SetInt("showProfiler",profilerVisible?1:0);PlayerPrefs.Save();RenderF1Settings();});
         }else if(settingsTab==3){ // GRAPHICS
             MenuText(screen,"3D RENDERING QUALITY",50,234,500,28,16,F1Sub,TextAnchor.MiddleLeft,true);
-            string[] qNames={"BALANCED","HIGH","ULTRA"};
+            string[] qNames={"LOW (FAST)","MEDIUM","HIGH"};
             SettingRow(268,"Graphics Preset",qNames[quality],quality/2f,true,()=>{Quality((quality+1)%3);PlayerPrefs.Save();RenderF1Settings();});
-            SettingRow(338,"Anti-Aliasing",quality==2?"4× MSAA":"2× MSAA",quality==2?1f:.5f,false,()=>{Quality((quality+1)%3);PlayerPrefs.Save();RenderF1Settings();});
-            SettingRow(408,"Track Shadows",quality==0?"HARD ONLY":"SOFT ALL",quality==0?.33f:1f,false,()=>{Quality((quality+1)%3);PlayerPrefs.Save();RenderF1Settings();});
+            SettingRow(338,"Anti-Aliasing",quality==2?"4× MSAA":quality==1?"2× MSAA":"OFF (FAST)",quality/2f,false,()=>{Quality((quality+1)%3);PlayerPrefs.Save();RenderF1Settings();});
+            SettingRow(408,"Track Shadows",quality==0?"OFF (MAX FPS)":quality==1?"HARD":"SOFT ALL",quality/2f,false,()=>{Quality((quality+1)%3);PlayerPrefs.Save();RenderF1Settings();});
         }else{ // ACCESSIBILITY & UPDATES
             MenuText(screen,"UPDATES & NOTIFICATIONS",50,234,500,28,16,F1Sub,TextAnchor.MiddleLeft,true);
             SettingRow(268,"Live APK Update Channel",ChannelConnected()?"CONNECTED":"READY ›",-1f,true,UpdateSettings);

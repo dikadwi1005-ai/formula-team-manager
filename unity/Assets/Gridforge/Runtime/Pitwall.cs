@@ -26,7 +26,7 @@ public sealed partial class Pitwall : MonoBehaviour {
         var eventObj=new GameObject("Touch input");eventObj.AddComponent<EventSystem>();eventObj.AddComponent<StandaloneInputModule>();
         var canvasObj=new GameObject("Pitwall UI",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
         var canvas=canvasObj.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;var scaler=canvasObj.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ConstantPixelSize;scaler.scaleFactor=1f;
-        fullRoot=Rect(canvasObj.transform,"Full display",0,0,W,H);fullBackdrop=Block(fullRoot,0,0,W,H,Ink).gameObject;fullBackdrop.GetComponent<Image>().raycastTarget=false;safe=Rect(fullRoot,"Touch safe area",0,0,W,H);hudSafe=Rect(fullRoot,"HUD full safe area",0,0,W,H);Fit();profilerVisible=PlayerPrefs.GetInt("showProfiler",0)==1;ChooseTeam(Mathf.Clamp(PlayerPrefs.GetInt("team",3),0,custom==null?10:11));Quality(Mathf.Clamp(PlayerPrefs.GetInt("quality",1),0,2));ShowBootSplash();StartUpdateChannel();
+        fullRoot=Rect(canvasObj.transform,"Full display",0,0,W,H);fullBackdrop=Block(fullRoot,0,0,W,H,Ink).gameObject;fullBackdrop.GetComponent<Image>().raycastTarget=false;safe=Rect(fullRoot,"Touch safe area",0,0,W,H);hudSafe=Rect(fullRoot,"HUD full safe area",0,0,W,H);Fit();profilerVisible=PlayerPrefs.GetInt("showProfiler",0)==1;ChooseTeam(Mathf.Clamp(PlayerPrefs.GetInt("team",3),0,custom==null?10:11));int defaultQ=(SystemInfo.systemMemorySize>0&&SystemInfo.systemMemorySize<4500)||SystemInfo.processorCount<=4?0:1;if(!PlayerPrefs.HasKey("fps")&&defaultQ==0)PlayerPrefs.SetInt("fps",30);Quality(Mathf.Clamp(PlayerPrefs.GetInt("quality",defaultQ),0,2));ShowBootSplash();StartUpdateChannel();
     }catch(Exception e){Debug.LogException(e);status=e.Message;if(safe!=null){NewPage("IMPORT ERROR","Check asset preparation");F1DarkCard(120,160,1360,420,false,F1CardDark);HqText(screen,status,168,210,1264,320,24,White,TextAnchor.UpperLeft,false);}}}
     static string LivePatchFile(string n)=>System.IO.Path.Combine(Application.persistentDataPath,"live-patch",n+".json");
     T Load<T>(string n){
@@ -551,7 +551,27 @@ public sealed partial class Pitwall : MonoBehaviour {
     void Development(){RenderHqDevelopment();}
     void Personnel(){RenderHqPersonnel();}
     void Finance(){RenderHqFinance();}
-    void Quality(int q){quality=q;QualitySettings.antiAliasing=q==2?4:2;QualitySettings.lodBias=q==2?3f:q==1?2f:1.3f;QualitySettings.anisotropicFiltering=q==0?AnisotropicFiltering.Enable:AnisotropicFiltering.ForceEnable;QualitySettings.pixelLightCount=q==2?3:q==1?2:1;QualitySettings.maximumLODLevel=0;QualitySettings.shadowDistance=q==0?65:q==1?105:150;QualitySettings.shadows=q==0?ShadowQuality.HardOnly:ShadowQuality.All;QualitySettings.shadowResolution=q==2?ShadowResolution.VeryHigh:q==1?ShadowResolution.High:ShadowResolution.Medium;QualitySettings.shadowProjection=ShadowProjection.StableFit;QualitySettings.shadowCascades=q==0?0:2;Application.targetFrameRate=PlayerPrefs.GetInt("fps",60)==30?30:60;PlayerPrefs.SetInt("quality",q);}
+    void Quality(int q){
+        quality=Mathf.Clamp(q,0,2);
+        QualitySettings.antiAliasing=quality==2?4:quality==1?2:0;
+        QualitySettings.lodBias=quality==2?2.6f:quality==1?1.5f:.75f;
+        QualitySettings.anisotropicFiltering=quality==0?AnisotropicFiltering.Disable:quality==1?AnisotropicFiltering.Enable:AnisotropicFiltering.ForceEnable;
+        QualitySettings.pixelLightCount=quality==2?3:quality==1?1:0;
+        QualitySettings.maximumLODLevel=0;
+        QualitySettings.globalTextureMipmapLimit=quality==0?1:0;
+        QualitySettings.softParticles=quality==2;
+        QualitySettings.realtimeReflectionProbes=quality==2;
+        QualitySettings.shadowDistance=quality==0?0f:quality==1?65f:140f;
+        QualitySettings.shadows=quality==0?ShadowQuality.Disable:quality==1?ShadowQuality.HardOnly:ShadowQuality.All;
+        QualitySettings.shadowResolution=quality==2?ShadowResolution.High:quality==1?ShadowResolution.Low:ShadowResolution.Low;
+        QualitySettings.shadowProjection=ShadowProjection.StableFit;
+        QualitySettings.shadowCascades=quality==2?2:0;
+        float resScale=quality==0?.70f:quality==1?.85f:1f;
+        try{ScalableBufferManager.ResizeBuffers(resScale,resScale);}catch(Exception){}
+        Application.targetFrameRate=PlayerPrefs.GetInt("fps",quality==0?30:60)==30?30:60;
+        PlayerPrefs.SetInt("quality",quality);
+        if(studioShowcase)studioShowcase.ApplyQuality(quality);
+    }
     void Settings(){RenderF1Settings();}
 }
 }

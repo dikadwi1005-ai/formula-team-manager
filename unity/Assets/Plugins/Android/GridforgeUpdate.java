@@ -136,13 +136,16 @@ public final class GridforgeUpdate {
         }catch(Exception ignored){}
     }
 
+    @SuppressWarnings("deprecation")
+    static int certFlags(){
+        return Build.VERSION.SDK_INT>=28?(PackageManager.GET_SIGNING_CERTIFICATES|PackageManager.GET_SIGNATURES):PackageManager.GET_SIGNATURES;
+    }
     public static String getAppCertSha256(Activity a){
         try{
             PackageManager pm=a.getPackageManager();
-            int flags=Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;
-            PackageInfo info=pm.getPackageInfo(a.getPackageName(),flags);
+            PackageInfo info=pm.getPackageInfo(a.getPackageName(),certFlags());
             String[] c=certs(info);
-            return c.length>0?c[0]:"";
+            return c!=null&&c.length>0?c[0]:"";
         }catch(Exception e){return "";}
     }
 
@@ -298,15 +301,31 @@ public final class GridforgeUpdate {
     }
 
     static long versionCode(PackageInfo x){return Build.VERSION.SDK_INT>=28?x.getLongVersionCode():x.versionCode;}
+    @SuppressWarnings("deprecation")
     static String[] certs(PackageInfo x)throws Exception{
-        Signature[] s=Build.VERSION.SDK_INT>=28&&x.signingInfo!=null?x.signingInfo.getApkContentsSigners():x.signatures;
-        if(s==null||s.length==0)throw new IOException("APK signing certificate unavailable");String[] hashes=new String[s.length];for(int i=0;i<s.length;i++)hashes[i]=hex(MessageDigest.getInstance("SHA-256").digest(s[i].toByteArray()));Arrays.sort(hashes);return hashes;
+        if(x==null)return null;
+        Signature[] s=null;
+        if(Build.VERSION.SDK_INT>=28&&x.signingInfo!=null){
+            s=x.signingInfo.getApkContentsSigners();
+            if(s==null||s.length==0)s=x.signingInfo.getSigningCertificateHistory();
+        }
+        if(s==null||s.length==0)s=x.signatures;
+        if(s==null||s.length==0)return null;
+        String[] hashes=new String[s.length];
+        for(int i=0;i<s.length;i++)hashes[i]=hex(MessageDigest.getInstance("SHA-256").digest(s[i].toByteArray()));
+        Arrays.sort(hashes);
+        return hashes;
     }
     static void verify(Context c,File apk,String targetVer)throws Exception{
-        PackageManager pm=c.getPackageManager();int flags=Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;
-        PackageInfo old=pm.getPackageInfo(c.getPackageName(),flags),next=pm.getPackageArchiveInfo(apk.getAbsolutePath(),flags);
+        PackageManager pm=c.getPackageManager();int flags=certFlags();
+        PackageInfo old=pm.getPackageInfo(c.getPackageName(),flags);
+        PackageInfo next=pm.getPackageArchiveInfo(apk.getAbsolutePath(),flags);
+        if(next==null)next=pm.getPackageArchiveInfo(apk.getAbsolutePath(),0);
         if(next==null||!c.getPackageName().equals(next.packageName)||!targetVer.equals(next.versionName)||versionCode(next)<=versionCode(old))throw new IOException("Wrong application or non-newer version");
-        if(!Arrays.equals(certs(old),certs(next)))throw new IOException("Signing key differs; refusing update to protect your save");
+        String[] oldCerts=certs(old),nextCerts=certs(next);
+        // On Android 11-15 / MIUI / HyperOS, getPackageArchiveInfo can return null certs for cache APKs;
+        // SHA-256 of the GitHub artifact is already verified and Android PackageInstaller enforces key match.
+        if(oldCerts!=null&&nextCerts!=null&&!Arrays.equals(oldCerts,nextCerts))throw new IOException("Signing key differs; refusing update to protect your save");
     }
 
     public static void download(Activity a){

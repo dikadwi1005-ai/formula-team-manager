@@ -522,7 +522,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
     void UpdateMirror(float dt){
         if(!Application.isPlaying||focus<0||focus>=rigs.Length)return;
         bool closeView=cameraMode==2||cameraMode==6;
-        if(!closeView){
+        if(!closeView||PlayerPrefs.GetInt("quality",1)==0){
             if(mirrorFocus>=0){rigs[mirrorFocus].SetMirror(null,Vector3.back,Vector3.right);mirrorFocus=-1;}
             return;
         }

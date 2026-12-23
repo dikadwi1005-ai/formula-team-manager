@@ -21,11 +21,11 @@ public sealed class GaragePreview : MonoBehaviour {
         var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name=name;go.transform.SetParent(root,false);go.transform.localPosition=at;go.transform.localScale=size;go.layer=Layer;go.GetComponent<Renderer>().sharedMaterial=mat;var c=go.GetComponent<Collider>();if(c)DisposeObject(c);
     }
     void Lamp(Transform root,Vector3 p,Vector3 target,float intensity,Color color){
-        var node=new GameObject("Garage overhead light");node.transform.SetParent(root,false);node.transform.localPosition=p;node.transform.LookAt(root.TransformPoint(target));var l=node.AddComponent<Light>();l.type=LightType.Spot;l.cullingMask=1<<Layer;l.range=18;l.spotAngle=100;l.intensity=intensity;l.color=color;l.shadows=LightShadows.Soft;l.shadowBias=.025f;l.shadowNormalBias=.12f;
+        var node=new GameObject("Garage overhead light");node.transform.SetParent(root,false);node.transform.localPosition=p;node.transform.LookAt(root.TransformPoint(target));var l=node.AddComponent<Light>();l.type=LightType.Spot;l.cullingMask=1<<Layer;l.range=18;l.spotAngle=100;l.intensity=intensity;l.color=color;l.shadows=PlayerPrefs.GetInt("quality",1)==0?LightShadows.None:LightShadows.Soft;l.shadowBias=.025f;l.shadowNormalBias=.12f;
     }
     static void DisposeObject(UnityEngine.Object obj){if(Application.isPlaying)Destroy(obj);else DestroyImmediate(obj);}
     public void Build(SeasonRoster roster,Weekend weekend,bool render=true){
-        transform.position=new Vector3(7000,0,7000);
+        transform.position=new Vector3(180,-160,0);
         for(int i=0;i<2;i++){
             int id=roster.playerSlot(i);var t=roster.slotTeam(id/2);Color col=Color.white;ColorUtility.TryParseHtmlString("#"+t.color,out col);
             Transform b=new GameObject("Pit garage "+roster.slotDriver(id).number).transform;b.SetParent(transform,false);b.localPosition=new Vector3(i*28,0,0);b.gameObject.layer=Layer;bays[i]=b;
@@ -57,7 +57,7 @@ public sealed class GaragePreview : MonoBehaviour {
             foreach(var child in rig.root.GetComponentsInChildren<Transform>(true))child.gameObject.layer=Layer;
             var cam=new GameObject("Driver pit box camera").AddComponent<Camera>();cam.transform.SetParent(b,false);cam.transform.localPosition=new Vector3(3.05f,2.45f,6.75f);cam.transform.LookAt(b.TransformPoint(new Vector3(0,.66f,-.12f)));
             cam.cullingMask=1<<Layer;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.05f,.07f,.09f);cam.fieldOfView=48;cam.nearClipPlane=.12f;cam.farClipPlane=17;cam.allowHDR=false;cam.enabled=false;
-            var rt=new RenderTexture(768,594,24,RenderTextureFormat.ARGB32){name="Live garage driver "+i,antiAliasing=2};textures[i]=rt;cameras[i]=cam;if(render&&SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null){rt.Create();cam.targetTexture=rt;cam.Render();}
+            int gq=PlayerPrefs.GetInt("quality",1);var rt=new RenderTexture(gq==0?448:768,gq==0?346:594,16,RenderTextureFormat.ARGB32){name="Live garage driver "+i,antiAliasing=gq==2?2:1};textures[i]=rt;cameras[i]=cam;if(render&&SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null){rt.Create();cam.targetTexture=rt;cam.Render();}
         }
     }
     public void Refresh(int i,int tyre){if(cars[i]!=null&&cars[i].Compound!=tyre){cars[i].SetCompound(tyre);if(textures[i]!=null&&textures[i].IsCreated())cameras[i].Render();}}

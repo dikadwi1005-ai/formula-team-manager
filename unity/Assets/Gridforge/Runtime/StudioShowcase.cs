@@ -36,7 +36,8 @@ public sealed class StudioShowcase : MonoBehaviour {
 
     StudioMode mode = StudioMode.ChooseTeam;
     int subMode;
-    float clock, userYaw, targetYaw;
+    float clock, userYaw, targetYaw, nextRenderTime;
+    int qualityLevel = 1;
     Color primaryCol = new Color(.92f, .47f, .05f, 1f);
     Color secondaryCol = new Color(.10f, .12f, .16f, 1f);
     Color accentCol = new Color(.95f, .96f, .98f, 1f);
@@ -203,15 +204,7 @@ public sealed class StudioShowcase : MonoBehaviour {
         studioCam.allowHDR = false;
         studioCam.enabled = false;
 
-        Texture = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32) {
-            name = "Studio Showcase RT",
-            antiAliasing = 2,
-            filterMode = FilterMode.Bilinear
-        };
-        if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null) {
-            Texture.Create();
-            studioCam.targetTexture = Texture;
-        }
+        ApplyQuality(PlayerPrefs.GetInt("quality", 1));
     }
 
     static void SetLayerRecursive(Transform root) {
@@ -500,8 +493,32 @@ public sealed class StudioShowcase : MonoBehaviour {
         studioCam.Render();
     }
 
+    public void ApplyQuality(int q) {
+        qualityLevel = Mathf.Clamp(q, 0, 2);
+        if (!studioCam) return;
+        int rw = qualityLevel == 0 ? 800 : qualityLevel == 1 ? 1280 : 1600;
+        int rh = qualityLevel == 0 ? 450 : qualityLevel == 1 ? 720 : 900;
+        int aa = qualityLevel == 2 ? 2 : 1;
+        if (Texture && Texture.width == rw && Texture.height == rh && Texture.antiAliasing == aa) return;
+        if (studioCam) studioCam.targetTexture = null;
+        if (Texture) { Texture.Release(); DisposeObj(Texture); Texture = null; }
+        Texture = new RenderTexture(rw, rh, 16, RenderTextureFormat.ARGB32) {
+            name = "Studio Showcase RT",
+            antiAliasing = aa,
+            filterMode = FilterMode.Bilinear
+        };
+        if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null) {
+            Texture.Create();
+            studioCam.targetTexture = Texture;
+            studioCam.Render();
+        }
+    }
+
     void LateUpdate() {
         if (!built || !studioCam || !Texture || !Texture.IsCreated()) return;
+        float minInterval = qualityLevel == 0 ? .055f : qualityLevel == 1 ? .033f : 0f;
+        if (minInterval > 0f && Time.unscaledTime < nextRenderTime) return;
+        nextRenderTime = Time.unscaledTime + minInterval;
         clock += Math.Min(Time.unscaledDeltaTime, .08f);
         PoseScene(clock);
         studioCam.Render();
