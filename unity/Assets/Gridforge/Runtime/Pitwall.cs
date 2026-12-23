@@ -28,7 +28,11 @@ public sealed partial class Pitwall : MonoBehaviour {
         var canvas=canvasObj.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;var scaler=canvasObj.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ConstantPixelSize;scaler.scaleFactor=1f;
         fullRoot=Rect(canvasObj.transform,"Full display",0,0,W,H);fullBackdrop=Block(fullRoot,0,0,W,H,Ink).gameObject;fullBackdrop.GetComponent<Image>().raycastTarget=false;safe=Rect(fullRoot,"Touch safe area",0,0,W,H);hudSafe=Rect(fullRoot,"HUD full safe area",0,0,W,H);Fit();profilerVisible=PlayerPrefs.GetInt("showProfiler",0)==1;ChooseTeam(Mathf.Clamp(PlayerPrefs.GetInt("team",3),0,custom==null?10:11));Quality(Mathf.Clamp(PlayerPrefs.GetInt("quality",1),0,2));ShowBootSplash();StartUpdateChannel();
     }catch(Exception e){Debug.LogException(e);status=e.Message;if(safe!=null){NewPage("IMPORT ERROR","Check asset preparation");F1DarkCard(120,160,1360,420,false,F1CardDark);HqText(screen,status,168,210,1264,320,24,White,TextAnchor.UpperLeft,false);}}}
-    T Load<T>(string n){var asset=Resources.Load<TextAsset>("Gridforge/"+n);if(!asset)throw new InvalidOperationException("Missing packaged data "+n);return JsonUtility.FromJson<T>(asset.text);}
+    static string LivePatchFile(string n)=>System.IO.Path.Combine(Application.persistentDataPath,"live-patch",n+".json");
+    T Load<T>(string n){
+        try{string lp=LivePatchFile(n);if(System.IO.File.Exists(lp)){var parsed=JsonUtility.FromJson<T>(System.IO.File.ReadAllText(lp));if(parsed!=null)return parsed;}}catch(Exception){}
+        var asset=Resources.Load<TextAsset>("Gridforge/"+n);if(!asset)throw new InvalidOperationException("Missing packaged data "+n);return JsonUtility.FromJson<T>(asset.text);
+    }
     void Fit(){if(safe==null)return;var a=Screen.safeArea;var b=SafeLayout.Bounds(Screen.width,Screen.height,a.x,a.y,a.width,a.height);
         float cx=(b[0]+b[2])*.5f,cy=(b[1]+b[3])*.5f;
         safe.anchorMin=new Vector2(cx,cy);safe.anchorMax=new Vector2(cx,cy);safe.pivot=new Vector2(.5f,.5f);

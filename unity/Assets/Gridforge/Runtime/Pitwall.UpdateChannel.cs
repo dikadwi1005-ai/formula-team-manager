@@ -2,10 +2,15 @@ using System;
 using Gridforge.Core;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Networking;
+using UnityEngine.SceneManagement;
+using System.Collections;
+using System.IO;
 namespace Gridforge.UnityApp {
 public sealed partial class Pitwall {
     Text updateStatus,menuUpdateStatus;Button updateAction;InputField updateToken;float updatePoll;bool updateAutoCheck;
     string updateState="idle",updateVersion="",updateDescription="Connect private channel",updatePercent="0";
+    bool livePatchBusy,livePatchReady;string livePatchStatus="OTA Live Data: Ready";
 #if UNITY_ANDROID && !UNITY_EDITOR
     AndroidJavaClass updater;
     AndroidJavaObject updateActivity;
@@ -64,6 +69,7 @@ public sealed partial class Pitwall {
         CancelAndroidReminders();
         SyncStagedUpdate();
         if(ChannelConnected())CheckChannel();
+        StartCoroutine(SyncLiveHotPatch(false));
     }
     void ScheduleSmartComebackReminder(){
         if(!RemindersEnabled()||roster==null||career==null||calendar==null)return;
@@ -100,7 +106,7 @@ public sealed partial class Pitwall {
         updatePoll+=dt;if(updatePoll<.4f)return;updatePoll=0;PollNativeChannel();
         string description=updateState=="downloading"?updateDescription+"  •  "+updatePercent+"%":updateDescription;
         if(menuUpdateStatus&&updateState=="available"&&PlayerPrefs.GetInt("autoDownloadUpdates",1)==1){ChannelAction();updateState="downloading";}
-        if(menuUpdateStatus)menuUpdateStatus.text=updateState=="available"?"UPDATE "+updateVersion+" AVAILABLE":updateState=="downloading"?"DOWNLOADING "+updatePercent+"%":updateState=="ready"?"UPDATE READY — TAP SETTINGS":"";
+        if(menuUpdateStatus)menuUpdateStatus.text=livePatchReady?"LIVE PATCH READY — TAP SETTINGS TO RESTART":updateState=="available"?"UPDATE "+updateVersion+" AVAILABLE":updateState=="downloading"?"DOWNLOADING "+updatePercent+"%":updateState=="ready"?"UPDATE READY — TAP SETTINGS":"";
         if(updateStatus)updateStatus.text=description;
         if(updateAction){ButtonText(updateAction).text=updateState=="available"?"DOWNLOAD "+updateVersion:updateState=="ready"?"INSTALL UPDATE":updateState=="downloading"?"DOWNLOADING ("+updatePercent+"%)":updateState=="checking"?"CHECKING":"CHECK FOR UPDATE";updateAction.interactable=updateState!="downloading"&&updateState!="checking"&&updateState!="installing"&&updateState!="verifying";}
     }
@@ -138,9 +144,50 @@ public sealed partial class Pitwall {
         HqButton(PlayerPrefs.GetInt("autoDownloadUpdates",1)==1?"AUTO DL: ON":"AUTO DL: OFF",830,524,344,74,()=>{PlayerPrefs.SetInt("autoDownloadUpdates",1-PlayerPrefs.GetInt("autoDownloadUpdates",1));UpdateSettings();},PlayerPrefs.GetInt("autoDownloadUpdates",1)==1,true,17);
         HqButton(RemindersEnabled()?"NOTIF: ON":"NOTIF: OFF",1192,524,356,74,()=>{bool next=!RemindersEnabled();SetRemindersEnabled(next);if(next)RequestAndroidNotifications();UpdateSettings();},RemindersEnabled(),true,17);
 
-        HqText(screen,"Background download verifies SHA-256 & signing key automatically. Comeback reminders are limited to at most 1 notification every 24–48 hours.",48,626,1500,64,17,F1Sub,TextAnchor.UpperLeft,false);
+        HqText(screen,livePatchStatus+"  •  Data/roster hot-patches apply via instant restart without APK reinstall; engine/3D/code updates require APK install.",48,618,1500,56,17,livePatchReady?F1RibbonCyan:F1Sub,TextAnchor.UpperLeft,false);
+        HqButton(livePatchReady?"RESTART & APPLY PATCH":livePatchBusy?"SYNCING DATA...":"SYNC HOT-PATCH (NO APK)",48,690,460,64,()=>{if(livePatchReady)RestartAppClean();else if(!livePatchBusy)StartCoroutine(SyncLiveHotPatch(true));},livePatchReady,true,17);
         HqButton("←  BACK TO SETTINGS",24,804,340,66,Settings,false,true,18);
         TickUpdateChannel(1f);
+    }
+    void RestartAppClean(){
+        livePatchReady=false;
+        EndStudioShowcase();EndGaragePreview();DestroySessionWorld();
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+    IEnumerator SyncLiveHotPatch(bool refreshUi){
+        if(livePatchBusy)yield break;
+        livePatchBusy=true;livePatchStatus="OTA Live Data: Checking...";
+        string branch=SelectedUpdateChannel();
+        string baseUrl="https://raw.githubusercontent.com/dikadwi1005-ai/formula-team-manager/"+branch+"/assets/data/";
+        string dir=Path.Combine(Application.persistentDataPath,"live-patch");
+        bool changed=false;
+        string[] keys={"season-2026","grid-tuning"};
+        for(int i=0;i<keys.Length;i++){
+            string k=keys[i];
+            using(var req=UnityWebRequest.Get(baseUrl+k+".json")){
+                req.timeout=12;
+                yield return req.SendWebRequest();
+                if(req.result!=UnityWebRequest.Result.Success)continue;
+                string body=req.downloadHandler.text;
+                if(string.IsNullOrWhiteSpace(body)||body.Length<60)continue;
+                bool valid=false;
+                try{
+                    if(k=="season-2026"){var rd=JsonUtility.FromJson<RosterData>(body);valid=rd!=null&&rd.teams!=null&&rd.teams.Length==11;}
+                    else{var gt=JsonUtility.FromJson<GridTuning>(body);valid=gt!=null&&gt.gridSpacing>0;}
+                }catch(Exception){valid=false;}
+                if(!valid)continue;
+                string current=File.Exists(LivePatchFile(k))?File.ReadAllText(LivePatchFile(k)):(Resources.Load<TextAsset>("Gridforge/"+k)?.text??"");
+                if(body.Trim()!=current.Trim()){
+                    Directory.CreateDirectory(dir);
+                    File.WriteAllText(LivePatchFile(k),body);
+                    changed=true;
+                }
+            }
+        }
+        livePatchBusy=false;
+        if(changed){livePatchReady=true;livePatchStatus="OTA Live Data: New roster/tuning downloaded! Tap Restart to apply.";}
+        else livePatchStatus="OTA Live Data: Up to date ("+branch+")";
+        if(refreshUi&&updateStatus)UpdateSettings();
     }
 }
 }

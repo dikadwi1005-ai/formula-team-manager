@@ -9,7 +9,7 @@ public sealed partial class Pitwall {
     float checkpointAt;bool checkpointEnabled;string checkpointConfiguration,checkpointError;
     string CheckpointRoster()=>string.Join("|",Enumerable.Range(0,roster.carCount()).Select(i=>roster.slotDriver(i).id));
     string CheckpointConfiguration()=>CheckpointFile.Digest(LoadText("grid-tuning")+LoadText("season-2026")+LoadText("Tracks/"+track.key));
-    string LoadText(string key){var asset=Resources.Load<TextAsset>("Gridforge/"+key);if(!asset)throw new InvalidOperationException("Missing checkpoint context");return asset.text;}
+    string LoadText(string key){try{string lp=LivePatchFile(key);if(System.IO.File.Exists(lp))return System.IO.File.ReadAllText(lp);}catch(Exception){}var asset=Resources.Load<TextAsset>("Gridforge/"+key);if(!asset)throw new InvalidOperationException("Missing checkpoint context");return asset.text;}
     void BeginCheckpoint(){checkpointEnabled=false;checkpointAt=Time.unscaledTime+45;try{checkpointConfiguration=CheckpointConfiguration();CheckpointFile.Open(team);checkpointEnabled=true;}catch(Exception e){checkpointError=e.Message;status="WEEKEND SAVE UNAVAILABLE: "+e.Message;Debug.LogWarning(status);}}
     void SaveCheckpoint(){
         if(!checkpointEnabled||CheckpointFile.Busy||weekend==null||weekendFlow==null||startingRace||sessionLoading||recorded&&race!=null)return;
