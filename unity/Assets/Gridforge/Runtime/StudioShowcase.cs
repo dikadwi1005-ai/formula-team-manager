@@ -13,9 +13,9 @@ public enum StudioMode {
     RacePrep
 }
 
-/// <summary>Live 3D showroom & character showcase powered by the game's actual
-/// rigged 3D F1 car chassis (VehicleRig), articulated 3D race-suit & helmet
-/// figures (PitMechanicRig), and pit garage equipment (pit_equipment).</summary>
+/// <summary>Glitch-free live 3D showroom & character showcase powered by the game's
+/// rigged 3D F1 car chassis (VehicleRig), high-detail athletic 3D showroom drivers
+/// (studio_driver), and pit garage equipment (pit_equipment).</summary>
 public sealed class StudioShowcase : MonoBehaviour {
     const int Layer = 28;
 
@@ -49,9 +49,13 @@ public sealed class StudioShowcase : MonoBehaviour {
     }
 
     Material MakeMat(string name, Color c, float metallic = 0f, float smooth = .35f, Color? emission = null) {
-        var src = Resources.Load<Material>("Gridforge/RoadMaterial");
-        var shader = src ? src.shader : Shader.Find("Standard");
+        var shader = Shader.Find("Standard");
+        if (!shader) {
+            var src = Resources.Load<Material>("Gridforge/RoadMaterial");
+            shader = src ? src.shader : Shader.Find("Mobile/Diffuse");
+        }
         var m = new Material(shader) { name = name, color = c };
+        if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", null);
         if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
         if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", smooth);
         if (emission.HasValue && m.HasProperty("_EmissionColor")) {
@@ -100,7 +104,8 @@ public sealed class StudioShowcase : MonoBehaviour {
     public void EnsureBuilt() {
         if (built) return;
         built = true;
-        transform.position = new Vector3(9200f, 0f, 9200f);
+        // Close to origin (isolated on Layer 28) to avoid mobile fp32 vertex/depth jitter glitching!
+        transform.position = new Vector3(280f, -160f, 0f);
 
         stageRoot = new GameObject("Studio Stage").transform;
         stageRoot.SetParent(transform, false);
@@ -111,47 +116,47 @@ public sealed class StudioShowcase : MonoBehaviour {
         turntableRoot.gameObject.layer = Layer;
 
         // Shared Studio Materials (tinted dynamically per mode & selected team)
-        floorMat = MakeMat("Studio Floor", new Color(.22f, .24f, .28f, 1f), .28f, .68f);
-        wallMat = MakeMat("Studio Wall", new Color(.14f, .16f, .21f, 1f), .12f, .34f);
-        backPanelMat = MakeMat("Studio Back Panel", new Color(.10f, .12f, .17f, 1f), .16f, .42f);
+        floorMat = MakeMat("Studio Floor", new Color(.22f, .24f, .28f, 1f), .24f, .64f);
+        wallMat = MakeMat("Studio Wall", new Color(.14f, .16f, .21f, 1f), .10f, .32f);
+        backPanelMat = MakeMat("Studio Back Panel", new Color(.10f, .12f, .17f, 1f), .14f, .40f);
         glowStripMat = MakeMat("Studio Team Glow", Color.white, 0f, .2f, new Color(1.4f, 1.4f, 1.4f));
-        trimMat = MakeMat("Studio Metal Trim", new Color(.34f, .38f, .44f, 1f), .62f, .54f);
-        var ceilingLed = MakeMat("Studio Softbox", new Color(.94f, .96f, 1f, 1f), 0f, .2f, new Color(2.4f, 2.55f, 2.75f));
+        trimMat = MakeMat("Studio Metal Trim", new Color(.34f, .38f, .44f, 1f), .60f, .52f);
+        var ceilingLed = MakeMat("Studio Softbox", new Color(.94f, .96f, 1f, 1f), 0f, .2f, new Color(2.2f, 2.35f, 2.55f));
 
-        // Architectural Studio Envelope
-        MakeBox(stageRoot, "Floor", new Vector3(0f, -.12f, 0f), new Vector3(22f, .24f, 22f), floorMat);
-        MakeBox(stageRoot, "Rear Wall", new Vector3(0f, 3.0f, -5.6f), new Vector3(22f, 6.4f, .25f), wallMat);
-        MakeBox(stageRoot, "Rear Accent Panel", new Vector3(0f, 2.4f, -5.38f), new Vector3(14f, 3.4f, .14f), backPanelMat);
-        MakeBox(stageRoot, "Left Wall", new Vector3(-7.2f, 3.0f, 0f), new Vector3(.25f, 6.4f, 18f), wallMat);
-        MakeBox(stageRoot, "Right Wall", new Vector3(7.2f, 3.0f, 0f), new Vector3(.25f, 6.4f, 18f), wallMat);
-        MakeBox(stageRoot, "Ceiling", new Vector3(0f, 5.4f, 0f), new Vector3(20f, .2f, 18f), wallMat);
+        // Architectural Studio Envelope (strictly non-overlapping offsets to prevent Z-fighting)
+        MakeBox(stageRoot, "Floor", new Vector3(0f, -.15f, 0f), new Vector3(22f, .30f, 22f), floorMat);
+        MakeBox(stageRoot, "Rear Wall", new Vector3(0f, 3.0f, -5.80f), new Vector3(22f, 6.4f, .24f), wallMat);
+        MakeBox(stageRoot, "Rear Accent Panel", new Vector3(0f, 2.4f, -5.52f), new Vector3(14f, 3.4f, .14f), backPanelMat);
+        MakeBox(stageRoot, "Left Wall", new Vector3(-7.4f, 3.0f, 0f), new Vector3(.24f, 6.4f, 18f), wallMat);
+        MakeBox(stageRoot, "Right Wall", new Vector3(7.4f, 3.0f, 0f), new Vector3(.24f, 6.4f, 18f), wallMat);
+        MakeBox(stageRoot, "Ceiling", new Vector3(0f, 5.5f, 0f), new Vector3(20f, .20f, 18f), wallMat);
 
-        // Sleek Illuminated Studio Arches & Wall Accent Strips (matches F1M24 garage & launch bay!)
-        MakeBox(stageRoot, "Top Team Strip", new Vector3(0f, 3.85f, -5.25f), new Vector3(13.6f, .22f, .08f), glowStripMat);
-        MakeBox(stageRoot, "Mid Team Strip", new Vector3(0f, 1.65f, -5.25f), new Vector3(13.6f, .09f, .08f), glowStripMat);
-        MakeBox(stageRoot, "Floor Guide Left", new Vector3(-1.55f, .004f, 0f), new Vector3(.07f, .008f, 6.8f), glowStripMat);
-        MakeBox(stageRoot, "Floor Guide Right", new Vector3(1.55f, .004f, 0f), new Vector3(.07f, .008f, 6.8f), glowStripMat);
-        MakeBox(stageRoot, "Floor Guide Front", new Vector3(0f, .004f, 3.4f), new Vector3(3.17f, .008f, .07f), trimMat);
+        // Sleek Illuminated Studio Arches & Wall Accent Strips (cleanly offset from walls/floor)
+        MakeBox(stageRoot, "Top Team Strip", new Vector3(0f, 3.85f, -5.32f), new Vector3(13.6f, .18f, .06f), glowStripMat);
+        MakeBox(stageRoot, "Mid Team Strip", new Vector3(0f, 1.65f, -5.32f), new Vector3(13.6f, .08f, .06f), glowStripMat);
+        MakeBox(stageRoot, "Floor Guide Left", new Vector3(-1.62f, .016f, 0f), new Vector3(.06f, .012f, 6.8f), glowStripMat);
+        MakeBox(stageRoot, "Floor Guide Right", new Vector3(1.62f, .016f, 0f), new Vector3(.06f, .012f, 6.8f), glowStripMat);
+        MakeBox(stageRoot, "Floor Guide Front", new Vector3(0f, .016f, 3.45f), new Vector3(3.16f, .012f, .06f), trimMat);
 
         for (int i = 0; i < 5; i++) {
             float z = -4.2f + i * 2.1f;
-            MakeBox(stageRoot, "Overhead LED " + i, new Vector3(0f, 5.18f, z), new Vector3(8.5f, .08f, .24f), ceilingLed);
+            MakeBox(stageRoot, "Overhead LED " + i, new Vector3(0f, 5.26f, z), new Vector3(8.5f, .07f, .24f), ceilingLed);
         }
         for (int i = 0; i < 3; i++) {
             float x = -3.6f + i * 3.6f;
-            MakeBox(stageRoot, "Wall Pillar " + i, new Vector3(x, 2.7f, -5.20f), new Vector3(.22f, 5.4f, .22f), trimMat);
+            MakeBox(stageRoot, "Wall Pillar " + i, new Vector3(x, 2.7f, -5.12f), new Vector3(.20f, 5.4f, .20f), trimMat);
         }
 
         // Real 3D Pit Equipment Props (from pit_equipment.glb)
         try {
             trolleyProp = PitVisualArt.Spawn("pit_equipment", stageRoot, "tyre_trolley");
-            trolleyProp.transform.localPosition = new Vector3(-3.2f, 0f, -2.5f);
+            trolleyProp.transform.localPosition = new Vector3(-3.35f, 0f, -2.55f);
             trolleyProp.transform.localRotation = Quaternion.Euler(0f, 26f, 0f);
             SetLayerRecursive(trolleyProp.transform);
             propObjects.Add(trolleyProp);
 
             cartProp = PitVisualArt.Spawn("pit_equipment", stageRoot, "garage_cart");
-            cartProp.transform.localPosition = new Vector3(3.35f, 0f, -2.85f);
+            cartProp.transform.localPosition = new Vector3(3.45f, 0f, -2.85f);
             cartProp.transform.localRotation = Quaternion.Euler(0f, -22f, 0f);
             SetLayerRecursive(cartProp.transform);
             propObjects.Add(cartProp);
@@ -159,11 +164,11 @@ public sealed class StudioShowcase : MonoBehaviour {
             // Gracefully continue if equipment asset unavailable in headless editor test
         }
 
-        // Two Real Articulated 3D Characters in Full Race Suits & Visored F1 Helmets
+        // Two High-Detail Athletic 3D Showroom Drivers (studio_driver.glb with pit_mechanic fallback)
         try {
-            actorA = new PitMechanicRig(stageRoot, false);
+            actorA = new PitMechanicRig(stageRoot, false, "studio_driver");
             SetLayerRecursive(actorA.root);
-            actorB = new PitMechanicRig(stageRoot, false);
+            actorB = new PitMechanicRig(stageRoot, false, "studio_driver");
             SetLayerRecursive(actorB.root);
         } catch (Exception) {
             actorA = actorB = null;
@@ -180,12 +185,12 @@ public sealed class StudioShowcase : MonoBehaviour {
         dGo.transform.rotation = Quaternion.Euler(58f, 24f, 0f);
         dirLight = dGo.AddComponent<Light>();
         dirLight.type = LightType.Directional;
-        dirLight.intensity = .85f;
-        dirLight.color = new Color(.90f, .93f, 1f);
+        dirLight.intensity = .90f;
+        dirLight.color = new Color(.92f, .94f, 1f);
         dirLight.cullingMask = 1 << Layer;
         dirLight.shadows = LightShadows.None;
 
-        // Dedicated Off-Screen Studio Camera + RenderTexture
+        // Dedicated Off-Screen Studio Camera + Crisp 16:9 RenderTexture (tight clip planes eliminate Z-fighting)
         var camGo = new GameObject("Studio Showcase Camera");
         camGo.transform.SetParent(stageRoot, false);
         studioCam = camGo.AddComponent<Camera>();
@@ -193,14 +198,15 @@ public sealed class StudioShowcase : MonoBehaviour {
         studioCam.clearFlags = CameraClearFlags.SolidColor;
         studioCam.backgroundColor = new Color(.08f, .10f, .14f, 1f);
         studioCam.fieldOfView = 38f;
-        studioCam.nearClipPlane = .10f;
-        studioCam.farClipPlane = 32f;
+        studioCam.nearClipPlane = .35f;
+        studioCam.farClipPlane = 26f;
         studioCam.allowHDR = false;
         studioCam.enabled = false;
 
-        Texture = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32) {
+        Texture = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32) {
             name = "Studio Showcase RT",
-            antiAliasing = 2
+            antiAliasing = 2,
+            filterMode = FilterMode.Bilinear
         };
         if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null) {
             Texture.Create();
@@ -247,7 +253,7 @@ public sealed class StudioShowcase : MonoBehaviour {
             var prefab = Resources.Load<GameObject>("Gridforge/" + wantedModel);
             if (prefab) {
                 carRig = new VehicleRig(prefab, turntableRoot, "Showcase Car " + wantedModel, wantedModel);
-                carRig.root.localPosition = new Vector3(0f, -carRig.groundBind + .012f, 0f);
+                carRig.root.localPosition = new Vector3(0f, -carRig.groundBind + .018f, 0f);
                 carRig.SetAero(0f);
                 for (int k = 0; k < 4; k++) carRig.SetWheelPose(k, 0f, 0f, 0f);
                 SetLayerRecursive(carRig.root);
@@ -261,8 +267,8 @@ public sealed class StudioShowcase : MonoBehaviour {
             SetLayerRecursive(carRig.root);
         }
 
-        // 2. Paint 3D Characters (Full Race Suit + Visored Helmet) & Pit Props in Team Colors
-        Color suitPrimary = customPaint ? secondary : Color.Lerp(primary, new Color(.14f, .16f, .21f, 1f), .22f);
+        // 2. Paint 3D Showroom Drivers & Pit Props in Team Colors
+        Color suitPrimary = customPaint ? secondary : Color.Lerp(primary, new Color(.12f, .14f, .18f, 1f), .18f);
         Color suitAccentA = customPaint ? primary : accent;
         Color suitAccentB = customPaint ? accent : PitVisualArt.Accent(primary, driverNum2);
         if (actorA != null) PitVisualArt.Paint(actorA.root, suitPrimary, suitAccentA);
@@ -280,37 +286,34 @@ public sealed class StudioShowcase : MonoBehaviour {
     void ApplyStudioPalette(Color primary, Color accent) {
         Color glowCol = Color.Lerp(primary, Color.white, .22f);
         if (mode == StudioMode.CreateBranding) {
-            // Sleek dark glossy futuristic launch hall with glowing neon arches (Exact Batch 1 image_8!)
             floorMat.color = new Color(.08f, .09f, .12f, 1f);
             wallMat.color = new Color(.06f, .07f, .10f, 1f);
             backPanelMat.color = new Color(.04f, .06f, .09f, 1f);
             studioCam.backgroundColor = new Color(.04f, .05f, .08f, 1f);
             glowStripMat.color = glowCol;
-            glowStripMat.SetColor("_EmissionColor", glowCol * 2.2f);
+            glowStripMat.SetColor("_EmissionColor", glowCol * 2.1f);
             accentLight.color = glowCol;
             accentLight.intensity = 4.6f;
             keyLight.intensity = 4.6f;
-            dirLight.intensity = .78f;
+            dirLight.intensity = .82f;
         } else if (mode == StudioMode.CreatePrincipal) {
-            // Bold team-accented backlit portrait backdrop (Exact Batch 1 image_10!)
             floorMat.color = new Color(.07f, .08f, .11f, 1f);
             wallMat.color = Color.Lerp(primary, new Color(.06f, .08f, .10f, 1f), .45f);
             backPanelMat.color = Color.Lerp(primary, Color.white, .10f);
             studioCam.backgroundColor = Color.Lerp(primary, new Color(.05f, .07f, .10f, 1f), .55f);
             glowStripMat.color = Color.Lerp(primary, accent, .5f);
-            glowStripMat.SetColor("_EmissionColor", Color.Lerp(primary, accent, .5f) * 2.5f);
+            glowStripMat.SetColor("_EmissionColor", Color.Lerp(primary, accent, .5f) * 2.4f);
             accentLight.color = primary;
-            accentLight.intensity = 5.5f;
+            accentLight.intensity = 5.4f;
             keyLight.intensity = 4.2f;
-            dirLight.intensity = .85f;
+            dirLight.intensity = .88f;
         } else {
-            // Bright architectural modern F1M24 garage showroom (Choose Team, HQ Garage, Race Prep!)
-            floorMat.color = new Color(.36f, .39f, .44f, 1f);
-            wallMat.color = new Color(.22f, .25f, .30f, 1f);
+            floorMat.color = new Color(.34f, .37f, .42f, 1f);
+            wallMat.color = new Color(.21f, .24f, .29f, 1f);
             backPanelMat.color = new Color(.14f, .17f, .22f, 1f);
-            studioCam.backgroundColor = new Color(.24f, .27f, .33f, 1f);
+            studioCam.backgroundColor = new Color(.22f, .25f, .31f, 1f);
             glowStripMat.color = glowCol;
-            glowStripMat.SetColor("_EmissionColor", glowCol * 1.9f);
+            glowStripMat.SetColor("_EmissionColor", glowCol * 1.8f);
             accentLight.color = glowCol;
             accentLight.intensity = 3.8f;
             keyLight.intensity = 4.8f;
@@ -334,28 +337,26 @@ public sealed class StudioShowcase : MonoBehaviour {
             actorA.root.gameObject.SetActive(true);
             actorB.root.gameObject.SetActive(true);
             if (subMode == 2) {
-                // Drivers Sub-Tab: Both drivers heroically front-and-center in front of the car!
-                actorA.root.localPosition = new Vector3(-.68f, 0f, 2.35f);
+                // Drivers Sub-Tab: Both athletic drivers heroically front-and-center in front of the car
+                actorA.root.localPosition = new Vector3(-.66f, 0f, 2.38f);
                 actorA.root.localRotation = Quaternion.Euler(0f, 14f, 0f);
-                actorB.root.localPosition = new Vector3(.74f, 0f, 2.25f);
+                actorB.root.localPosition = new Vector3(.72f, 0f, 2.28f);
                 actorB.root.localRotation = Quaternion.Euler(0f, -14f, 0f);
             } else {
-                // Team Overview / Car / Info: Driver 1 standing beside front-right, Driver 2 near rear-left
-                actorA.root.localPosition = new Vector3(1.62f, 0f, .85f);
-                actorA.root.localRotation = Quaternion.Euler(0f, 28f, 0f);
-                actorB.root.localPosition = new Vector3(-1.72f, 0f, -.80f);
-                actorB.root.localRotation = Quaternion.Euler(0f, -26f, 0f);
+                // Team Overview / Car / Info: Clear non-clipping positions flanking the car
+                actorA.root.localPosition = new Vector3(1.78f, 0f, 1.05f);
+                actorA.root.localRotation = Quaternion.Euler(0f, 24f, 0f);
+                actorB.root.localPosition = new Vector3(-1.82f, 0f, -.72f);
+                actorB.root.localRotation = Quaternion.Euler(0f, -22f, 0f);
             }
         } else if (mode == StudioMode.CreateBranding) {
-            // Exact Batch 1 image_8: Car center-right flanked closely by 2 helmeted drivers in race suits!
             actorA.root.gameObject.SetActive(true);
             actorB.root.gameObject.SetActive(true);
-            actorA.root.localPosition = new Vector3(-1.12f, 0f, 1.92f);
+            actorA.root.localPosition = new Vector3(-1.26f, 0f, 2.02f);
             actorA.root.localRotation = Quaternion.Euler(0f, 14f, 0f);
-            actorB.root.localPosition = new Vector3(1.62f, 0f, 1.66f);
+            actorB.root.localPosition = new Vector3(1.68f, 0f, 1.72f);
             actorB.root.localRotation = Quaternion.Euler(0f, -18f, 0f);
         } else if (mode == StudioMode.CreatePrincipal) {
-            // Exact Batch 1 image_10: Single hero 3D character center-right against lit studio wall!
             actorA.root.gameObject.SetActive(true);
             actorB.root.gameObject.SetActive(false);
             actorA.root.localPosition = new Vector3(.22f, 0f, 1.80f);
@@ -364,124 +365,129 @@ public sealed class StudioShowcase : MonoBehaviour {
             actorA.root.gameObject.SetActive(true);
             actorB.root.gameObject.SetActive(true);
             if (subMode == 1) {
-                // Drivers HQ focus
-                actorA.root.localPosition = new Vector3(-.55f, 0f, 2.35f);
+                actorA.root.localPosition = new Vector3(-.55f, 0f, 2.38f);
                 actorA.root.localRotation = Quaternion.Euler(0f, 16f, 0f);
-                actorB.root.localPosition = new Vector3(.85f, 0f, 2.25f);
+                actorB.root.localPosition = new Vector3(.85f, 0f, 2.28f);
                 actorB.root.localRotation = Quaternion.Euler(0f, -18f, 0f);
             } else {
-                actorA.root.localPosition = new Vector3(1.78f, 0f, .65f);
-                actorA.root.localRotation = Quaternion.Euler(0f, -68f, 0f);
-                actorB.root.localPosition = new Vector3(-1.82f, 0f, -.95f);
-                actorB.root.localRotation = Quaternion.Euler(0f, 64f, 0f);
+                actorA.root.localPosition = new Vector3(1.86f, 0f, .72f);
+                actorA.root.localRotation = Quaternion.Euler(0f, -62f, 0f);
+                actorB.root.localPosition = new Vector3(-1.88f, 0f, -.92f);
+                actorB.root.localRotation = Quaternion.Euler(0f, 58f, 0f);
             }
         } else {
-            // RacePrep pit garage: 2 crew members flanking the car actively
             actorA.root.gameObject.SetActive(true);
             actorB.root.gameObject.SetActive(true);
-            actorA.root.localPosition = new Vector3(1.72f, 0f, .80f);
-            actorA.root.localRotation = Quaternion.Euler(0f, -90f, 0f);
-            actorB.root.localPosition = new Vector3(-1.72f, 0f, -.65f);
-            actorB.root.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            actorA.root.localPosition = new Vector3(1.82f, 0f, .82f);
+            actorA.root.localRotation = Quaternion.Euler(0f, -86f, 0f);
+            actorB.root.localPosition = new Vector3(-1.82f, 0f, -.65f);
+            actorB.root.localRotation = Quaternion.Euler(0f, 86f, 0f);
         }
     }
 
-    static void PoseHeroStanding(PitMechanicRig rig, float t, float seed, bool handsWide = false) {
+    static void PoseHeroStanding(PitMechanicRig rig, float t, float seed, bool armsCrossed = false) {
         if (rig == null) return;
-        float breath = Mathf.Sin(t * 1.9f + seed);
-        float sway = Mathf.Sin(t * .85f + seed * 1.7f);
-        float look = Mathf.Sin(t * .65f + seed * 2.3f);
+        float breath = Mathf.Sin(t * 1.6f + seed);
+        float sway = Mathf.Sin(t * .75f + seed * 1.7f);
+        float look = Mathf.Sin(t * .55f + seed * 2.3f);
 
-        rig.hips.localPosition = new Vector3(sway * .012f, .868f + breath * .005f, 0f);
-        rig.hips.localRotation = Quaternion.Euler(0f, sway * 2.2f, sway * .8f);
-        rig.thighL.localRotation = Quaternion.Euler(-2f, 0f, -4.5f);
-        rig.thighR.localRotation = Quaternion.Euler(2f, 0f, 4.5f);
-        rig.shinL.localRotation = Quaternion.Euler(3f, 0f, 0f);
-        rig.shinR.localRotation = Quaternion.Euler(3f, 0f, 0f);
+        // Natural 1.78m athletic stance (hips at 0.940m matching studio_driver.glb)
+        rig.hips.localPosition = new Vector3(sway * .008f, .940f + breath * .004f, 0f);
+        rig.hips.localRotation = Quaternion.Euler(0f, sway * 1.8f, sway * .6f);
+        rig.thighL.localRotation = Quaternion.Euler(-2.5f, 0f, -4.2f);
+        rig.thighR.localRotation = Quaternion.Euler(2.5f, 0f, 4.2f);
+        rig.shinL.localRotation = Quaternion.Euler(3.0f, 0f, 0f);
+        rig.shinR.localRotation = Quaternion.Euler(2.5f, 0f, 0f);
 
-        float armOut = handsWide ? 24f : 11f;
-        rig.upperL.localRotation = Quaternion.Euler(-6f + breath * 1.6f, 0f, armOut + breath * 1.2f);
-        rig.upperR.localRotation = Quaternion.Euler(-8f - breath * 1.4f, 0f, -armOut - breath * 1.2f);
-        rig.elbowL.localRotation = Quaternion.Euler(handsWide ? -10f : -18f, 0f, 0f);
-        rig.elbowR.localRotation = Quaternion.Euler(handsWide ? -10f : -22f, 0f, 0f);
-        rig.head.localRotation = Quaternion.Euler(1.5f * breath, look * 9f, sway * 1.5f);
+        if (armsCrossed) {
+            // Confident F1 Manager 24 driver arms-folded hero pose
+            rig.upperL.localRotation = Quaternion.Euler(-26f + breath * 1.0f, 22f, 16f);
+            rig.upperR.localRotation = Quaternion.Euler(-28f - breath * 1.0f, -22f, -16f);
+            rig.elbowL.localRotation = Quaternion.Euler(-78f, 42f, 0f);
+            rig.elbowR.localRotation = Quaternion.Euler(-82f, -42f, 0f);
+        } else {
+            // Relaxed athletic motorsport hero stance
+            rig.upperL.localRotation = Quaternion.Euler(-4f + breath * 1.2f, 0f, 8.5f + breath * .8f);
+            rig.upperR.localRotation = Quaternion.Euler(-6f - breath * 1.0f, 0f, -8.5f - breath * .8f);
+            rig.elbowL.localRotation = Quaternion.Euler(-14f, 0f, 0f);
+            rig.elbowR.localRotation = Quaternion.Euler(-18f, 0f, 0f);
+        }
+        rig.head.localRotation = Quaternion.Euler(1.2f * breath, look * 7.5f, sway * 1.0f);
     }
 
     void PoseScene(float t) {
         userYaw = Mathf.Lerp(userYaw, targetYaw, Math.Min(1f, Time.unscaledDeltaTime * 7f));
 
-        // Subtle live car turntable angle, aero DRS flap showcase, and steering micro-pose
+        // Car stays cleanly anchored in its bay (never clips into standing drivers!)
         if (carRig != null && carRig.root.gameObject.activeSelf) {
-            float baseYaw = mode == StudioMode.CreateBranding ? 26f : mode == StudioMode.ChooseTeam ? 20f : mode == StudioMode.HqGarage ? -22f : 14f;
-            float gentleDrift = mode == StudioMode.ChooseTeam ? Mathf.Sin(t * .26f) * 7f : 0f;
-            turntableRoot.localRotation = Quaternion.Euler(0f, baseYaw + userYaw + gentleDrift, 0f);
+            float baseYaw = mode == StudioMode.CreateBranding ? 24f : mode == StudioMode.ChooseTeam ? 20f : mode == StudioMode.HqGarage ? -22f : 14f;
+            turntableRoot.localRotation = Quaternion.Euler(0f, baseYaw, 0f);
 
-            // Periodic smooth DRS rear-wing showcase animation
+            // Smooth periodic active-aero flap & subtle front-wheel showcase pose
             float drsWave = Mathf.Clamp01((Mathf.Sin(t * .65f) - .45f) * 2.2f);
             carRig.SetAero(drsWave);
-            float steerWave = Mathf.Sin(t * .45f) * 3.5f;
+            float steerWave = Mathf.Sin(t * .45f) * 3.0f;
             for (int k = 0; k < 4; k++) carRig.SetWheelPose(k, k < 2 ? steerWave : 0f, 0f, 0f);
             carRig.SetDriverLook(steerWave * .8f, 0f);
         }
 
-        // Smooth real-time character animations
+        // Real-time heroic driver animations
         if (mode == StudioMode.RacePrep) {
-            if (actorA != null) actorA.Pose(.18f + .06f * Mathf.Sin(t * 1.3f), t * .7f, Vector3.zero, false);
-            if (actorB != null) actorB.Pose(.08f, t * .6f + 1.4f, Vector3.zero, false);
+            if (actorA != null) actorA.Pose(.16f + .05f * Mathf.Sin(t * 1.2f), t * .7f, Vector3.zero, false);
+            if (actorB != null) actorB.Pose(.06f, t * .6f + 1.4f, Vector3.zero, false);
         } else if (mode == StudioMode.CreatePrincipal) {
             PoseHeroStanding(actorA, t, .4f, true);
         } else {
-            PoseHeroStanding(actorA, t, .2f, false);
+            PoseHeroStanding(actorA, t, .2f, true);
             PoseHeroStanding(actorB, t, 2.1f, false);
         }
 
-        // Camera Framing (shifted optically left so 3D Car & Characters sit cleanly in the open right half!)
+        // Camera Framing (userYaw orbits the camera around the whole showcase cleanly!)
         Vector3 camPos, lookAt;
         float fov = 38f;
-        float sweep = Mathf.Sin(t * .24f);
+        float sweep = Mathf.Sin(t * .22f);
 
         if (mode == StudioMode.ChooseTeam) {
             if (subMode == 1) {
-                // Car Performance tab: dramatic low 3/4 aero close-up
-                camPos = new Vector3(2.85f + sweep * .45f, 1.12f, 3.65f + Mathf.Cos(t * .24f) * .35f);
-                lookAt = new Vector3(-.55f, .62f, .25f);
+                camPos = new Vector3(2.85f + sweep * .40f, 1.14f, 3.70f + Mathf.Cos(t * .22f) * .30f);
+                lookAt = new Vector3(-.55f, .64f, .25f);
                 fov = 36f;
             } else if (subMode == 2) {
-                // Drivers tab: hero medium shot of BOTH 3D drivers with the car right behind them
-                camPos = new Vector3(.15f + sweep * .25f, 1.38f, 5.15f);
-                lookAt = new Vector3(-.55f, 1.05f, 1.85f);
+                camPos = new Vector3(.15f + sweep * .22f, 1.46f, 5.25f);
+                lookAt = new Vector3(-.52f, 1.12f, 1.85f);
                 fov = 38f;
             } else {
-                // Overview / Info: classic sweeping F1M24 Choose Team 3/4 showroom pan
-                camPos = new Vector3(3.15f + sweep * .65f, 1.48f + Mathf.Sin(t * .18f) * .12f, 4.75f);
-                lookAt = new Vector3(-.68f, .76f, .35f);
+                camPos = new Vector3(3.15f + sweep * .55f, 1.50f + Mathf.Sin(t * .18f) * .10f, 4.85f);
+                lookAt = new Vector3(-.68f, .78f, .35f);
                 fov = 39f;
             }
         } else if (mode == StudioMode.CreateBranding) {
-            // Exact Batch 1 image_8 framing: 2 standing drivers + custom car filling the right 62%!
-            camPos = new Vector3(.55f + sweep * .22f, 1.44f, 5.55f);
-            lookAt = new Vector3(-.72f, .86f, .72f);
+            camPos = new Vector3(.55f + sweep * .20f, 1.48f, 5.60f);
+            lookAt = new Vector3(-.70f, .88f, .72f);
             fov = 38f;
         } else if (mode == StudioMode.CreatePrincipal) {
-            // Exact Batch 1 image_10 framing: hero waist-up 3D character on right side!
-            camPos = new Vector3(.18f + sweep * .08f, 1.36f, 3.72f);
-            lookAt = new Vector3(-.36f, 1.18f, 1.80f);
+            camPos = new Vector3(.18f + sweep * .08f, 1.44f, 3.75f);
+            lookAt = new Vector3(-.36f, 1.24f, 1.80f);
             fov = 34f;
         } else if (mode == StudioMode.HqGarage) {
             if (subMode == 1) {
-                camPos = new Vector3(.30f + sweep * .25f, 1.40f, 5.20f);
-                lookAt = new Vector3(-.45f, 1.02f, 1.75f);
+                camPos = new Vector3(.30f + sweep * .22f, 1.46f, 5.25f);
+                lookAt = new Vector3(-.45f, 1.08f, 1.75f);
                 fov = 39f;
             } else {
-                camPos = new Vector3(3.35f + sweep * .55f, 1.72f, 5.10f);
-                lookAt = new Vector3(-.62f, .74f, .10f);
+                camPos = new Vector3(3.35f + sweep * .48f, 1.72f, 5.15f);
+                lookAt = new Vector3(-.62f, .76f, .10f);
                 fov = 40f;
             }
         } else {
-            // RacePrep: pit box inspection view
-            camPos = new Vector3(2.95f + sweep * .35f, 1.82f, 5.45f);
+            camPos = new Vector3(2.95f + sweep * .32f, 1.82f, 5.45f);
             lookAt = new Vector3(-.30f, .76f, .10f);
             fov = 42f;
+        }
+
+        if (Mathf.Abs(userYaw) > .01f) {
+            Vector3 offset = camPos - lookAt;
+            camPos = lookAt + Quaternion.Euler(0f, userYaw, 0f) * offset;
         }
 
         studioCam.transform.position = stageRoot.TransformPoint(camPos);

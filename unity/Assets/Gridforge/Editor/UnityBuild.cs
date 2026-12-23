@@ -50,7 +50,7 @@ public static class UnityBuild {
             if(fingerprints.Distinct().Count()!=ChassisCatalog.Required.Count)throw new InvalidOperationException("Twelve chassis must have distinct asset binaries");
         }
         foreach(string n in ChassisCatalog.Required)File.Copy(Path.Combine(rigged,n+".glb"),ResourceRoot+"/"+n+".glb",true);
-        foreach(string n in new[]{"driver_helmet","pit_mechanic","pit_equipment"})File.Copy(Path.Combine(authored,"pit-art",n+".glb"),ResourceRoot+"/"+n+".glb",true);
+        foreach(string n in new[]{"driver_helmet","pit_mechanic","studio_driver","pit_equipment"})File.Copy(Path.Combine(authored,"pit-art",n+".glb"),ResourceRoot+"/"+n+".glb",true);
         File.Copy(source+"/native/tyre-sidewall.png",ResourceRoot+"/tyre-sidewall.png",true);
         File.Copy(source+"/native/app-icon.png",ResourceRoot+"/app-icon.png",true);
         foreach(string n in new[]{"title-garage-069.jpg","title-team-069.jpg","title-race-069.jpg","title-wordmark-069.png"})File.Copy(source+"/native/"+n,ResourceRoot+"/"+n,true);

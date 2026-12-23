@@ -353,17 +353,14 @@ public sealed partial class Pitwall {
             MenuText(screen,"Lead "+selTeam.name+" through the 24-round 2026 Championship with "+selTeam.drivers[0].name+" and "+selTeam.drivers[1].name+". Manage car design, wind tunnel & CFD hours, facilities, sponsors, and live pit-wall race strategy.",46,408,476,260,20,White,TextAnchor.UpperLeft,false);
         }
 
-        // Bottom-Center Commentator Quote Box (Exact Batch 1 image_2.png!) + Right Rotate 3D Pill
-        F1DarkCard(620,540,806,162,false,new Color(.10f,.11f,.16f,.90f));
-        MenuText(screen,forQuickRace?"RACE REPLAY · STEP 1":"PADDOCK COMMENTARY",646,554,754,28,17,forQuickRace?F1Magenta:F1Sub,TextAnchor.MiddleLeft,true);
-        MenuLine(646,586,754,1,F1Divider);
+        // Bottom-Right Paddock Commentary Card (1:1 F1 Manager 24 Choose Team — live 3D car & drivers frame cleanly above!)
+        F1DarkCard(584,548,992,154,false,new Color(.10f,.11f,.16f,.90f));
+        MenuText(screen,forQuickRace?"RACE REPLAY · STEP 1":"PADDOCK COMMENTARY",610,562,940,28,17,forQuickRace?F1Magenta:F1Sub,TextAnchor.MiddleLeft,true);
+        MenuLine(610,594,940,1,F1Divider);
         MenuText(screen,forQuickRace
             ? "Select your constructor below to inspect the live 3D car & driver lineup, then tap 'Select Circuit' at top-right to pick any of the 24 Grand Prix tracks."
             : "\""+selTeam.name+" line up with "+selTeam.drivers[0].name+" and "+selTeam.drivers[1].name+" targeting "+seasonObj+" in the 2026 Constructors' Championship. Can your pit wall guide them to silverware this season?\"",
-            646,596,754,96,20,White,TextAnchor.UpperLeft,false);
-
-        F1DarkCard(1442,642,130,60,false,new Color(.10f,.11f,.16f,.92f),()=>{if(studioShowcase)studioShowcase.RotateBy(45f);});
-        MenuText(screen,"↻  3D",1442,642,130,60,20,White,TextAnchor.MiddleCenter,true);
+            610,604,940,88,20,White,TextAnchor.UpperLeft,false);
 
         // Bottom Horizontal Team Logo Strip (11-12 crisp 1:1 tiles — Exact Batch 1 image_2.png!)
         int n=allTeams.Count;

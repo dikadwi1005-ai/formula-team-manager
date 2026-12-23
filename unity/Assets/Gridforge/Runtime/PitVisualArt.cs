@@ -56,8 +56,9 @@ public static class PitVisualArt {
 public sealed class PitMechanicRig {
     public readonly Transform root,hips,head,upperL,upperR,elbowL,elbowR,thighL,thighR,shinL,shinR;
     public Transform Gun {get;private set;}
-    public PitMechanicRig(Transform parent,bool armed){
-        root=PitVisualArt.Spawn("pit_mechanic",parent).transform;
+    public PitMechanicRig(Transform parent,bool armed,string assetKey="pit_mechanic"){
+        string key=Resources.Load<GameObject>("Gridforge/"+assetKey)?assetKey:"pit_mechanic";
+        root=PitVisualArt.Spawn(key,parent).transform;
         hips=PitVisualArt.Find(root,"hips");head=PitVisualArt.Find(root,"crew_head");
         upperL=PitVisualArt.Find(root,"upper_L");upperR=PitVisualArt.Find(root,"upper_R");
         elbowL=PitVisualArt.Find(root,"elbow_L");elbowR=PitVisualArt.Find(root,"elbow_R");
