@@ -9,8 +9,9 @@ namespace Gridforge.Core {
 public sealed class SeasonRoster {
     private readonly TeamIdentity[] teams;private readonly int[] sourceBySlot,slotBySource;
     public readonly int selectedSource;public readonly GridTuning tuning;
-    public SeasonRoster(TeamIdentity[] input,int selected,GridTuning tuning){
-        if(input==null||(input.Length!=11&&input.Length!=12)||selected<0||selected>=input.Length||(input.Length==12&&selected!=11))throw new ArgumentException("Grid/selection");
+    public SeasonRoster(TeamIdentity[] input,int selected,GridTuning tuning):this(input,selected,tuning,false){}
+    public SeasonRoster(TeamIdentity[] input,int selected,GridTuning tuning,bool allowAnySelected){
+        if(input==null||(input.Length!=11&&input.Length!=12)||selected<0||selected>=input.Length||(!allowAnySelected&&input.Length==12&&selected!=11))throw new ArgumentException("Grid/selection");
         this.tuning=tuning??throw new ArgumentNullException(nameof(tuning));
         if(tuning.gridSpacing<=0||tuning.gridLane<=0||tuning.pitSpacing<=0||tuning.minPitBoxSpacing<=0)throw new ArgumentException("Grid tuning");
         selectedSource=selected;teams=new TeamIdentity[input.Length];sourceBySlot=new int[input.Length];slotBySource=new int[input.Length];
@@ -29,6 +30,7 @@ public sealed class SeasonRoster {
     public int playerSlot(int i)=>slotBySource[selectedSource]*2+i;public bool isPlayer(int i)=>i>=0&&i<carCount()&&sourceBySlot[i/2]==selectedSource;
     public SeasonRoster standard(int selected)=>new SeasonRoster(teams.Take(11).ToArray(),selected,tuning);
     public SeasonRoster withCustom(TeamIdentity t){if(t==null||t.name.Length<tuning.minName||t.name.Length>tuning.maxName||!System.Text.RegularExpressions.Regex.IsMatch(t.code,"^[A-Z0-9]{2,4}$")||t.drivers.Any(d=>d.name.Length<tuning.minName||d.name.Length>tuning.maxName)||string.Equals(t.drivers[0].name,t.drivers[1].name,StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Invalid custom identity");return new SeasonRoster(teams.Take(11).Concat(new[]{t}).ToArray(),11,tuning);}
+    public SeasonRoster onlineTwelve(int selected,TeamIdentity twelfth){if(twelfth==null)throw new ArgumentNullException(nameof(twelfth));return new SeasonRoster(teams.Take(11).Concat(new[]{twelfth}).ToArray(),selected,tuning,true);}
     public static TeamIdentity createCustom(GridTuning t,string name,string code,string color,string first,int n1,string second,int n2)=>new TeamIdentity{id="team-"+Guid.NewGuid(),name=name.Trim(),code=code.Trim().ToUpperInvariant(),color=color.Trim().TrimStart('#'),strength=t.newTeamStrength,drivers=new[]{new DriverIdentity{id="driver-"+Guid.NewGuid(),name=first.Trim(),number=n1},new DriverIdentity{id="driver-"+Guid.NewGuid(),name=second.Trim(),number=n2}}};
 }
 public static class GridGeometry {

@@ -5,6 +5,11 @@ namespace Gridforge.Core {
     public float lateralAcceleration, straightSpeed, braking, acceleration, minCurvature,downforceCoefficient,kerbAllowance;
     public float laneRate, laneAcceleration, laneResponse, passSeparation, passMinSpeed, passHorizon, clearanceFront, clearanceRear, carGap, laneClearance, maxHeadingSlope;
     public int optimizerIterations, optimizerRadius, smoothPasses, curvatureRadius;
+    public RacingLineTuning ForVenue(float width){
+        var result=(RacingLineTuning)MemberwiseClone();
+        result.maxOffset=Math.Min(result.maxOffset,width*.5f-carHalfWidth-edgeMargin);
+        result.kerbAllowance=0;return result;
+    }
 }
 // Periodic trajectory in metres. Construction only: no allocation during the race.
 // Race distance remains the nominal centreline distance used for timing and pit gates.
@@ -69,8 +74,11 @@ public sealed class RacingLine {
         for(int i=0;i<count;i++){
             var a=center[Wrap(i-1,count)];var b=center[(i+1)%count];float x=b.x-a.x,z=b.z-a.z,d=Math.Max(.0001f,Distance(a,b));
             normal[i]=new Point3(z/d,(float)Math.Tan(banks[i]*.0174532925f),-x/d);
-            leftBound[i]=Math.Min(t.maxOffset,laneLimit)+t.kerbAllowance*track.KerbAllowance(i*step,-1);
-            rightBound[i]=Math.Min(t.maxOffset,laneLimit)+t.kerbAllowance*track.KerbAllowance(i*step,1);
+            float limit=Math.Min(t.maxOffset,laneLimit);
+            // Unauthored road ribbons cannot use a lane wider than the local turn radius.
+            if(!track.AuthoredSurface){float k=Curvature(center,i,Math.Min(4,t.curvatureRadius));limit=Math.Min(limit,.68f/Math.Max(.005f,Math.Abs(k)));}
+            leftBound[i]=limit+t.kerbAllowance*track.KerbAllowance(i*step,-1);
+            rightBound[i]=limit+t.kerbAllowance*track.KerbAllowance(i*step,1);
         }
         // Projected descent on periodic second differences + offset regularization.
         // This searches for gentle entry/apex/exit transitions in the existing corridor.

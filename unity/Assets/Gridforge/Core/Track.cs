@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 namespace Gridforge.Core {
-[Serializable] public sealed class VenueData {public string key,name,location,country,style;public float length,width;public int laps;public bool survey;public float[] path,banks,pit,pitBoxes,grid,pitDrive,pitLimiter,floodlights,kerbLeft,kerbRight;public float surfaceMinLane,surfaceLaneStep;public int surfaceLaneCount;public string surfaceHeights;public TerrainData terrain;}
+[Serializable] public sealed class VenueData {public string key,name,location,country,style;public float length,width;public int laps;public bool survey;public float[] path,banks,pit,pitBoxes,grid,pitDrive,pitLimiter,floodlights,kerbLeft,kerbRight,barrierLeft,barrierRight;public float surfaceMinLane,surfaceLaneStep;public int surfaceLaneCount;public string surfaceHeights;public TerrainData terrain;}
 [Serializable] public sealed class TerrainData {public float x,y,step;public int nx,ny;public string h;}
 [Serializable] public sealed class CalendarData {public VenueData[] venues;}
 public struct Point3 {public float x,y,z;public Point3(float x,float y,float z){this.x=x;this.y=y;this.z=z;}}
@@ -23,24 +23,27 @@ public sealed class Track {
     public float ClampLane(float d,float lane)=>RaceSim.clamp(lane,-LaneLimit(d,-1),LaneLimit(d,1));
     public float PreferredSlope(float d){const float a=4;return (preferredLane(d+a)-preferredLane(d-a))/(2*a);}
     public Track(string key,VenueData v,RacingLineTuning lineTuning=null){
+        if(v==null||v.path==null||v.path.Length%3!=0||v.banks==null||v.pit==null||
+           !JavaMath.Finite(v.length)||!JavaMath.Finite(v.width)||v.laps<=0||
+           v.path.Any(x=>!JavaMath.Finite(x))||v.banks.Any(x=>!JavaMath.Finite(x))||v.pit.Any(x=>!JavaMath.Finite(x)))throw new ArgumentException("Invalid venue coordinates");
         data=v;this.key=key;name=v.name;location=v.location;country=v.country;style=v.style;length=v.length;width=v.width;laps=v.laps;surveyed=v.survey;
         n=v.path.Length/3;if(n<5||v.banks.Length!=n||length<=0||width<=0||v.pit.Length<3)throw new ArgumentException("Venue data");
         if(HasKerbAtlas){smoothLeft=SmoothKerbs(v.kerbLeft);smoothRight=SmoothKerbs(v.kerbRight);}
         path=new Point3[n];for(int i=0;i<n;i++)path[i]=new Point3(v.path[3*i],v.path[3*i+2],-v.path[3*i+1]);bank=v.banks;pitSide=v.pit[0];pitEntry=v.pit[1];pitExit=v.pit[2];pitSpan=wrap(pitExit-pitEntry);
         pitLimitStart=v.pitLimiter!=null&&v.pitLimiter.Length==2?v.pitLimiter[0]:0;
         pitLimitEnd=v.pitLimiter!=null&&v.pitLimiter.Length==2?v.pitLimiter[1]:pitSpan;
-        if(pitLimitStart<0||pitLimitEnd>pitSpan||pitLimitEnd<=pitLimitStart)throw new ArgumentException("Invalid pit speed gates");
+        if(!JavaMath.Finite(pitLimitStart)||!JavaMath.Finite(pitLimitEnd)||pitLimitStart<0||pitLimitEnd>pitSpan||pitLimitEnd<=pitLimitStart)throw new ArgumentException("Invalid pit speed gates");
         int segments=Math.Max(1,(int)Math.Ceiling(pitSpan));pitStep=pitSpan/segments;pitTimes=new float[segments+1];
         for(int i=0;i<segments;i++)pitTimes[i+1]=pitTimes[i]+pitStep/PitSpeedAtOffset((i+.5f)*pitStep);
         if(v.surfaceLaneCount>0&&!string.IsNullOrEmpty(v.surfaceHeights)){
             var bytes=Convert.FromBase64String(v.surfaceHeights);
-            if(v.surfaceLaneStep<=0||bytes.Length!=n*v.surfaceLaneCount*2)throw new ArgumentException("Invalid authored surface atlas");
+            if(v.surfaceLaneCount<2||!JavaMath.Finite(v.surfaceMinLane)||!JavaMath.Finite(v.surfaceLaneStep)||v.surfaceLaneStep<=0||bytes.LongLength!=(long)n*v.surfaceLaneCount*2)throw new ArgumentException("Invalid authored surface atlas");
             surface=new short[n*v.surfaceLaneCount];for(int i=0;i<surface.Length;i++)surface[i]=(short)(bytes[i*2]|bytes[i*2+1]<<8);
         }
         speedProfile=new float[n];curvature=new float[n];float ds=length/n;
         for(int i=0;i<n;i++){var a=path[(i+n-2)%n];var b=path[i];var c=path[(i+2)%n];float ax=b.x-a.x,az=b.z-a.z,bx=c.x-b.x,bz=c.z-b.z;curvature[i]=(float)Math.Atan2(ax*bz-az*bx,ax*bx+az*bz)/(2*ds);speedProfile[i]=Math.Min(94f,(float)Math.Sqrt(24f/Math.Max(.0025f,Math.Abs(curvature[i]))));}
         for(int q=0;q<2;q++)for(int i=n-1;i>=0;i--)speedProfile[i]=Math.Min(speedProfile[i],(float)Math.Sqrt(speedProfile[(i+1)%n]*speedProfile[(i+1)%n]+30f*ds));
-        if(key=="bahrain"&&lineTuning!=null)racingLine=new RacingLine(this,lineTuning);
+        if(lineTuning!=null&&TrackRaceProfile.ExpandedVenues.Contains(key))racingLine=new RacingLine(this,key=="bahrain"?lineTuning:lineTuning.ForVenue(width));
     }
     public float wrap(float d){float r=d%length;return r<0?r+length:r;}
     private float index(float d)=>wrap(d)/length*n;
@@ -55,6 +58,25 @@ public sealed class Track {
     public float routeCurvature(float d)=>racingLine!=null?racingLine.Curvature(d):curvature[Math.Min(n-1,(int)index(d))];
     public float preferredLane(float d)=>racingLine!=null?racingLine.PreferredLane(d):RaceSim.clamp(routeCurvature(d)*145,-2.5f,2.5f);
     public float motionYaw(float d,float lane,float slope)=>racingLine!=null?racingLine.MotionYaw(d,lane,slope):yaw(d);
+    // Match the procedural venue guard rail exactly; leave authored mesh collision
+    // unclaimed until a road-to-wall geometry atlas exists.
+    public bool GuardRailPresent(float d,int side){
+        if(side==0)return false;
+        if(AuthoredSurface)return GuardRailContactLaneAt(d,side)>0;
+        if(side!=pitSide)return true;
+        float start=pitExit+45,span=wrap(pitEntry-45-start);
+        return wrap(d-start)<span;
+    }
+    public float GuardRailContactLane=>width*.5f+3.3f-TrafficClearance.Width*.5f;
+    public float GuardRailContactLaneAt(float d,int side){
+        if(!AuthoredSurface)return GuardRailContactLane;
+        var arr=side<0?data.barrierLeft:data.barrierRight;
+        if(arr==null||arr.Length!=n)return 0;
+        float f=index(d);int i=Math.Min(n-1,(int)f),j=(i+1)%n;
+        if(arr[i]<=0||arr[j]<=0)return 0;
+        float distance=VehicleMotion.Lerp(arr[i],arr[j],f-i);
+        return Math.Max(0,distance-TrafficClearance.Width*.5f);
+    }
     public bool straight(float d)=>speed(d)>78&&speed(d+65)>78&&Math.Abs(routeCurvature(d))<.0038f;
     // Original geometry-derived straight zones. These are not imported FIA
     // timing-loop coordinates or copied Season Update zone data.

@@ -32,7 +32,7 @@ public sealed class Career {
     public bool sign(int s){if(s<1||s>=SPONSORS.Length||sponsor!=0||round!=0||seasonComplete())return false;sponsor=s;news=SPONSORS[s]+" signed for the season.";return true;}
     public float paceGain(){return (parts[0]*.0016f+parts[1]*.0015f+parts[2]*.0022f+parts[3]*.0005f);}
     public float setupGain(int d){return .009f*staff+.013f*facilities[1]+.012f*training[d]+(morale[d]-75)*.001f;}
-    public float rivalGain(int source){return rivalLevel[source]*.0013f;}
+    public float rivalGain(int source){return TeamRaceProfile.RivalGain(source,rivalLevel[source]);}
     public int constructorPoints(int source){return driverPoints[source*2]+driverPoints[source*2+1];}
     public int constructorRank(int source){int rank=1;for(int i=0;i<roster.teamCount();i++)if(i!=source&&(constructorPoints(i)>constructorPoints(source)||constructorPoints(i)==constructorPoints(source)&&i<source))rank++;return rank;}
     public int[] driverOrder(){return Enumerable.Range(0,roster.carCount()).OrderByDescending(i=>driverPoints[i]).ThenBy(i=>i).ToArray();}
@@ -46,13 +46,14 @@ public sealed class Career {
         balance+=lastIncome;round++;
         news="Round "+round+" complete. "+earned+" points; +"+lastIncome.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)+"M revenue.";
         if(job!=-1&&round>=due){parts[job]++;news+=" "+PARTS[job]+" upgrade fitted.";job=-1;}
-        if(round%3==0)for(int i=0;i<roster.teamCount();i++)if(i!=team&&(i+round/3)%3!=0)rivalLevel[i]=Math.Min(12,rivalLevel[i]+1);
+        for(int i=0;i<roster.teamCount();i++)if(i!=team&&TeamRaceProfile.UpgradeDue(i,round,constructorRank(i),roster.teamCount()))rivalLevel[i]=Math.Min(12,rivalLevel[i]+1);
         return true;
     }
     public bool nextSeason(){if(!seasonComplete())return false;year++;round=0;balance+=20;spent=0;sponsor=0;driverPoints=new int[roster.carCount()];lastFinish=new int[roster.carCount()];if(job!=-1){parts[job]++;job=-1;}due=0;news="New season. Develop the car and secure a commercial partner.";return true;}
     public void validate(){
         if(round<0||round>rounds||year<2026||job< -1||job>=4||due<0||staff<1||staff>5||sponsor<0||sponsor>3||
            !JavaMath.Finite(balance)||balance<0||!JavaMath.Finite(spent)||spent<0||!JavaMath.Finite(lastIncome)||
+           parts==null||facilities==null||morale==null||training==null||driverPoints==null||lastFinish==null||rivalLevel==null||
            parts.Length!=4||facilities.Length!=3||morale.Length!=2||training.Length!=2||
            driverPoints.Length!=roster.carCount()||lastFinish.Length!=roster.carCount()||rivalLevel.Length!=roster.teamCount())
             throw new ArgumentException("Invalid career state");

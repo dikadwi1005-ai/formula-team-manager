@@ -118,18 +118,25 @@ public sealed class VehicleRig {
         // Separate the authored primary/secondary/accent surfaces; no default blue wings left on every team.
         Color primary=color,secondary=Hex("20262E"),accent=Color.Lerp(color,Color.white,.22f);
         switch(teamId){
-            case "team-mclaren":primary=Hex("EC790C");secondary=Hex("161C24");accent=Hex("F2B24A");break;
-            case "team-ferrari":primary=Hex("D31524");secondary=Hex("171B20");accent=Hex("F3F0EA");break;
-            case "team-red-bull-racing":primary=Hex("132241");secondary=Hex("172237");accent=Hex("E69C2C");break;
-            case "team-mercedes":primary=Hex("9AA5AC");secondary=Hex("182129");accent=Hex("22C7B5");break;
-            case "team-aston-martin":primary=Hex("086B57");secondary=Hex("172925");accent=Hex("CADB34");break;
-            case "team-alpine":primary=Hex("2464AD");secondary=Hex("1B2540");accent=Hex("E696C9");break;
-            case "team-racing-bulls":primary=Hex("E6E8EE");secondary=Hex("253D88");accent=Hex("648BDD");break;
-            case "team-haas":primary=Hex("E5E5E3");secondary=Hex("191C22");accent=Hex("D13C41");break;
-            case "team-williams":primary=Hex("2459AD");secondary=Hex("17232E");accent=Hex("E6E9ED");break;
-            case "team-audi":primary=Hex("B4B9C0");secondary=Hex("24262B");accent=Hex("EB4B3A");break;
-            case "team-cadillac":primary=Hex("292C31");secondary=Hex("E0DDD1");accent=Hex("B6A16B");break;
+            case "team-mclaren":primary=Hex("FF8000");secondary=Hex("12151B");accent=Hex("00C8E6");break;
+            case "team-ferrari":primary=Hex("E8002D");secondary=Hex("14171C");accent=Hex("FFF200");break;
+            case "team-red-bull-racing":primary=Hex("0F1E3F");secondary=Hex("121A2E");accent=Hex("F7C600");break;
+            case "team-mercedes":primary=Hex("C4CCD2");secondary=Hex("12171D");accent=Hex("00D2BE");break;
+            case "team-aston-martin":primary=Hex("006B54");secondary=Hex("101D1A");accent=Hex("CEDC00");break;
+            case "team-alpine":primary=Hex("0066CC");secondary=Hex("141B2B");accent=Hex("F363B9");break;
+            case "team-racing-bulls":primary=Hex("F2F4F8");secondary=Hex("1B3898");accent=Hex("E31C25");break;
+            case "team-haas":primary=Hex("F0F1F3");secondary=Hex("16181D");accent=Hex("E6002B");break;
+            case "team-williams":primary=Hex("005AFF");secondary=Hex("0E192E");accent=Hex("38C6F4");break;
+            case "team-audi":primary=Hex("C8CDD4");secondary=Hex("17191E");accent=Hex("FF2A1F");break;
+            case "team-cadillac":primary=Hex("16181E");secondary=Hex("D9DCE2");accent=Hex("D4AF37");break;
         }
+        ApplyPaint(primary,secondary,accent,teamId,number);
+    }
+    public void PaintCustom(Color primary,Color secondary,Color accent,int number=1,string layoutTeamId=""){
+        this.teamId=layoutTeamId??"";
+        ApplyPaint(primary,secondary,accent,this.teamId,number);
+    }
+    void ApplyPaint(Color primary,Color secondary,Color accent,string teamId,int number){
         var block=new MaterialPropertyBlock();
         var livery=Resources.Load<Material>("Gridforge/LiveryPaint");
         if(!livery)throw new InvalidOperationException("Original livery coat material missing");
@@ -155,7 +162,7 @@ public sealed class VehicleRig {
                     block.SetMatrix("_PaintToCar",root.worldToLocalMatrix*renderer.localToWorldMatrix);
                     block.SetVector("_CarShape",new Vector4(bodyWidth*.5f,bodyLength*.5f,groundBind,0));
                     block.SetVector("_PaintLayout",new Vector4(layout.Edge,layout.Sweep,layout.Curve,layout.Stripe));
-                    block.SetVector("_PaintExtra",new Vector4(layout.Spine,layout.Tail,0,0));
+                    block.SetVector("_PaintExtra",new Vector4(layout.Spine,layout.Tail,layout.NoseBand,layout.SideSlash));
                     block.SetColor("_SecondaryColor",secondary);block.SetColor("_AccentColor",accent);
                     // Pick against the actual centre paint, not merely the team base.
                     float centerValue=layout.Spine>0?Mathf.Max(primary.grayscale,accent.grayscale):primary.grayscale;
@@ -176,20 +183,20 @@ public sealed class VehicleRig {
     }
     public void SetDriverLook(float steering,float load){if(CockpitWheel)CockpitWheel.localRotation=Quaternion.AngleAxis(Mathf.Clamp(-steering*2.4f,-80,80),cockpitAxis);if(DriverHelmet)DriverHelmet.localRotation=Quaternion.Euler(Mathf.Clamp(load,-1,1)*4,Mathf.Clamp(steering*.38f,-12,12),Mathf.Clamp(-steering*.12f,-4,4));}
     static Color RimColor(string id){
-        // Team-specific metallic finish on independently differentiated rim geometry.
+        // Forged metallic alloy finishes matching modern F1 multi-spoke wheels.
         switch(id){
-            case "team-ferrari":return Hex("484B4E");
-            case "team-mercedes":return Hex("474E55");
-            case "team-red-bull-racing":return Hex("252932");
-            case "team-mclaren":return Hex("292E34");
-            case "team-audi":return Hex("4D5359");
-            case "team-haas":return Hex("42474D");
-            case "team-cadillac":return Hex("3A4046");
-            case "team-williams":return Hex("3D4249");
-            case "team-alpine":return Hex("5A6474");
-            case "team-racing-bulls":return Hex("363C43");
-            case "team-aston-martin":return Hex("343A37");
-            default:return Hex("777C84");
+            case "team-ferrari":return Hex("7C828A");
+            case "team-mercedes":return Hex("9CA5AE");
+            case "team-red-bull-racing":return Hex("525B6B");
+            case "team-mclaren":return Hex("58606A");
+            case "team-audi":return Hex("9298A0");
+            case "team-haas":return Hex("7A8088");
+            case "team-cadillac":return Hex("B59B5C");
+            case "team-williams":return Hex("7B8796");
+            case "team-alpine":return Hex("8B96A6");
+            case "team-racing-bulls":return Hex("D6DAE2");
+            case "team-aston-martin":return Hex("62706A");
+            default:return Hex("969DA6");
         }
     }
     public void SetMirror(Texture texture,Vector3 forward,Vector3 right){
@@ -218,6 +225,36 @@ public sealed class VehicleRig {
         w.steer.localRotation=Quaternion.AngleAxis(k<2?Mathf.Clamp(steerDegrees,-32,32):0,Vector3.up);
         w.spin.localRotation=Quaternion.AngleAxis(VehicleMotion.WrapAngle(rollingDegrees),Vector3.right);
     }
+    float displayedBody=-1,displayedSide; readonly List<(MeshFilter filter,Mesh source,Mesh clone,Vector3[] bind)> deform=new List<(MeshFilter,Mesh,Mesh,Vector3[])>();
+    public void SetDamage(float frontDamage,float rearDamage,float side,bool repaired,float bodyDamage=0){
+        front.gameObject.SetActive(frontDamage<.86f);
+        if(frontDamage>0)front.localRotation*=Quaternion.Euler(12*frontDamage,6*side*frontDamage,side*18*frontDamage);
+        if(rearDamage>0)rearAssembly.localRotation*=Quaternion.Euler(-9*rearDamage,side*12*rearDamage,side*14*rearDamage);
+        if(Mathf.Abs(displayedBody-bodyDamage)<.005f&&displayedSide==side)return;
+        displayedBody=bodyDamage;displayedSide=side;
+        if(bodyDamage<=0){foreach(var item in deform){item.filter.sharedMesh=item.source;ReleaseDamageMesh(item.clone);}deform.Clear();return;}
+        if(deform.Count==0){
+            foreach(var filter in root.GetComponentsInChildren<MeshFilter>(true)){
+                var mesh=filter.sharedMesh;if(!IsStaticBody(filter.transform)||!mesh||!mesh.isReadable)continue;
+                var copy=UnityEngine.Object.Instantiate(mesh);copy.name=mesh.name+" localized impact";
+                deform.Add((filter,mesh,copy,mesh.vertices));filter.sharedMesh=copy;
+            }
+        }
+        foreach(var item in deform){
+            var vertices=(Vector3[])item.bind.Clone();var map=root.worldToLocalMatrix*item.filter.transform.localToWorldMatrix;var inv=map.inverse;
+            for(int i=0;i<vertices.Length;i++){
+                var v=map.MultiplyPoint3x4(vertices[i]);
+                float sideWeight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.24f,.78f,v.x*side));
+                float endWeight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(bodyLength*.17f,bodyLength*.49f,Mathf.Abs(v.z)));
+                float weight=sideWeight*endWeight*bodyDamage;
+                v.x-=side*.13f*weight;v.y-=.055f*weight;v.z-=Mathf.Sign(v.z)*.08f*weight;
+                vertices[i]=inv.MultiplyPoint3x4(v);
+            }
+            item.clone.vertices=vertices;item.clone.RecalculateBounds();
+        }
+    }
+    static void ReleaseDamageMesh(Mesh m){if(!m)return;if(Application.isPlaying)UnityEngine.Object.Destroy(m);else UnityEngine.Object.DestroyImmediate(m);}
+    public void DisposeDamage(){foreach(var item in deform){if(item.filter)item.filter.sharedMesh=item.source;if(item.clone)ReleaseDamageMesh(item.clone);}deform.Clear();}
     public void SetAero(float wing){
         bool flip=InvertedAero;int phase=flip?profile.flipPhase:profile.rearPhase;
         float upper=CarVisualRules.WingPhase(wing,phase,true),middle=CarVisualRules.WingPhase(wing,phase,false);

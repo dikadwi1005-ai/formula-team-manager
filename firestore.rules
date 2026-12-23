@@ -1,0 +1,76 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// Collection leagues (ID: room code GF-XXXX) -> server-authoritative via Firebase Admin SDK only.
+//   fields: code (string <= 16), status (string <= 32), seasonSeed (int), round (int), laps (int),
+//           venueKey (string <= 40), roundSeed (int), roundNonce (string <= 64), raceStartedAtMs (int),
+//           hostUid (string), hostName (string <= 100), hostTeamId (int 0..11), hostReady (bool),
+//           rivalUid (string), rivalName (string <= 100), rivalTeamId (int -1..11), rivalReady (bool),
+//           memberIds (list<string>, size 1..2), aiTeamIds (list<int>, size 10..11),
+//           standings (list<int>, size 24), submissions (map), lastVerifiedOrder (list<int>),
+//           antiCheatFlags (int >= 0), createdAtMs (int), updatedAtMs (int)
+// Collection audit_logs (ID: auto) -> anti-cheat violation log, written & read exclusively by Admin SDK backend.
+// Collection users (ID: uid) -> player profile (uid, displayName, updatedAt), owner read/write only.
+//
+// Access Matrix:
+// - leagues: get/list -> authenticated participant where request.auth.uid in resource.data.memberIds; create/update/delete -> denied for clients (Cloud Run Admin SDK only, anti-cheat enforcement).
+// - audit_logs: read/write -> denied for all clients (Cloud Run Admin SDK only).
+// - users/{userId}: get/create/update/delete -> owner only (request.auth.uid == userId) with strict schema & size bounds; list -> denied.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName'])
+        && data.keys().hasOnly(['uid', 'displayName', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // Player profile documents (strict owner-only, no PII stored here)
+    match /users/{userId} {
+      allow get, delete: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidUser(request.resource.data, userId);
+      allow update: if isOwner(userId)
+        && isValidUser(request.resource.data, userId)
+        && areImmutableFieldsUnchanged(['uid']);
+    }
+
+    // 12-team Online Leagues (2 human players + 10 AI):
+    // Participants may read their own leagues; ALL writes are server-authoritative (Cloud Run Admin SDK)
+    // to enforce anti-cheat verification, cost-cap checks, and deterministic race scoring.
+    match /leagues/{leagueCode} {
+      allow get, list: if isAuthenticated()
+        && resource.data.memberIds is list
+        && request.auth.uid in resource.data.memberIds;
+      allow create, update, delete: if false;
+    }
+
+    // Server-only anti-cheat audit logs (no client read or write)
+    match /audit_logs/{logId} {
+      allow read, write: if false;
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

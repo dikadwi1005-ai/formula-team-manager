@@ -30,7 +30,14 @@ public static class UnityBuild {
             using var input=File.OpenRead(path);using var zip=new GZipStream(input,CompressionMode.Decompress);using var output=File.Create(ResourceRoot+"/Tracks/"+venue.key+".json");zip.CopyTo(output);
         }
         File.WriteAllText(ResourceRoot+"/calendar.json",JsonUtility.ToJson(new CalendarData{venues=active}));
-        foreach(string n in new[]{"season-2026.json","grid-tuning.json","bahrain-look.json"})File.Copy(source+"/data/"+n,ResourceRoot+"/"+n,true);
+        string scenery=Path.Combine(source,"authored","bahrain","scenery");
+        Directory.CreateDirectory(ResourceRoot+"/Scenery");
+        foreach(string venue in TrackRaceProfile.ExpandedVenues.Where(k=>k!="bahrain")){
+            string file=Path.Combine(scenery,venue+".json");
+            if(!File.Exists(file))throw new FileNotFoundException("Missing prepared geographic scenery",file);
+            File.Copy(file,ResourceRoot+"/Scenery/"+venue+".json",true);
+        }
+        foreach(string n in new[]{"season-2026.json","grid-tuning.json","bahrain-look.json","soundpack-2026.json","soundpack-mobile.json"})File.Copy(source+"/data/"+n,ResourceRoot+"/"+n,true);
         string authored=Path.Combine(source,"authored","bahrain");string rigged=Path.Combine(authored,"rigged");
         File.Copy(Path.Combine(rigged,"wheel-markings.json"),ResourceRoot+"/wheel-markings.json",true);
         File.Copy(Path.Combine(rigged,"number-placement.json"),ResourceRoot+"/number-placement.json",true);
@@ -43,8 +50,9 @@ public static class UnityBuild {
             if(fingerprints.Distinct().Count()!=ChassisCatalog.Required.Count)throw new InvalidOperationException("Twelve chassis must have distinct asset binaries");
         }
         foreach(string n in ChassisCatalog.Required)File.Copy(Path.Combine(rigged,n+".glb"),ResourceRoot+"/"+n+".glb",true);
-        foreach(string n in new[]{"driver_helmet","pit_mechanic","pit_equipment"})File.Copy(Path.Combine(authored,"pit-art",n+".glb"),ResourceRoot+"/"+n+".glb",true);
+        foreach(string n in new[]{"driver_helmet","pit_mechanic","studio_driver","pit_equipment"})File.Copy(Path.Combine(authored,"pit-art",n+".glb"),ResourceRoot+"/"+n+".glb",true);
         File.Copy(source+"/native/tyre-sidewall.png",ResourceRoot+"/tyre-sidewall.png",true);
+        File.Copy(source+"/native/app-icon.png",ResourceRoot+"/app-icon.png",true);
         foreach(string n in new[]{"title-garage-069.jpg","title-team-069.jpg","title-race-069.jpg","title-wordmark-069.png"})File.Copy(source+"/native/"+n,ResourceRoot+"/"+n,true);
         foreach(var path in Directory.GetFiles(source+"/fonts","*.ttf"))File.Copy(path,ResourceRoot+"/"+Path.GetFileName(path),true);
         foreach(var path in Directory.GetFiles(source+"/surfaces","*-color.jpg"))File.Copy(path,ResourceRoot+"/"+Path.GetFileName(path),true);
@@ -54,24 +62,23 @@ public static class UnityBuild {
         File.Copy(Path.GetFullPath(source+"/../ASSETS.md"),ResourceRoot+"/credits.txt",true);
         File.AppendAllText(ResourceRoot+"/credits.txt","\n"+File.ReadAllText(Path.Combine(authored,"ATTRIBUTION.txt")));
         string audioRoot=ResourceRoot+"/Audio";Directory.CreateDirectory(audioRoot);
-        var motors=Gridforge.UnityApp.EngineAudio.Families.SelectMany(f=>Gridforge.UnityApp.EngineAudio.Layers.Select(l=>f+"_"+l)).ToArray();
-        foreach(var old in new[]{"engine_low.wav","engine_mid.wav","engine_high.wav","f1_pass_a.ogg","f1_pass_b.ogg"}){
-            var obsolete=audioRoot+"/"+old;if(File.Exists(obsolete))File.Delete(obsolete);if(File.Exists(obsolete+".meta"))File.Delete(obsolete+".meta");
+        // Engine samples come from the user-imported OGG pack, not generated RPM approximations.
+        foreach(var old in Directory.GetFiles(audioRoot,"*.wav").Concat(new[]{audioRoot+"/f1_pass_a.ogg",audioRoot+"/f1_pass_b.ogg"})){
+            if(File.Exists(old))File.Delete(old);if(File.Exists(old+".meta"))File.Delete(old+".meta");
         }
-        foreach(string n in motors.Select(n=>n+".wav").Concat(new[]{"grandstand.ogg","tyre_lock.ogg","wheelgun.ogg"}))
+        foreach(string n in new[]{"grandstand.ogg","tyre_lock.ogg","wheelgun.ogg"})
             File.Copy(Path.Combine(source,"audio",n),Path.Combine(audioRoot,n),true);
         File.AppendAllText(ResourceRoot+"/credits.txt","\n"+File.ReadAllText(Path.Combine(source,"audio","ATTRIBUTION.txt")));
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-        foreach(string n in motors){
-            string path=audioRoot+"/"+n+".wav";var importer=AssetImporter.GetAtPath(path) as AudioImporter;
-            if(!importer)throw new InvalidOperationException("Engine waveform import failed "+n);
-            var settings=importer.defaultSampleSettings;settings.loadType=AudioClipLoadType.DecompressOnLoad;settings.compressionFormat=AudioCompressionFormat.PCM;settings.sampleRateSetting=AudioSampleRateSetting.PreserveSampleRate;importer.defaultSampleSettings=settings;importer.SaveAndReimport();
+        foreach(string n in new[]{"grandstand","tyre_lock","wheelgun"}){
+            string path=audioRoot+"/"+n+".ogg";var importer=AssetImporter.GetAtPath(path) as AudioImporter;
+            if(!importer)throw new InvalidOperationException("Recorded ancillary audio import failed "+n);
+            var settings=importer.defaultSampleSettings;settings.loadType=AudioClipLoadType.CompressedInMemory;settings.compressionFormat=AudioCompressionFormat.Vorbis;importer.defaultSampleSettings=settings;importer.SaveAndReimport();
             var wave=Resources.Load<AudioClip>("Gridforge/Audio/"+n);
-            if(!wave||wave.samples<17640||wave.channels!=1||wave.frequency!=44100)throw new InvalidOperationException("Recorded motor audio failed validation "+n);
-            if(!wave.GetData(new float[64],0))throw new InvalidOperationException("Recorded motor PCM cannot be read "+n);
+            if(!wave||wave.length<=0)throw new InvalidOperationException("Recorded ancillary audio missing "+n);
         }
         var packaged=Resources.Load<TextAsset>("Gridforge/calendar");
-        if(!packaged)throw new InvalidOperationException("Active calendar missing");
+        if(!packaged)throw new InvalidOperationException("Packaged calendar missing");
         var actual=JsonUtility.FromJson<CalendarData>(packaged.text).venues;
         if(actual.Length!=ActiveCalendar.RoundCount||actual.Any(v=>v.key==ActiveCalendar.ExcludedVenue)||
            Resources.Load<TextAsset>("Gridforge/Tracks/"+ActiveCalendar.ExcludedVenue)!=null||
@@ -130,13 +137,24 @@ public static class UnityBuild {
         go.AddComponent<Gridforge.UnityApp.Pitwall>();
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
-        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.30";
+        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.50";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.gridforge.pitwall.unity");
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;PlayerSettings.allowedAutorotateToLandscapeLeft=true;PlayerSettings.allowedAutorotateToLandscapeRight=true;PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=90;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
+        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;PlayerSettings.Android.bundleVersionCode=110;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3,GraphicsDeviceType.Vulkan});
+        PlayerSettings.SplashScreen.show=false;
+        PlayerSettings.SplashScreen.showUnityLogo=false;
+        var iconImporter=AssetImporter.GetAtPath(ResourceRoot+"/app-icon.png") as TextureImporter;
+        if(iconImporter==null)throw new InvalidOperationException("App icon import failed");
+        iconImporter.isReadable=true;iconImporter.mipmapEnabled=false;iconImporter.npotScale=TextureImporterNPOTScale.None;iconImporter.textureCompression=TextureImporterCompression.Uncompressed;iconImporter.maxTextureSize=512;iconImporter.SaveAndReimport();
+        var iconTex=AssetDatabase.LoadAssetAtPath<Texture2D>(ResourceRoot+"/app-icon.png");
+        if(!iconTex)throw new InvalidOperationException("App icon texture missing");
+        PlayerSettings.SetIcons(NamedBuildTarget.Unknown,new[]{iconTex},IconKind.Any);
+        int[] androidIconSizes=PlayerSettings.GetIconSizes(NamedBuildTarget.Android,IconKind.Any);
+        if(androidIconSizes!=null&&androidIconSizes.Length>0)PlayerSettings.SetIcons(NamedBuildTarget.Android,Enumerable.Repeat(iconTex,androidIconSizes.Length).ToArray(),IconKind.Any);
+        Debug.Log("PASS custom Android app icon & boot splash configured ("+iconTex.width+"x"+iconTex.height+")");
         var smokeShader=Shader.Find("Sprites/Default");if(!smokeShader)throw new InvalidOperationException("Incident smoke shader missing");
         string smokePath=ResourceRoot+"/IncidentSmoke.mat";if(!AssetDatabase.LoadAssetAtPath<Material>(smokePath))AssetDatabase.CreateAsset(new Material(smokeShader),smokePath);
         var standard=Shader.Find("Standard");if(!standard)throw new InvalidOperationException("Standard shader missing");
@@ -157,7 +175,7 @@ public static class UnityBuild {
     }
     public static void BuildAndroid(){
         Prepare();EditorUserBuildSettings.buildAppBundle=false;
-        string path="build/Android/Gridforge-Pitwall-Unity-0.6.30.apk";
+        string path="build/Android/Gridforge-Pitwall-Unity-0.6.50.apk";
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         try{
             // GameCI decodes androidKeystoreBase64 into the Unity project root before starting the Editor.

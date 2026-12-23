@@ -1,7 +1,7 @@
 name: Unity Android Migration
 on:
   push:
-    branches: [main]
+    branches: [main, rracing-v031-source]
     paths:
       - 'unity/**'
       - 'assets/data/**'
@@ -60,6 +60,10 @@ jobs:
           done
       - name: Convert source asset and derive real mesh route
         run: python unity/Tools/prepare_bahrain_asset.py --source source/Dilmun.zip --venue assets/tracks/bahrain.venue.track --out authored --shared-textures source/shared
+      - name: Measure authored trackside barrier distances
+        run: python scripts/measure_barrier_atlas.py
+      - name: Prepare geographic trackside scenery for nine additional venues
+        run: python scripts/prepare_venue_scenery.py --out authored/scenery
       - name: Independently verify actual GLB road and pit projection
         run: python scripts/check_bahrain_mesh.py
       - name: Prepare independently rigged aero, lens and round wheel meshes
@@ -89,7 +93,7 @@ jobs:
           name: bahrain-authored-unity-asset
           path: authored/
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 1
   preview:
     name: Render Bahrain source art dry and wet
     needs: authored
@@ -112,6 +116,7 @@ jobs:
           name: bahrain-cohesive-source-preview
           path: preview/
           if-no-files-found: error
+          retention-days: 3
   core:
     name: C# race regression
     needs: authored
@@ -199,6 +204,7 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.30' || 'gridforge-unity-android-test-0.6.30' }}
-          path: '**/Gridforge-Pitwall-Unity-0.6.30.apk'
+          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.50' || 'gridforge-unity-android-test-0.6.50' }}
+          path: '**/Gridforge-Pitwall-Unity-0.6.50.apk'
           if-no-files-found: error
+          retention-days: 7

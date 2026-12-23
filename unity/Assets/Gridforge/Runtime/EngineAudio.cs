@@ -1,106 +1,193 @@
 using System;
-using Gridforge.Core;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
+using UnityEngine.Networking;
+using Gridforge.Core;
 namespace Gridforge.UnityApp {
-/// <summary>Recorded PCM bank with independent supplier playback families,
-/// continuous phase/RPM, gain-limited spatial mix and shift hysteresis.
-/// Generic 2024 source cars, not identified as actual 2026 power units.</summary>
+/// <summary>Bounded PCM playback of measured, cropped source recordings. No long sweeps or synthesized engine layers.</summary>
 public sealed class EngineAudio : MonoBehaviour {
-    const int Rate=44100,MaxVoices=24,Bands=3;
-    static readonly float[] ReferenceRpm={6000,8500,11000};
-    public static readonly string[] Families={"mercedes","ferrari","rbpt_ford","honda","audi"};
-    public static readonly string[] Layers={"low","mid","high"};
     sealed class Voice {
-        public volatile float targetRpm=4200,targetLoad=.2f,targetGain,targetPan,targetGear=1,targetExterior;
-        public volatile int family;
-        public int requestedGear=1;public float rpm=4200,load=.2f,gain,pan,gear=1,shift=1,lowpass,exterior;
-        public readonly double[] phase=new double[Bands];
+        public AudioSource a,b;public MobileSoundSample sa,sb;
+        public int id=-1,gear=1,active,warmIndex;public bool touched,wanted,audible,external,focused;
+        public string profile="",category="";public float gain,pan,rpm=4200,doppler=1,accel,nextSwitch,nextWarm,lastDamage=-10;
+        public AudioSource Current=>active==0?a:b;
+        public AudioSource Other=>active==0?b:a;
+        public MobileSoundSample CurrentSample=>active==0?sa:sb;
     }
-    AudioSource source,effects,crowd;AudioClip clip,tyre,wheelgun;
-    readonly Voice[] voices=new Voice[MaxVoices];readonly float[][][] bank=new float[5][][];
-    bool launch;float nextGun,nextSkid;
-    static AudioClip Required(string name){
-        var result=Resources.Load<AudioClip>("Gridforge/Audio/"+name);
-        if(!result)throw new InvalidOperationException("Missing licensed race audio "+name);
-        return result;
+    sealed class Entry{public MobileSoundSample sample;public AudioClip clip;public float used;public bool failed,loading;}
+    readonly Voice[] voices=new Voice[MobileEngineMix.Cars];
+    readonly Dictionary<string,Entry> cache=new Dictionary<string,Entry>(MobileEngineMix.MaxCache+MobileEngineMix.MaxQueue);
+    readonly List<Entry> queue=new List<Entry>(MobileEngineMix.MaxQueue);
+    MobileSoundCatalog catalog;string root;bool ready,silent=true,launch;Coroutine loader;
+    AudioSource crowd,wheelgun,fx;float lastGun=-10,nextTrim,lastFx=-10,fxUntil;
+    int pendingFxId=-1;MobileSoundSample pendingFx;float pendingGain,pendingPan,pendingUntil;
+    AudioSource Source(string label,bool loop){
+        var node=new GameObject(label);node.transform.SetParent(transform,false);
+        var a=node.AddComponent<AudioSource>();a.loop=loop;a.playOnAwake=false;a.spatialBlend=0;a.volume=0;a.dopplerLevel=0;return a;
     }
     public void Build(){
-        for(int f=0;f<Families.Length;f++){
-            bank[f]=new float[Bands][];
-            for(int k=0;k<Bands;k++){
-                var loop=Required(Families[f]+"_"+Layers[k]);
-                if(loop.channels!=1||loop.frequency!=Rate||loop.samples<Rate*.40f)throw new InvalidOperationException("Invalid recorded power-unit loop "+loop.name);
-                bank[f][k]=new float[loop.samples];
-                if(!loop.GetData(bank[f][k],0))throw new InvalidOperationException("Cannot read recorded power-unit PCM "+loop.name);
-            }
+        crowd=Source("Recorded spectator field ambience",true);crowd.clip=Resources.Load<AudioClip>("Gridforge/Audio/grandstand");
+        wheelgun=Source("Recorded impact wrench",false);wheelgun.clip=Resources.Load<AudioClip>("Gridforge/Audio/wheelgun");
+        fx=Source("Single recorded event",false);
+        if(!SoundPackInstall.Ready)return;
+        try{catalog=SoundPackInstall.Catalog();root=SoundPackInstall.Root;ready=true;}
+        catch(Exception ex){Debug.LogWarning("Mobile sound pack unavailable: "+ex.Message);return;}
+        for(int i=0;i<voices.Length;i++)voices[i]=new Voice{a=Source("Mobile engine "+i+" A",true),b=Source("Mobile engine "+i+" B",true)};
+    }
+    Voice Find(int id){foreach(var v in voices)if(v!=null&&v.id==id)return v;return null;}
+    void ResetVoice(Voice v){
+        v.a.Stop();v.b.Stop();v.a.clip=v.b.clip=null;v.sa=v.sb=null;v.a.volume=v.b.volume=0;v.id=-1;v.gear=1;v.active=0;v.touched=v.wanted=v.audible=false;v.category="";v.profile="";v.accel=0;v.nextSwitch=0;v.nextWarm=0;v.warmIndex=0;v.lastDamage=-10;
+    }
+    public void BeginFrame(int[] selected){silent=false;if(!ready)return;foreach(var v in voices){v.touched=false;v.wanted=v.id>=0&&Array.IndexOf(selected,v.id)>=0;}}
+    public void EndFrame(){if(!ready)return;foreach(var v in voices)if(!v.touched){v.audible=false;v.gain=0;}}
+    Voice GetVoice(int id){
+        var current=Find(id);if(current!=null)return current;
+        Voice choice=null;
+        foreach(var v in voices)if(!v.touched&&!v.wanted&&(choice==null||v.id<0||!v.audible&&choice.audible))choice=v;
+        if(choice==null)return null;
+        ResetVoice(choice);choice.id=id;choice.wanted=true;return choice;
+    }
+    AudioClip Request(MobileSoundSample sample,bool priority=false){
+        if(sample==null||!ready)return null;
+        if(cache.TryGetValue(sample.path,out var entry)){entry.used=Time.unscaledTime;return entry.clip;}
+        if(queue.Count>=MobileEngineMix.MaxQueue){
+            if(!priority)return null;
+            var discard=queue[queue.Count-1];queue.RemoveAt(queue.Count-1);cache.Remove(discard.sample.path);
         }
-        for(int j=0;j<MaxVoices;j++){voices[j]=new Voice();for(int k=0;k<Bands;k++)voices[j].phase[k]=(j*1739+k*811)%bank[0][k].Length;}
-        source=gameObject.AddComponent<AudioSource>();source.playOnAwake=false;source.loop=true;source.spatialBlend=0;source.volume=.92f;source.priority=32;
-        effects=gameObject.AddComponent<AudioSource>();effects.playOnAwake=false;effects.spatialBlend=0;effects.volume=.55f;
-        crowd=gameObject.AddComponent<AudioSource>();crowd.playOnAwake=false;crowd.spatialBlend=0;crowd.loop=true;crowd.volume=0;crowd.clip=Required("grandstand");crowd.Play();
-        tyre=Required("tyre_lock");wheelgun=Required("wheelgun");
-        clip=AudioClip.Create("Recorded five-family power-unit mixer",Rate*2,2,Rate,true,Fill);source.clip=clip;source.Play();
+        Trim();
+        // At most a bounded number of decoded/in-flight clips.
+        if(cache.Count>=MobileEngineMix.MaxCache+MobileEngineMix.MaxQueue+1)return null;
+        var e=new Entry{sample=sample,used=Time.unscaledTime};cache.Add(sample.path,e);
+        if(priority)queue.Insert(0,e);else queue.Add(e);
+        if(loader==null)loader=StartCoroutine(Drain());
+        return null;
+    }
+    IEnumerator Drain(){
+        while(queue.Count>0){
+            var e=queue[0];queue.RemoveAt(0);e.loading=true;
+            using(var req=UnityWebRequestMultimedia.GetAudioClip(new Uri(Path.Combine(root,e.sample.path)).AbsoluteUri,AudioType.WAV)){
+                req.timeout=10;
+                ((DownloadHandlerAudioClip)req.downloadHandler).compressed=false;
+                yield return req.SendWebRequest();
+                if(req.result==UnityWebRequest.Result.Success){e.clip=DownloadHandlerAudioClip.GetContent(req);if(e.clip)e.clip.name=e.sample.path;else e.failed=true;}
+                else e.failed=true;
+            }
+            e.loading=false;Trim();
+            // Even a fast file read may not start another decode in the same frame.
+            yield return null;
+        }
+        loader=null;
+    }
+    bool InUse(AudioClip clip){if(!clip)return false;if(fx&&fx.clip==clip)return true;foreach(var v in voices)if(v!=null&&(v.a.clip==clip||v.b.clip==clip))return true;return false;}
+    void Trim(){
+        while(cache.Count>=MobileEngineMix.MaxCache){
+            string oldest=null;float time=float.PositiveInfinity;
+            foreach(var kv in cache){var e=kv.Value;if(e.loading||queue.Contains(e)||InUse(e.clip)||e.used>=time)continue;oldest=kv.Key;time=e.used;}
+            if(oldest==null)break;
+            var entry=cache[oldest];if(entry.clip)Destroy(entry.clip);cache.Remove(oldest);
+        }
     }
     public void SetLaunch(bool value){launch=value;}
-    public void Silence(){foreach(var v in voices)if(v!=null)v.targetGain=0;if(crowd)crowd.volume=0;if(effects&&effects.isPlaying)effects.Stop();}
-    public void SetAmbience(bool exterior,bool grid,float timeScale){
-        if(!crowd)return;float target=timeScale<=0?0:grid?.08f:exterior?.035f:.008f;
-        crowd.volume=Mathf.MoveTowards(crowd.volume,target,Time.unscaledDeltaTime*.38f);
+    public void Silence(){
+        if(silent)return;silent=true;pendingFx=null;pendingFxId=-1;
+        foreach(var v in voices)if(v!=null)ResetVoice(v);
+        if(crowd)crowd.Stop();if(fx){fx.Stop();fx.clip=null;}if(wheelgun)wheelgun.Stop();
+        foreach(var e in queue)cache.Remove(e.sample.path);queue.Clear();
+    }
+    public void SetAmbience(bool exterior,bool grid,float scale){
+        if(!crowd||!crowd.clip)return;float target=exterior&&scale>0&&scale<=2?.035f:0;
+        if(target>0&&!crowd.isPlaying)crowd.Play();
+        crowd.volume=Mathf.MoveTowards(crowd.volume,target,Time.unscaledDeltaTime*.16f);if(target==0&&crowd.volume<.001f)crowd.Stop();
+    }
+    void OneShot(Voice v,string kind,float distance,float gain){
+        if(!ready||v==null||!v.audible||distance>38||Time.unscaledTime-lastFx<.42f)return;
+        var sample=catalog.Effect(kind);if(sample==null)return;
+        float now=Time.unscaledTime;
+        // Events never interrupt a currently playing stronger effect or stack on one another.
+        if(fx.isPlaying&&now<fxUntil)return;
+        lastFx=now;var c=Request(sample,v.focused);float level=gain/(1+distance*.07f);
+        if(c)PlayFx(c,level,v.pan);
+        else {pendingFx=sample;pendingFxId=v.id;pendingGain=level;pendingPan=v.pan;pendingUntil=now+.30f;}
+    }
+    void PlayFx(AudioClip clip,float gain,float pan){
+        fx.Stop();fx.clip=clip;fx.pitch=1;fx.panStereo=pan;fx.volume=Mathf.Min(.26f,gain);fx.Play();fxUntil=Time.unscaledTime+clip.length;
+    }
+    public void Event(int index,string category,float proximity){OneShot(Find(index),category,proximity,.25f);}
+    public void DamageEvent(int index,string category,float proximity,bool repeating=false){
+        var v=Find(index);if(v==null||!v.focused||Time.unscaledTime-v.lastDamage<(repeating?4f:.6f))return;
+        v.lastDamage=Time.unscaledTime;OneShot(v,category,proximity,repeating?.13f:.26f);
     }
     public void PitGun(float proximity){
-        if(!effects||proximity>36||Time.unscaledTime<nextGun)return;
-        nextGun=Time.unscaledTime+.85f;effects.PlayOneShot(wheelgun,.45f*Mathf.Clamp01(1-proximity/44f));
+        if(!wheelgun||!wheelgun.clip||proximity>38||Time.unscaledTime-lastGun<.75f)return;
+        lastGun=Time.unscaledTime;wheelgun.volume=.16f/(1+proximity*.07f);wheelgun.pitch=1;wheelgun.Play();
     }
-    public void TyreLock(float proximity){
-        if(!effects||proximity>38||Time.unscaledTime<nextSkid)return;
-        nextSkid=Time.unscaledTime+2.5f;effects.PlayOneShot(tyre,.14f*Mathf.Clamp01(1-proximity/50f));
-    }
-    // Only stationary exterior cameras apply full Doppler. Follow/onboard uses relative motion.
-    public void SetCar(int index,string team,float speed,float previous,float dt,float distance,float pan,float radial,bool focused,bool onboard,bool stationary,bool running,bool allowed,float timeScale,bool formationRev=false){
-        if(index<0||index>=MaxVoices||voices[index]==null)return;
-        var v=voices[index];v.family=EngineTone.Family(team);
-        int gear=EngineTone.GearWithHysteresis(speed,v.requestedGear);v.requestedGear=gear;
-        float rev=launch&&speed<2?EngineTone.LaunchRpm(index,Time.unscaledTime):formationRev?EngineTone.LaunchRpm(index,Time.unscaledTime)*.74f:EngineTone.Rpm(speed,gear);
-        float doppler=stationary?Mathf.Clamp(343f/(343f+radial),.84f,1.18f):1;
-        v.targetRpm=Mathf.Clamp(rev*doppler,3600,13800);v.targetGear=gear;
-        v.targetLoad=launch?.86f:formationRev?.70f:Mathf.Clamp01(.52f+(speed-previous)/Mathf.Max(.04f,dt)*.055f);
-        v.targetExterior=onboard&&focused?0:1;
-        v.targetPan=onboard&&focused?0:Mathf.Clamp(pan,-.82f,.82f);
-        float attenuation=onboard&&focused?1:1/(1+Mathf.Pow(distance/30f,1.65f));
-        float gain=focused?.92f:.30f; // bank RMS normalized; nearest three background voices only
-        if(!onboard&&!stationary&&focused)gain=.83f;
-        v.targetGain=running&&allowed&&timeScale>0?attenuation*gain*Mathf.Lerp(.65f,1,Mathf.Clamp01(speed/58f)):0;
-        if(launch&&running&&allowed&&timeScale>0)v.targetGain=attenuation*(focused?.95f:.26f);
-    }
-    public void MuteCar(int index){if(index>=0&&index<voices.Length&&voices[index]!=null)voices[index].targetGain=0;}
-    static float Sample(float[] table,double p){int a=(int)p;float t=(float)(p-a);return table[a]+(table[(a+1)%table.Length]-table[a])*t;}
-    void Fill(float[] data){
-        Array.Clear(data,0,data.Length);
-        foreach(var v in voices){
-            if(v==null)continue;
-            float wanted=v.targetGain;if(wanted<.0001f&&v.gain<.0001f){v.gain=0;continue;}
-            int f=Math.Max(0,Math.Min(4,v.family));var loops=bank[f];
-            if(loops==null)continue;
-            for(int k=0;k<Bands;k++)v.phase[k]%=loops[k].Length;
-            float g=v.targetGear;if(g!=v.gear){v.gear=g;v.shift=.58f;}
-            // Targets read once per PCM callback. No per-sample Unity calls, allocations or trigonometry.
-            float rpm=v.targetRpm,load=v.targetLoad,pan=v.targetPan,exterior=v.targetExterior;
-            for(int i=0;i<data.Length-1;i+=2){
-                v.rpm+=(rpm-v.rpm)*.00046f;v.load+=(load-v.load)*.001f;v.gain+=(wanted-v.gain)*.0009f;
-                v.pan+=(pan-v.pan)*.001f;v.shift+=(1-v.shift)*.00023f;v.exterior+=(exterior-v.exterior)*.001f;
-                float band=Math.Max(0,Math.Min(2,(v.rpm-6000)/2500));int low=Math.Min(1,(int)band),hi=low+1;float t=band-low;
-                t=t*t*(3-2*t);
-                for(int k=0;k<Bands;k++){v.phase[k]+=Math.Max(.45,Math.Min(2.3,v.rpm/ReferenceRpm[k]));if(v.phase[k]>=loops[k].Length)v.phase[k]-=loops[k].Length;}
-                // Constant-power blend without two costly trig calls per sample.
-                float blend=1+.40f*t*(1-t)*4;
-                float wave=(Sample(loops[low],v.phase[low])*(1-t)+Sample(loops[hi],v.phase[hi])*t)*blend;
-                v.lowpass+=(wave-v.lowpass)*(.28f+.18f*v.load);
-                wave=(wave*(.72f-.24f*v.exterior)+v.lowpass*(.28f+.24f*v.exterior))*v.gain*v.shift*(.56f+.44f*v.load);
-                data[i]+=wave*(1-v.pan*.58f);data[i+1]+=wave*(1+v.pan*.58f);
+    // No artificial surface layer: the same recording previously masqueraded as gravel, grass and kerb.
+    public void SetSurface(int index,ContactSurface surface,float speed,float proximity){}
+    static readonly string[] WarmBands={"low","mid","high","coast","idle"};
+    public void SetCar(int index,string team,float speed,float previous,float dt,float distance,float pan,float radial,bool focused,bool onboard,bool stationary,bool running,bool allowed,float timeScale,bool formationRev=false,bool limiter=false){
+        if(!ready||!running||!allowed||timeScale<=0||timeScale>2||(!focused&&distance>95)){MuteCar(index);return;}
+        var v=GetVoice(index);if(v==null)return;
+        v.touched=true;v.audible=true;v.focused=focused;
+        string profile=SoundPackRouting.Profile(team);bool exterior=!(onboard&&focused);
+        float now=Time.unscaledTime,acc=(speed-previous)/Mathf.Max(.05f,dt);
+        v.accel=Mathf.Lerp(v.accel,acc,.32f);
+        int gear=EngineTone.GearWithHysteresis(speed,v.gear);
+        float rpm=launch||formationRev?EngineTone.LaunchRpm(index,now):EngineTone.Rpm(speed,gear);
+        if(limiter)rpm=Mathf.Min(7600,rpm);
+        bool coast=v.accel< -3.8f||(v.category=="coast"&&v.accel< -1.2f);
+        string category=MobileEngineMix.Anchor(rpm,speed,launch||formationRev,coast,v.category);
+        v.rpm=rpm;v.pan=exterior?Mathf.Clamp(pan,-.75f,.75f):0;
+        v.doppler=stationary?Mathf.Clamp(343f/(343f+radial),.91f,1.09f):1;
+        v.gain=MobileEngineMix.Gain(distance,focused,onboard);
+        // RPM decreases at real upshifts; no multi-second sweep played over that change.
+        if(focused&&gear<v.gear&&v.accel< -3.5f)OneShot(v,exterior?"backfire_ext":"backfire_int",distance,.11f);
+        v.gear=gear;v.profile=profile;v.external=exterior;
+        var sample=catalog.Engine(profile,category,exterior);
+        if(sample!=null&&(v.CurrentSample!=sample)&&now>=v.nextSwitch){
+            var clip=Request(sample,focused);
+            if(clip){
+                var next=v.Other;next.Stop();next.clip=clip;next.time=0;next.loop=true;next.panStereo=v.pan;next.volume=0;
+                next.pitch=MobileEngineMix.Pitch(rpm,sample.rpm,v.doppler);next.Play();
+                if(v.active==0)v.sb=sample;else v.sa=sample;
+                v.active^=1;v.category=category;v.nextSwitch=now+.28f;
             }
         }
-        for(int i=0;i<data.Length;i++)data[i]=data[i]/(1+Math.Abs(data[i])*.60f);
+        // Stagger only five short focus-view anchors, never load banks of long clips.
+        if(focused&&v.CurrentSample!=null&&now>=v.nextWarm&&queue.Count==0&&loader==null&&cache.Count<MobileEngineMix.MaxCache){
+            v.nextWarm=now+.5f;
+            var warm=catalog.Engine(profile,WarmBands[v.warmIndex++%WarmBands.Length],exterior);
+            Request(warm);
+        }
     }
-    void OnDestroy(){if(source){source.Stop();source.clip=null;}if(crowd)crowd.Stop();if(effects)effects.Stop();if(clip)Destroy(clip);}
+    public void MuteCar(int index){var v=Find(index);if(v!=null){v.audible=false;v.gain=0;}}
+    void Update(){
+        if(!ready)return;float dt=Time.unscaledDeltaTime;
+        foreach(var v in voices){
+            var a=v.Current;var b=v.Other;
+            a.volume=Mathf.MoveTowards(a.volume,v.audible?v.gain:0,dt*3.2f);
+            b.volume=Mathf.MoveTowards(b.volume,0,dt*3.2f);
+            if(v.CurrentSample!=null)a.pitch=Mathf.Lerp(a.pitch,MobileEngineMix.Pitch(v.rpm,v.CurrentSample.rpm,v.doppler),1-Mathf.Exp(-dt*16f));
+            var fading=v.active==0?v.sb:v.sa;
+            if(fading!=null)b.pitch=Mathf.Lerp(b.pitch,MobileEngineMix.Pitch(v.rpm,fading.rpm,v.doppler),1-Mathf.Exp(-dt*16f));
+            // Keep the two-loop crossfade inside the voice's gain budget.
+            float total=a.volume+b.volume;
+            if(total>v.gain&&v.audible){float scale=v.gain/total;a.volume*=scale;b.volume*=scale;}
+            a.panStereo=v.pan;b.panStereo=v.pan;
+            if(b.clip&&b.volume<=.001f){b.Stop();b.clip=null;if(v.active==0)v.sb=null;else v.sa=null;}
+            if(!v.audible&&a.volume<=.001f&&v.id>=0)ResetVoice(v);
+        }
+        if(pendingFx!=null){
+            var v=Find(pendingFxId);
+            if(Time.unscaledTime>pendingUntil||v==null||!v.audible)pendingFx=null;
+            else if(cache.TryGetValue(pendingFx.path,out var e)&&e.clip){if(!fx.isPlaying)PlayFx(e.clip,pendingGain,pendingPan);pendingFx=null;}
+        }
+        if(fx&&!fx.isPlaying&&fx.clip)fx.clip=null;
+        if(Time.unscaledTime>=nextTrim){nextTrim=Time.unscaledTime+2;Trim();}
+    }
+    void OnApplicationPause(bool paused){if(paused)Silence();}
+    void OnDisable(){Silence();}
+    void OnDestroy(){StopAllCoroutines();foreach(var e in cache.Values)if(e.clip)Destroy(e.clip);cache.Clear();queue.Clear();}
 }
 }

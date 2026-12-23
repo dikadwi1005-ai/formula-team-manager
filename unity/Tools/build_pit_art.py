@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Original low-poly motorsport studio assets; no external model or mod data.
+"""Original low-poly & showroom motorsport studio assets; no external model or mod data.
 Generate metric glTF meshes with named articulated pivots and PBR materials."""
 import argparse, json, math, struct
 from pathlib import Path
 import numpy as np
 P=math.pi
 COLORS={
- 'team_shell':([.72,.22,.07,1],.24,.33),'team_accent':([.92,.88,.77,1],.25,.39),
- 'team_suit':([.28,.36,.51,1],.0,.85),'suit_dark':([.038,.049,.065,1],0,.87),
- 'visor':([.035,.105,.18,1],.62,.17),'rubber':([.022,.026,.030,1],0,.88),
- 'alloy':([.25,.29,.34,1],.77,.33),'tool':([.34,.38,.42,1],.65,.4),
+ 'team_shell':([.72,.22,.07,1],.24,.28),'team_accent':([.92,.88,.77,1],.22,.32),
+ 'team_suit':([.28,.36,.51,1],.04,.74),'suit_dark':([.042,.050,.066,1],.06,.78),
+ 'visor':([.03,.095,.17,1],.82,.10),'rubber':([.022,.026,.030,1],0,.88),
+ 'alloy':([.38,.42,.48,1],.82,.26),'tool':([.34,.38,.42,1],.65,.4),
  'signal':([.95,.34,.045,1],.10,.45),'screen':([.045,.32,.54,1],.15,.23),
- 'white':([.81,.85,.89,1],.12,.45),'crew_glove':([.065,.077,.10,1],0,.77)
+ 'white':([.86,.89,.93,1],.08,.40),'crew_glove':([.065,.077,.10,1],.04,.72)
 }
 def v3(x):return np.array(x,dtype=np.float32)
 def norm(v):
@@ -115,16 +115,25 @@ class Asset:
         j=json.dumps(doc,separators=(',',':')).encode();j+=b' '*((-len(j))%4)
         path.write_bytes(struct.pack('<4sII',b'glTF',2,28+len(j)+len(buf))+struct.pack('<I4s',len(j),b'JSON')+j+struct.pack('<I4s',len(buf),b'BIN\0')+buf)
         print(path.name,tris,'triangles',len(buf),'bytes');return tris
-def helmet(a,root,scale=1):
-    # Purpose-designed full-face shell, prominent chin bar, broad dark curved visor.
-    # Origin at neck/head centre. +Z faces forward.
+
+def helmet(a,root,scale=1,high_detail=False):
+    # Purpose-designed full-face F1 aero shell, sculpted chin bar, recessed dark visor,
+    # top air intake, and rear aerodynamic spoiler. Origin at neck/head centre. +Z faces forward.
+    seg = 40 if high_detail else 32
     rows=[(-.147,.001,.001,0),(-.138,.103,.123,.018),(-.103,.136,.150,.016),(-.054,.145,.168,.017),(.022,.152,.147,-.009),(.087,.14,.127,-.014),(.137,.108,.095,-.02),(.159,.055,.049,-.023),(.165,.001,.001,-.023)]
-    a.rings(root,'team_shell',[(y*scale,x*scale,z*scale,c*scale) for y,x,z,c in rows],32)
-    a.rings(root,'visor',[(y*scale,x*scale,z*scale,c*scale) for y,x,z,c in [(-.034,.148,.171,.012),(.004,.157,.158,-.004),(.043,.154,.147,-.009),(.075,.145,.130,-.010)]],24,(-1.56,1.56))
-    a.rings(root,'team_accent',[(y*scale,x*scale,z*scale,c*scale) for y,x,z,c in [(.080,.141,.137,-.014),(.094,.137,.13,-.014),(.14,.105,.096,-.02),(.161,.054,.05,-.023),(.166,.001,.001,-.023)]],10,(-.34,.34))
+    a.rings(root,'team_shell',[(y*scale,x*scale,z*scale,c*scale) for y,x,z,c in rows],seg)
+    # Recessed dark tinted aero visor + top brow strip
+    a.rings(root,'visor',[(y*scale,x*scale,z*scale,c*scale) for y,x,z,c in [(-.036,.149,.172,.012),(.004,.158,.159,-.004),(.044,.155,.148,-.009),(.072,.146,.132,-.010)]],28 if high_detail else 24,(-1.54,1.54))
+    a.rings(root,'team_accent',[(y*scale,x*scale,z*scale,c*scale) for y,x,z,c in [(.076,.143,.138,-.013),(.094,.137,.130,-.014),(.140,.105,.096,-.020),(.161,.054,.050,-.023),(.166,.001,.001,-.023)]],14 if high_detail else 10,(-.42,.42))
     for sign in [-1,1]:
         a.ellipsoid(root,'alloy',(sign*.148*scale,.011*scale,.012*scale),(.012*scale,.022*scale,.022*scale),12,6)
         for i in range(3):a.box(root,'suit_dark',(sign*(.033+i*.022)*scale,-.095*scale,.168*scale),(.011*scale,.009*scale,.004*scale),.002)
+    if high_detail:
+        # Rear F1 helmet aero spoiler + chin bar lower trim
+        a.box(root,'suit_dark',(0,.035*scale,-.148*scale),(.165*scale,.022*scale,.045*scale),.006*scale)
+        a.box(root,'team_accent',(0,.145*scale,.020*scale),(.068*scale,.016*scale,.085*scale),.005*scale)
+        a.rings(root,'suit_dark',[(y*scale,x*scale,z*scale,c*scale) for y,x,z,c in [(-.148,.102,.120,.016),(-.128,.124,.140,.017)]],24)
+
 def crew_asset():
     a=Asset();r=a.node('crew_root');hips=a.node('hips',(0,.866,0),r)
     a.ellipsoid(hips,'team_suit',(0,.06,0),(.185,.12,.12))
@@ -154,6 +163,89 @@ def crew_asset():
         a.ellipsoid(shin,'suit_dark',(0,-.425,.065),(.075,.069,.145),16,8)
         a.box(shin,'crew_glove',(0,-.462,.065),(.145,.035,.26),.016)
     return a
+
+def studio_driver_asset():
+    """High-detail 1.78m athletic F1 showroom driver matching F1 Manager 24 proportions.
+    Sculpted Nomex race suit, V-tapered athletic torso, HANS carbon collar, shoulder epaulettes,
+    tailored waist belt, anatomical tapered limbs, FIA racing boots, and aero F1 helmet."""
+    a=Asset();r=a.node('crew_root')
+    hips=a.node('hips',(0,.940,0),r)
+
+    # Sculpted athletic race-suit torso (pelvis -> slim waist -> V-taper chest -> trapezius -> FIA neck collar)
+    torso_rows=[
+        (-.070,.160,.104,.000),
+        (.000,.174,.112,.002),
+        (.065,.166,.106,.004),
+        (.135,.156,.102,.005),
+        (.220,.170,.110,.008),
+        (.315,.198,.122,.012),
+        (.405,.218,.124,.010),
+        (.465,.186,.106,.004),
+        (.510,.112,.088,-.002),
+        (.555,.074,.072,-.004),
+        (.580,.066,.066,-.004),
+    ]
+    a.rings(hips,'team_suit',torso_rows,32)
+    # Tailored FIA fireproof collar & carbon HANS yoke
+    a.rings(hips,'suit_dark',[(.510,.118,.094,-.002),(.545,.084,.080,-.004),(.572,.075,.074,-.004)],28)
+    a.rings(hips,'team_accent',[(.548,.082,.078,-.003),(.566,.077,.075,-.003)],24,(-1.1,1.1))
+    # Athletic waist belt + metallic buckle + center zipper piping
+    a.rings(hips,'suit_dark',[(.098,.164,.110,.005),(.142,.161,.108,.005)],28)
+    a.box(hips,'alloy',(0,.120,.112),(.064,.038,.016),.005)
+    a.box(hips,'suit_dark',(0,.320,.124),(.014,.360,.010),.003)
+    # Crisp chest & ribcage team accent livery stripes (matches real F1 race suit graphics)
+    a.rings(hips,'team_accent',[(.335,.206,.126,.012),(.375,.215,.127,.011)],28,(-1.35,1.35))
+    a.rings(hips,'white',[(.275,.188,.119,.011),(.315,.200,.124,.012)],24,(-.58,.58))
+    # Side-seam dark athletic panels & shoulder epaulettes
+    for sign in [-1,1]:
+        a.rings(hips,'suit_dark',[(y,.048,.092,0) for y in (.02,.14,.28,.39)],16)
+        a.box(hips,'suit_dark',(sign*.176,.225,.002),(.036,.310,.095),.012)
+        a.box(hips,'team_accent',(sign*.142,.462,.008),(.085,.022,.064),.006)
+        a.box(hips,'white',(sign*.098,.405,.122),(.062,.024,.008),.003)
+
+    # Head & high-detail F1 aero helmet (1.78m total stature)
+    h=a.node('crew_head',(0,.672,.004),hips)
+    a.rod(h,'suit_dark',(0,-.115,-.004),(0,-.035,0),.056,.050,18)
+    helmet(a,h,.82,high_detail=True)
+
+    # Sculpted athletic arms & legs with natural anatomical tapering
+    for side,x in [('L',-1),('R',1)]:
+        # Shoulder + sculpted upper arm
+        u=a.node('upper_'+side,(x*.212,.428,.004),hips)
+        a.ellipsoid(u,'team_suit',(0,-.028,0),(.072,.078,.070),18,10)
+        a.rings(u,'team_suit',[(.00,.066,.064,0),(-.08,.063,.062,0),(-.18,.056,.055,0),(-.28,.049,.048,0)],20)
+        # Shoulder sleeve accent band
+        a.rings(u,'team_accent',[(-.065,.066,.065,0),(-.098,.064,.063,0)],20)
+        a.rings(u,'white',[(-.102,.064,.063,0),(-.116,.063,.062,0)],20)
+
+        # Forearm + wrist cuff + sculpted racing glove
+        el=a.node('elbow_'+side,(0,-.282,0),u)
+        a.ellipsoid(el,'team_suit',(0,0,0),(.048,.048,.048),14,8)
+        a.rings(el,'team_suit',[(.00,.048,.047,0),(-.09,.045,.044,0),(-.18,.038,.037,0),(-.24,.034,.033,0)],18)
+        a.rings(el,'suit_dark',[(-.215,.037,.036,0),(-.255,.036,.035,0)],16)
+        # Sculpted motorsport glove (palm + thumb + fingers contour)
+        a.ellipsoid(el,'crew_glove',(0,-.295,.006),(.036,.056,.026),16,8)
+        a.ellipsoid(el,'team_accent',(0,-.288,.024),(.028,.032,.010),12,6)
+        a.ellipsoid(el,'crew_glove',(-x*.032,-.285,.018),(.015,.026,.014),10,6)
+
+        # Athletic tapered thigh
+        thigh=a.node('thigh_'+side,(x*.098,-.018,0),hips)
+        a.ellipsoid(thigh,'team_suit',(0,-.02,0),(.088,.084,.086),18,10)
+        a.rings(thigh,'team_suit',[(.00,.086,.086,0),(-.12,.081,.082,0),(-.26,.070,.072,0),(-.42,.059,.061,0)],22)
+        a.box(thigh,'team_accent',(x*.076,-.180,.008),(.016,.240,.028),.005)
+
+        # Tapered calf + sculpted knee + FIA racing boot
+        shin=a.node('shin_'+side,(0,-.428,0),thigh)
+        a.ellipsoid(shin,'suit_dark',(0,0,.042),(.050,.064,.026),14,8)
+        a.rings(shin,'team_suit',[(.00,.059,.060,0),(-.12,.062,.064,-.006),(-.26,.052,.054,-.004),(-.41,.044,.046,0)],22)
+        # Sleek FIA high-top racing boot
+        a.rings(shin,'suit_dark',[(-.355,.048,.050,0),(-.435,.046,.048,.004)],20)
+        a.rings(shin,'team_accent',[(-.375,.049,.051,0),(-.395,.048,.050,0)],18)
+        a.ellipsoid(shin,'suit_dark',(0,-.465,.058),(.052,.042,.118),18,10)
+        a.box(shin,'rubber',(0,-.498,.056),(.104,.022,.235),.014)
+        a.box(shin,'white',(0,-.485,.056),(.106,.009,.232),.006)
+    return a
+
 def tools_asset():
     a=Asset();r=a.node('equipment')
     cart=a.node('garage_cart',(0,0,0),r)
@@ -192,10 +284,16 @@ def tools_asset():
     a.rod(lever,'suit_dark',(-.15,.76,-.43),(.15,.76,-.43),.027,n=12)
     wt=a.node('service_tyre',(0,0,0),r);a.tire(wt,(0,0,0),.34,.27)
     return a
+
 def main():
     p=argparse.ArgumentParser();p.add_argument('--out',type=Path,required=True);args=p.parse_args();args.out.mkdir(parents=True,exist_ok=True)
     a=Asset();h=a.node('driver_helmet');helmet(a,h)
-    report={'driver_helmet':a.save(args.out/'driver_helmet.glb'),'pit_mechanic':crew_asset().save(args.out/'pit_mechanic.glb'),'pit_equipment':tools_asset().save(args.out/'pit_equipment.glb')}
-    assert report['driver_helmet']<3500 and report['pit_mechanic']<7000 and report['pit_equipment']<12000,report
+    report={
+        'driver_helmet':a.save(args.out/'driver_helmet.glb'),
+        'pit_mechanic':crew_asset().save(args.out/'pit_mechanic.glb'),
+        'studio_driver':studio_driver_asset().save(args.out/'studio_driver.glb'),
+        'pit_equipment':tools_asset().save(args.out/'pit_equipment.glb')
+    }
+    assert report['driver_helmet']<3500 and report['pit_mechanic']<7000 and report['studio_driver']<20000 and report['pit_equipment']<12000,report
     (args.out/'pit-art-report.json').write_text(json.dumps(report,indent=2)+'\n')
 if __name__=='__main__':main()

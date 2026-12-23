@@ -1,0 +1,13 @@
+{
+  "name": "gridforge-online-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zero-dependency Node.js 22 server-authoritative 12-team (2 human + 10 AI) Online League & Anti-Cheat API for Gridforge: Pitwall",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

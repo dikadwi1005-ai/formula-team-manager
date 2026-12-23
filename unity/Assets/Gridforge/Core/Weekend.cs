@@ -12,8 +12,8 @@ public sealed class Weekend {
     public readonly bool weather;
     public readonly Driver[] drivers={new Driver(),new Driver()};
     public readonly SeasonRoster roster;
-    public readonly float[] qualifying;
-    public readonly int[] grid;
+    public readonly float[] qualifying,aiDevelopment;
+    public readonly int[] grid,qualifyingOrder,gridPenalties;
     public bool practiceDone=false,qualified=false;
     public float baseline,pitLoss,forecastLap;
     public class Driver{
@@ -28,11 +28,11 @@ public sealed class Weekend {
         public Driver(){}
     }
     public Weekend(Track track,int laps,bool weather,SeasonRoster roster){
-        this.roster=roster;qualifying=new float[roster.carCount()];grid=new int[roster.carCount()];
+        this.roster=roster;qualifying=new float[roster.carCount()];aiDevelopment=new float[roster.teamCount()];grid=new int[roster.carCount()];qualifyingOrder=new int[roster.carCount()];gridPenalties=new int[roster.carCount()];
         this.track=track;this.laps=laps;this.weather=weather;forecastLap=laps*.38f;
         float sum=0;foreach(float s in track.speedProfile)sum+=track.length/track.n/Math.Max(18,s);
         baseline=sum+2;pitLoss=Math.Max(12,track.PitTransitSeconds(0,track.pitSpan)-track.pitSpan/57+3);
-        for(int i=0;i<grid.Length;i++)grid[i]=i;
+        for(int i=0;i<grid.Length;i++)grid[i]=qualifyingOrder[i]=i;
         preset(0,0);preset(1,1);drivers[1].compound[0]=0;
     }
     public float rate(int tyre){return (new float[]{4.3f,3.1f,2.15f,3.5f,2.7f})[tyre]*Math.Max(.78f,track.length/5000);}

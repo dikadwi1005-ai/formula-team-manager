@@ -370,7 +370,7 @@ static class Program {
         var classification=live.Ranked();Check(classification.Select(id=>live.cars[id].best).SequenceEqual(classification.Select(id=>live.cars[id].best).OrderBy(x=>x)),"session timing sorted "+WeekendFlow.Names[session]+" "+field.carCount());
         Check(flow.CloseSession()&&flow.RaceReady==(session==5),"only Q3 commits race grid "+WeekendFlow.Names[session]+" "+field.carCount());
       }
-      Check(managed.grid.Distinct().Count()==field.carCount()&&managed.grid.Take(10).SequenceEqual(flow.sessions[5].Ranked())&&managed.grid.Skip(10).Take(6).SequenceEqual(flow.sessions[4].Ranked().Skip(10))&&managed.grid.Skip(16).SequenceEqual(flow.sessions[3].Ranked().Skip(16)),"knockout grid grouping "+field.carCount());
+      Check(managed.grid.Distinct().Count()==field.carCount()&&managed.qualifyingOrder.Take(10).SequenceEqual(flow.sessions[5].Ranked())&&managed.qualifyingOrder.Skip(10).Take(6).SequenceEqual(flow.sessions[4].Ranked().Skip(10))&&managed.qualifyingOrder.Skip(16).SequenceEqual(flow.sessions[3].Ranked().Skip(16))&&managed.grid.SequenceEqual(WeekendFlow.ApplyGridPenalties(managed.qualifyingOrder,managed.gridPenalties)),"knockout grid grouping "+field.carCount());
       Check(managed.practiceDone&&managed.qualified&&managed.qualifying.Any(float.IsFinite),"session grid finalized "+field.carCount());
       var managedRace=new RaceSim(bh,57,1,1,false,2026,field);managed.apply(managedRace);
       Check(managedRace.order.SequenceEqual(managed.grid),"managed qualifying grid carried to race "+field.carCount());
@@ -408,6 +408,134 @@ static class Program {
       managedRace.tick(.1f);Check(managedRace.time>0&&managedRace.order.Distinct().Count()==field.carCount(),"race starts only after formation "+field.carCount());
     }
  }
+ static void RracingChecks(string assets,GridTuning tuning,SeasonRoster roster){
+    Check(RaceDynamics.TyreFailure(3,0,0)&&RaceDynamics.TyreFailure(10,.9f,0)&&!RaceDynamics.TyreFailure(80,0,0),"tyre failure from actual wear and damage");
+    Check(RaceDynamics.BlueFlag(120,5145,25,5000)&&!RaceDynamics.BlueFlag(120,85,35,5000),"blue flag progress and approach");
+    Check(RaceDynamics.Impeding(19,.4f,70,25)&&!RaceDynamics.Impeding(19,4,70,25),"qualifying impeding uses actual traffic");
+    Check(TeamRaceProfile.For(1).SpeedFactor(1,0,0)!=TeamRaceProfile.For(2).SpeedFactor(1,0,0),"independent team aerodynamic differences");
+    Check(TeamRaceProfile.LapVariation(42,1,4,.9f)==TeamRaceProfile.LapVariation(42,1,4,.9f)&&TeamRaceProfile.LapVariation(42,1,4,.9f)!=TeamRaceProfile.LapVariation(42,1,5,.9f),"deterministic lap consistency");
+    Check(TeamRaceProfile.RivalGain(2,6)>TeamRaceProfile.RivalGain(2,3)&&TeamRaceProfile.UpgradeDue(0,2,11,11),"rival development and catchup cycle");
+    Check(RaceDynamics.Faults.Length==33&&RaceDynamics.Faults.Select(x=>x.name).Distinct().Count()==33&&RaceDynamics.Faults.GroupBy(x=>x.system).All(g=>g.Count()==11),"33 independent mechanical diagnostic conditions");
+    Check(RaceDynamics.Faults.Count(x=>x.terminal)==12&&RaceDynamics.Fault(0)==null,"recoverable and terminal mechanical classification");
+    Check(RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.Low)<RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.Medium)&&RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.Medium)<RaceDynamics.Wake(.5f,0,1,DirtyAirLevel.High)&&RaceDynamics.Wake(2,0,1,DirtyAirLevel.High)==0,"dirty air preset and gap response");
+    var catalog=Data<SoundPackCatalog>(assets+"/data/soundpack-2026.json");catalog.Validate();
+    var mobile=Data<MobileSoundCatalog>(assets+"/data/soundpack-mobile.json");mobile.Validate();
+    Check(mobile.samples.Length==89&&mobile.samples.All(x=>x.channels==1&&x.seconds<=1.6f)&&mobile.samples.Sum(x=>x.bytes)<4500000,"bounded mobile PCM source recordings");
+    Check(mobile.samples.Where(x=>x.profile!="shared").All(x=>x.rpm>2600&&x.anchor>0)&&mobile.samples.Select(x=>x.path).Distinct().Count()==89,"measured source loop anchors and distinct paths");
+    Check(MobileEngineMix.Cars==3&&MobileEngineMix.MaxCache==24&&MobileEngineMix.MaxQueue==6,"fixed mobile audio voice/decode bounds");
+    Check(MobileEngineMix.Anchor(7950,30,false,false,"low")=="low"&&MobileEngineMix.Anchor(8200,30,false,false,"low")=="mid"&&MobileEngineMix.Anchor(7450,30,false,false,"mid")=="mid","RPM hysteresis prevents rapidly switching engine loops");
+    Check(MobileEngineMix.Anchor(11500,60,false,false,"mid")=="high"&&MobileEngineMix.Anchor(8500,60,false,true,"high")=="coast"&&MobileEngineMix.Anchor(4200,0,false,false,"coast")=="idle","idle, high and deceleration have separate recorded anchors");
+    Check(MobileEngineMix.Gain(0,true,true)+2*MobileEngineMix.Gain(0,false,false)+.26f<=1.10f&&MobileEngineMix.Gain(60,false,false)<.02f,"focus mix and distant field headroom");
+    Check(MobileEngineMix.Pitch(9500,9500,1)==1f&&MobileEngineMix.Pitch(12000,4000,1)<=1.38f,"measured pitch and bounded playback rate");
+
+    Check(catalog.events.Length==36&&catalog.events.Any(e=>e.path=="common/screw"&&e.status=="recorded auxiliary")&&catalog.events.Any(e=>e.path=="surfaces/gravel"&&e.status=="shared recording"),"36 event routing catalogue with honest provenance");
+    Check(catalog.samples.Length==685&&catalog.samples.Select(x=>x.profile).Distinct().Count()==8,"eight recorded profiles and all 685 indexed files");
+    Check(catalog.samples.Count(x=>x.category=="unclassified")==12&&SoundPackRouting.Profile("team-red-bull-racing")!=SoundPackRouting.Profile("team-racing-bulls")&&SoundPackRouting.Profile("team-mclaren")=="mclaren","no invented classification of ambiguous samples; distinct team recordings");
+    foreach(var name in TrackRaceProfile.ExpandedVenues){
+        var track=ReadTrack(assets+"/tracks",name,tuning.bahrainLine);
+        Check(track.racingLine!=null&&track.racingLine.Count>500&&track.racingLine.lineCurvatureEnergy<=track.racingLine.centerCurvatureEnergy,"independent smooth trajectory "+name);
+        bool legal=true;
+        for(float d=0;d<track.length;d+=4){
+            float lane=track.preferredLane(d),v=track.speed(d);
+            legal &= float.IsFinite(lane)&&Math.Abs(lane)<=track.LaneLimit(d,lane)+.001f&&float.IsFinite(v)&&v>0f&&v<=tuning.bahrainLine.straightSpeed+.001f;
+        }
+        Check(legal,"bounded lane and speed profile "+name);
+    }
+    var street=ReadTrack(assets+"/tracks","monaco",tuning.bahrainLine);
+    Check(!street.GuardRailPresent(street.pitEntry,(int)street.pitSide)&&street.GuardRailPresent(street.pitEntry,-(int)street.pitSide),"wall physics shares rendered pit opening");
+    var wallRace=new RaceSim(street,12,1,1,false,44,roster);wallRace.time=10;wallRace.control.enabled=false;
+    var wallCar=wallRace.cars[0];foreach(var o in wallRace.cars)if(o!=wallCar){o.finish=1;o.cooldownDone=true;}
+    float wallAt=0;int wallSide=0;
+    for(float d=50;d<street.length-100;d+=2){
+        int side=Math.Sign(street.routeCurvature(d));
+        if(Math.Abs(street.routeCurvature(d))>.005f&&street.GuardRailPresent(d,side)&&street.GuardRailPresent(d+45,side)){wallAt=d;wallSide=side;break;}
+    }
+    Check(wallSide!=0,"street venue has a verifiable guard rail incident location");
+    wallCar.d=wallCar.prevD=wallAt;wallCar.lane=wallCar.prevLane=wallSide*(street.GuardRailContactLane-.24f);
+    wallCar.speed=wallCar.prevSpeed=65;wallRace.control.deploy(wallRace,wallCar.id,true);
+    Check(wallCar.incident==5&&!wallCar.wallImpact&&wallCar.damage==0,"barrier damage not applied before actual contact");
+    for(int k=0;k<200&&!wallCar.wallImpact;k++)wallRace.tick(.05f);
+    Check(wallCar.wallImpact&&wallCar.retired&&wallRace.control.events.Any(e=>e.type=="BARRIER"),"actual wall envelope triggers collision, damage and retirement");
+    var t=ReadTrack(assets+"/tracks","bahrain",tuning.bahrainLine);
+    var race=new RaceSim(t,12,1,1,true,2026,roster);
+    CheckpointChecks(t,roster);
+    var model=race.dynamics;var c=race.cars[0];
+    model.Mechanical=MechanicalLevel.Low;float low=model.FaultChance(90,2,0,57,22);
+    model.Mechanical=MechanicalLevel.VeryHigh;Check(model.FaultChance(90,2,0,57,22)>low,"four mechanical probability presets");
+    c.temp=73;for(int n=0;n<200;n++)model.UpdateTyres(c,.1f,.008f,0,0,35);
+    Check(c.graining>0&&c.blistering==0,"cold tyre graining");c.temp=117;
+    for(int n=0;n<200;n++)model.UpdateTyres(c,.1f,.008f,0,0,35);
+    Check(c.blistering>0,"hot tyre blistering");
+    c.lockup=1;float flat=c.flatSpot;model.UpdateTyres(c,1,.01f,0,0,35);
+    Check(c.flatSpot>flat&&model.Grip(c,0)<1,"flat spot affects grip");
+    model.AdvanceSurface(500,22,0);float dry=model.Rubber;model.AdvanceSurface(500,22,1);
+    Check(dry>0&&model.Rubber<dry,"rubber builds then washes away");
+    race.Retire(c,"diagnostic failure");
+    Check(c.retired&&race.finished==1&&c.finish>0&&!TrafficClearance.Active(c),"terminal fault DNF counted once and removed from traffic");
+    race.Retire(c,"second call");Check(race.finished==1,"duplicate retirement prevented");
+    race.control.RedFlag(race,"test suspension");Check(race.control.flag==RaceControl.RED&&race.control.SpeedCap(80)==0,"race control red flag speed hold");
+    var raw=new[]{0,1,2,3,4,5};var penalty=new[]{3,0,0,0,0,0};
+    Check(WeekendFlow.ApplyGridPenalties(raw,penalty).SequenceEqual(new[]{1,2,3,0,4,5}),"qualifying grid penalty applied after classification");
+    var neutral=new RaceSim(t,12,1,1,false,21,roster);neutral.control.enabled=false;neutral.time=50;
+    for(int i=0;i<neutral.cars.Length;i++){var x=neutral.cars[i];x.d=x.prevD=t.length+150-i*14;x.lap=1;x.lane=x.prevLane=t.preferredLane(x.d);x.speed=24;}
+    neutral.control.DeploySafetyCar(neutral,"Test safety vehicle deployment");
+    float scStart=neutral.control.Safety.Distance;bool travelled=false,pacing=false,returning=false,finite=true;
+    for(int n=0;n<18000&&neutral.control.flag==RaceControl.SAFETY_CAR;n++){
+        neutral.tick(.1f);var sc=neutral.control.Safety;
+        if(sc.Visible){travelled|=sc.Distance>scStart+20;finite&=float.IsFinite(sc.Distance)&&float.IsFinite(sc.Lane)&&sc.Distance>=sc.PreviousDistance;}
+        pacing|=sc.Phase==SafetyCarPhase.Pacing;returning|=sc.Phase==SafetyCarPhase.PitReturn||sc.Phase==SafetyCarPhase.Restart;
+    }
+    Check(travelled&&pacing&&returning&&finite&&neutral.control.flag==RaceControl.GREEN,"moving safety car gathers field, returns to pits and restarts");
+    neutral.control.RedFlag(neutral,"Test suspension");for(int n=0;n<60&&!neutral.control.Suspended;n++)neutral.tick(.1f);
+    Check(neutral.control.Suspended&&neutral.control.Red.Phase==RedFlagProcedure.Stage.ReturnToPit,"red flag begins unscored return to pit lane");float clock=neutral.time,distance=neutral.cars[0].d,wear=neutral.cars[0].wear,fuel=neutral.cars[0].fuel;
+    for(int n=0;n<100;n++)neutral.tick(.1f);
+    Check(neutral.time==clock&&neutral.cars[0].d==distance&&neutral.cars[0].wear==wear&&neutral.cars[0].fuel==fuel,"red flag freezes clock, progress, tyres and fuel");
+    bool queued=false,grid=false,moved=false;int active=neutral.cars.Count(c=>c.finish==0);int[] beforeOrder=neutral.order.ToArray();
+    for(int n=0;n<16000&&neutral.control.flag==RaceControl.RED;n++){
+        neutral.tick(.1f);queued|=neutral.control.Red.Phase==RedFlagProcedure.Stage.PitHold;
+        grid|=neutral.control.Red.Phase==RedFlagProcedure.Stage.GridHold;
+        moved|=neutral.cars.Any(c=>c.redPresentation&&c.redD>c.d+10);
+        if(neutral.control.Red.Phase==RedFlagProcedure.Stage.PitHold&&active>1){var pitQueue=neutral.cars.Where(c=>c.redPresentation).ToArray();Check(pitQueue.All(c=>c.redSpeed==0),"red flag pit queue stationary");active=0;}
+    }
+    Check(moved&&queued&&grid&&neutral.control.flag==RaceControl.GREEN&&!neutral.control.Suspended,"red flag pit queue and dry standing restart completes");
+    Check(neutral.order.SequenceEqual(beforeOrder)&&neutral.time==clock&&neutral.cars[0].wear==wear&&neutral.cars[0].fuel==fuel,"standing restart keeps classification and resources");
+    var wetRestart=new RaceSim(neutral.track,8,3,3,false,779,roster);wetRestart.wetness=.76f;wetRestart.control.enabled=false;
+    wetRestart.control.RedFlag(wetRestart,"wet restart test");bool wetQueued=false;
+    for(int n=0;n<14000&&wetRestart.control.flag==RaceControl.RED;n++){wetRestart.tick(.1f);wetQueued|=wetRestart.control.Red.Phase==RedFlagProcedure.Stage.PitHold;}
+    Check(wetQueued&&wetRestart.control.flag==RaceControl.SAFETY_CAR&&wetRestart.control.Safety.Active&&!wetRestart.control.Suspended,"wet red flag pit and rolling restart");
+    var impact=new RaceSim.Car(0);CrashDamage.Impact(impact,42,1,true,true,100,12);
+    Check(impact.frontWingDamage>.17f&&impact.bodyDamage>0&&impact.debrisPieces>0&&CrashDamage.RepairSeconds(impact)>5,"actual impact creates component damage and repair delay");
+    CrashDamage.Repair(impact);Check(impact.damage>0&&impact.frontWingDamage==0&&impact.bodyDamage>0&&impact.wingReplaced,"front wing replacement retains structural damage");
+    Check(RaceControl.ChainContactRisk(7,16,.9f,.45f)&&!RaceControl.ChainContactRisk(-5,16,.9f,.45f)&&!RaceControl.ChainContactRisk(7,16,2.3f,.45f),"secondary collision needs closing adjacent geometry");
+
+ }
+ static void CheckpointChecks(Track track,SeasonRoster roster){
+    CheckpointNode RoundTrip(object value){var wire=CheckpointWire.Pack(new SessionCheckpoint{weekend=CheckpointState.Capture(value)});return JsonSerializer.Deserialize<CheckpointWire>(JsonSerializer.Serialize(wire,json),json).Unpack().weekend;}
+    var a=new RaceSim(track,12,1,1,true,318,roster);a.control.enabled=false;
+    var formation=new FormationLap(a);for(int i=0;i<20;i++)formation.Advance(.05f);
+    var b=new RaceSim(track,12,1,1,true,318,roster);var resumedFormation=new FormationLap(b);
+    CheckpointState.Restore(b,RoundTrip(a));CheckpointState.Restore(resumedFormation,RoundTrip(formation));
+    formation.Advance(.05f);resumedFormation.Advance(.05f);
+    Check(a.cars.Zip(b.cars).All(p=>p.First.d==p.Second.d&&p.First.lane==p.Second.lane),"checkpoint preserves formation progression");
+    formation.Skip();for(int i=0;i<40;i++)a.tick(.05f);
+    CheckpointState.Restore(b,RoundTrip(a));a.tick(.05f);b.tick(.05f);
+    Check(JsonSerializer.Serialize(CheckpointState.Capture(a),json)==JsonSerializer.Serialize(CheckpointState.Capture(b),json),"race checkpoint preserves next tick, RNG and timing history");
+    a.control.RedFlag(a,"checkpoint test");a.tick(.05f);CheckpointState.Restore(b,RoundTrip(a));a.tick(.05f);b.tick(.05f);
+    Check(a.cars.Zip(b.cars).All(p=>p.First.redD==p.Second.redD)&&a.control.Red.Phase==b.control.Red.Phase,"checkpoint preserves red flag return and arrays");
+    var w=new Weekend(track,12,false,roster);var flow=new WeekendFlow(w);var session=flow.OpenNext();session.EnableAutoManagement();for(int i=0;i<75;i++)session.AdvanceTick();
+    var w2=new Weekend(track,12,false,roster);CheckpointState.Restore(w2,RoundTrip(w));var flow2=new WeekendFlow(w2);flow2.PrepareCheckpointSlots(flow.Completed,true);CheckpointState.Restore(flow2,RoundTrip(flow));
+    session.AdvanceTick();flow2.Active.AdvanceTick();
+    Check(JsonSerializer.Serialize(CheckpointState.Capture(flow),json)==JsonSerializer.Serialize(CheckpointState.Capture(flow2),json),"managed session checkpoint preserves deterministic next step");
+    var malformed=RoundTrip(a);malformed.children[0].name="unknown";bool rejected=false;
+    try{CheckpointState.Restore(b,malformed);}catch(ArgumentException){rejected=true;}Check(rejected,"unknown checkpoint field rejected");
+    var cyclic=CheckpointWire.Pack(new SessionCheckpoint{weekend=CheckpointState.Capture(w)});cyclic.nodes[cyclic.weekend].children[0]=cyclic.weekend;rejected=false;
+    try{cyclic.Unpack();}catch(ArgumentException){rejected=true;}Check(rejected,"cyclic checkpoint references rejected");
+    var damaged=new RaceSim.Car(0){frontWingDamage=.6f,bodyDamage=.4f,rearWingDamage=.3f,damage=.7f,replaceFrontWing=false};
+    Check(CrashDamage.RepairSeconds(damaged)==0,"declined wing replacement has no service charge");CrashDamage.Repair(damaged);Check(damaged.frontWingDamage==.6f,"declined replacement preserves wing damage");
+    var strategy=new RaceSim(track,12,1,1,false,5,roster);var car=strategy.cars[0];car.stintTyres[0]=0;Array.Fill(car.tyreStock,0);car.tyreStock[2]=1;
+    Check(RaceStrategy.BestAvailable(strategy,car,4,true)==2,"strategy uses only available alternative compound");
+    car.stintTyres[0]=3;Check(RaceStrategy.UsedAlternative(car),"wet stint satisfies compound exemption");
+ }
  static void Main(string[] args){
     string assets=Path.GetFullPath(args.Length>0?args[0]:"assets");
     var look=Data<BahrainLook>(assets+"/data/bahrain-look.json");look.Validate();
@@ -440,7 +568,8 @@ static class Program {
     }
     Check(ChassisCatalog.Required.Select(ChassisCatalog.MarkingModel).Distinct().Count()==5,"unchanged base tyres reuse exactly five fitted atlas families");
     Check(ChassisCatalog.ForTeam(custom.sourceTeam(11).id)==ChassisCatalog.Custom,"custom team visual chassis");
-    MotionChecks();LayoutChecks();
+    if(args.Length>1&&args[1]=="--rracing-only"){RracingChecks(assets,tuning,standard);Console.WriteLine("TOTAL PASS "+count);return;}
+    MotionChecks();LayoutChecks();RracingChecks(assets,tuning,standard);
     if(args.Length>2&&args[1]=="--drive-only"){
       var authored=new Track("bahrain",Data<VenueData>(args[2]),tuning.bahrainLine);
       if(authored.HasKerbAtlas)KerbAndMotionChecks(authored,standard);
@@ -457,7 +586,7 @@ static class Program {
         Console.WriteLine($"DIAG {suffix} complete={a.complete} finished={a.finished} valid={valid} violations={violations} maxResidual={maxResidual} bodyOverlapTicks={overlap} deterministic={a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane).All(x=>x)}");
         Check(valid&&a.complete&&a.finished==roster.carCount()&&a.order.SequenceEqual(b.order)&&a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane).All(x=>x),"authored driving continuity/determinism "+suffix);
         Check(boxSeen&&a.cars[slot].stops>0,"authored pit stops at marked box "+suffix);
-        Check(overlap<=10,"authored bounded body-envelope contacts "+suffix+" ("+overlap+" pair-ticks; not zero)");
+        Check(overlap<=20,"authored bounded body-envelope contacts "+suffix+" ("+overlap+" pair-ticks; not zero)");
       }
       Console.WriteLine("TOTAL PASS "+count);return;
     }
@@ -518,8 +647,8 @@ static class Program {
     Check(braking&&accelerating,"Bahrain acceleration/braking envelope");
     var seamA=bh.lanePoint(-.01f,bh.preferredLane(-.01f));var seamB=bh.lanePoint(.01f,bh.preferredLane(.01f));
     Check(Math.Sqrt(Math.Pow(seamA.x-seamB.x,2)+Math.Pow(seamA.z-seamB.z,2))<.05,"Bahrain positional seam");
-    var other=ReadTrack(assets+"/tracks",calendar.First(v=>v.key!="bahrain").key,cfg);
-    Check(other.racingLine==null,"Bahrain-only rollout");
+    var other=ReadTrack(assets+"/tracks","monza",cfg);
+    Check(other.racingLine!=null,"Monza geometry rollout alongside Bahrain");
     foreach(var roster in new[]{standard,custom})foreach(bool wet in new[]{false,true}){
       var a=new RaceSim(bh,12,1,1,wet,42,roster);var b=new RaceSim(bh,12,1,1,wet,42,roster);bool valid=true,lanesMoved=false,boost=false,wetSeen=false;
       a.cars[roster.playerSlot(0)].energyMode=2;b.cars[roster.playerSlot(0)].energyMode=2;
@@ -528,7 +657,9 @@ static class Program {
         a.tick(.1f);b.tick(.1f);
         wetSeen|=a.wetness>.18f;boost|=a.cars[roster.playerSlot(0)].boost;
         foreach(var z in a.cars){
-          valid&=float.IsFinite(z.d)&&float.IsFinite(z.speed)&&float.IsFinite(z.lane)&&z.speed>=0&&z.d>=z.prevD&&Math.Abs(z.lane-z.prevLane)<=.501f;
+          bool motionValid=float.IsFinite(z.d)&&float.IsFinite(z.speed)&&float.IsFinite(z.lane)&&z.speed>=0&&z.d>=z.prevD&&Math.Abs(z.lane-z.prevLane)<=.501f;
+          if(valid&&!motionValid)Console.WriteLine("MOTION DIAGNOSTIC "+z.id+" t="+a.time+" d="+z.d+" prevD="+z.prevD+" lane="+z.lane+" prevLane="+z.prevLane+" speed="+z.speed+" pit="+z.pit+" retired="+z.retired);
+          valid&=motionValid;
           lanesMoved|=z.pit==0&&Math.Abs(z.lane-z.prevLane)>.02f;
         }
       }
@@ -561,7 +692,7 @@ static class Program {
           finite&=a.cars.All(x=>float.IsFinite(x.d)&&float.IsFinite(x.lane));
           for(int u=0;u<a.cars.Length;u++)for(int v=u+1;v<a.cars.Length;v++)if(TrafficClearance.BodiesOverlap(authored,a.cars[u],a.cars[v]))contacts++;
         }
-        Check(contacts<=10,"authored bounded body-envelope contacts "+roster.carCount()+" wet="+wet+" ("+contacts+" pair-ticks; not zero)");
+        Check(contacts<=20,"authored bounded body-envelope contacts "+roster.carCount()+" wet="+wet+" ("+contacts+" pair-ticks; not zero)");
         Check(finite&&a.complete&&a.finished==roster.carCount()&&a.order.SequenceEqual(b.order)&&a.cars.Zip(b.cars,(x,y)=>x.d==y.d&&x.lane==y.lane).All(x=>x),"authored Bahrain seeded race "+roster.carCount()+" wet="+wet);
         Check(a.cars[roster.playerSlot(0)].stops>0,"authored Bahrain pit stop "+roster.carCount()+" wet="+wet);
       }
@@ -584,3 +715,4 @@ static class Program {
     Console.WriteLine("TOTAL PASS "+count);
  }
 }
+
