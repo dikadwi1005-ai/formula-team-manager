@@ -319,16 +319,17 @@ public sealed partial class Pitwall {
         var sc=EnsureStudioShowcase();
         sc.Configure(mode,teamId,primary,secondary,accent,num1,num2,customPaint,compound,subView);
         RawImage pr=null;
+        float fullW=W+sideExtra*2f+40f, fullH=H+40f;
         if(sc.Texture){
-            pr=Rect(screen,"Live3DStudio",-500,-120,W+1000,H+240).gameObject.AddComponent<RawImage>();
+            pr=Rect(screen,"Live3DStudio",-sideExtra-20f,-20f,fullW,fullH).gameObject.AddComponent<RawImage>();
             pr.texture=sc.Texture;pr.color=Color.white;pr.raycastTarget=false;
-            CoverCrop(pr,W+1000,H+240);
+            CoverCrop(pr,fullW,fullH);
         }else{
             var photo=Resources.Load<Texture2D>("Gridforge/title-garage-069");
             if(photo){
-                pr=Rect(screen,"Live3DStudioFallback",-500,-120,W+1000,H+240).gameObject.AddComponent<RawImage>();
+                pr=Rect(screen,"Live3DStudioFallback",-sideExtra-20f,-20f,fullW,fullH).gameObject.AddComponent<RawImage>();
                 pr.texture=photo;pr.color=new Color(.90f,.93f,.98f,1f);pr.raycastTarget=false;
-                CoverCrop(pr,W+1000,H+240);
+                CoverCrop(pr,fullW,fullH);
             }
         }
         if(leftSilverBlend){

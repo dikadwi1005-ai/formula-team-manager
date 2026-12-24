@@ -301,10 +301,6 @@ public sealed partial class Pitwall {
         F1DarkCard(314,664,256,136,false,F1CardDark,()=>{ctAccentHex=CtPaletteHex[(Array.IndexOf(CtPaletteHex,ctAccentHex)+1)%CtPaletteHex.Length];RenderCreateTeamWizard();});
         var acSw=Block(screen,410,686,64,44,c3);SkinRound(acSw.GetComponent<Image>());acSw.GetComponent<Image>().raycastTarget=false;
         HqText(screen,"ACCENT TRIM",314,746,256,36,19,White,TextAnchor.MiddleCenter,true);
-
-        // Bottom-Right Live 3D Rotate Button (Matches Batch 1 image_8 "Rotate"!)
-        F1DarkCard(1354,804,218,58,false,new Color(.09f,.11f,.16f,.92f),()=>{if(studioShowcase)studioShowcase.RotateBy(45f);});
-        HqText(screen,"↻   ROTATE 3D",1354,804,218,58,20,White,TextAnchor.MiddleCenter,true);
     }
 
     void RenderCtStepPrincipal(){

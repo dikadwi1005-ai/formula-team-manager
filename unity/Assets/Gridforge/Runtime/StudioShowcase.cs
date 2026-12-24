@@ -31,6 +31,7 @@ public sealed class StudioShowcase : MonoBehaviour {
 
     VehicleRig carRig;
     string currentModelKey = "";
+    GameObject driverA, driverB;
     PitMechanicRig actorA, actorB;
     GameObject trolleyProp, cartProp;
 
@@ -165,7 +166,19 @@ public sealed class StudioShowcase : MonoBehaviour {
             // Gracefully continue if equipment asset unavailable in headless editor test
         }
 
-        // Two High-Detail Athletic 3D Showroom Drivers (studio_driver.glb with pit_mechanic fallback)
+        // Realistic 3D Standing F1 Drivers (CC0 Quaternius-based driver_figure.glb)
+        try {
+            driverA = PitVisualArt.Spawn("driver_figure", stageRoot);
+            driverA.name = "Showroom Driver 1";
+            SetLayerRecursive(driverA.transform);
+            driverB = PitVisualArt.Spawn("driver_figure", stageRoot);
+            driverB.name = "Showroom Driver 2";
+            SetLayerRecursive(driverB.transform);
+        } catch (Exception) {
+            driverA = driverB = null;
+        }
+
+        // Articulated Pit Crew / Fallback Showroom Drivers (used in RacePrep or if driver_figure unavailable)
         try {
             actorA = new PitMechanicRig(stageRoot, false, "studio_driver");
             SetLayerRecursive(actorA.root);
@@ -202,6 +215,7 @@ public sealed class StudioShowcase : MonoBehaviour {
         studioCam.nearClipPlane = .35f;
         studioCam.farClipPlane = 26f;
         studioCam.allowHDR = false;
+        studioCam.allowMSAA = false;
         studioCam.enabled = false;
 
         ApplyQuality(PlayerPrefs.GetInt("quality", 1));
@@ -264,6 +278,14 @@ public sealed class StudioShowcase : MonoBehaviour {
         Color suitPrimary = customPaint ? secondary : Color.Lerp(primary, new Color(.12f, .14f, .18f, 1f), .18f);
         Color suitAccentA = customPaint ? primary : accent;
         Color suitAccentB = customPaint ? accent : PitVisualArt.Accent(primary, driverNum2);
+        if (driverA) {
+            PitVisualArt.Paint(driverA.transform, suitPrimary, suitAccentA);
+            TintDriverIdentity(driverA.transform, driverNum1);
+        }
+        if (driverB) {
+            PitVisualArt.Paint(driverB.transform, suitPrimary, suitAccentB);
+            TintDriverIdentity(driverB.transform, driverNum2 + 7);
+        }
         if (actorA != null) PitVisualArt.Paint(actorA.root, suitPrimary, suitAccentA);
         if (actorB != null) PitVisualArt.Paint(actorB.root, suitPrimary, suitAccentB);
         if (trolleyProp) PitVisualArt.Paint(trolleyProp.transform, primary, Color.white);
@@ -274,6 +296,44 @@ public sealed class StudioShowcase : MonoBehaviour {
         LayoutStage();
         PoseScene(clock);
         RenderNow();
+    }
+
+    static readonly Color[] DriverSkinTones = {
+        new Color(.79f, .57f, .44f, 1f),
+        new Color(.72f, .49f, .37f, 1f),
+        new Color(.84f, .64f, .51f, 1f),
+        new Color(.56f, .36f, .25f, 1f),
+        new Color(.75f, .53f, .40f, 1f),
+    };
+    static readonly Color[] DriverHairTones = {
+        new Color(.08f, .06f, .05f, 1f),
+        new Color(.24f, .16f, .10f, 1f),
+        new Color(.38f, .28f, .16f, 1f),
+        new Color(.12f, .09f, .07f, 1f),
+        new Color(.18f, .12f, .08f, 1f),
+    };
+
+    static void TintDriverIdentity(Transform root, int seed) {
+        int s = Math.Abs(seed);
+        Color skin = DriverSkinTones[s % DriverSkinTones.Length];
+        Color hair = DriverHairTones[(s / 2) % DriverHairTones.Length];
+        var block = new MaterialPropertyBlock();
+        foreach (var r in root.GetComponentsInChildren<Renderer>(true)) {
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++) {
+                var m = mats[i];
+                if (!m) continue;
+                Color c;
+                if (m.name.StartsWith("skin_head", StringComparison.OrdinalIgnoreCase)) c = skin;
+                else if (m.name.StartsWith("hair_cap", StringComparison.OrdinalIgnoreCase)) c = hair;
+                else continue;
+                block.Clear();
+                block.SetColor("_Color", c);
+                block.SetColor("_BaseColor", c);
+                block.SetColor("baseColorFactor", c);
+                r.SetPropertyBlock(block, i);
+            }
+        }
     }
 
     void ApplyStudioPalette(Color primary, Color accent) {
@@ -314,6 +374,12 @@ public sealed class StudioShowcase : MonoBehaviour {
         }
     }
 
+    Transform ActiveActorA => (mode == StudioMode.RacePrep || !driverA) ? (actorA != null ? actorA.root : null) : driverA.transform;
+    Transform ActiveActorB => (mode == StudioMode.RacePrep || !driverB) ? (actorB != null ? actorB.root : null) : driverB.transform;
+
+    Vector3 driverBasePosA, driverBasePosB;
+    float driverBaseYawA, driverBaseYawB;
+
     void LayoutStage() {
         bool showProps = mode != StudioMode.CreatePrincipal;
         if (trolleyProp) trolleyProp.SetActive(showProps);
@@ -324,58 +390,70 @@ public sealed class StudioShowcase : MonoBehaviour {
             turntableRoot.localPosition = Vector3.zero;
         }
 
-        if (actorA == null || actorB == null) return;
+        bool useCrew = mode == StudioMode.RacePrep || !driverA || !driverB;
+        if (driverA) driverA.SetActive(!useCrew);
+        if (driverB) driverB.SetActive(!useCrew);
+        if (actorA != null) actorA.root.gameObject.SetActive(useCrew);
+        if (actorB != null) actorB.root.gameObject.SetActive(useCrew);
+
+        var a = ActiveActorA;
+        var b = ActiveActorB;
+        if (!a || !b) return;
 
         if (mode == StudioMode.ChooseTeam) {
-            actorA.root.gameObject.SetActive(true);
-            actorB.root.gameObject.SetActive(true);
+            a.gameObject.SetActive(true);
+            b.gameObject.SetActive(true);
             if (subMode == 2) {
-                // Drivers Sub-Tab: Both athletic drivers heroically front-and-center in front of the car
-                actorA.root.localPosition = new Vector3(-.66f, 0f, 2.38f);
-                actorA.root.localRotation = Quaternion.Euler(0f, 14f, 0f);
-                actorB.root.localPosition = new Vector3(.72f, 0f, 2.28f);
-                actorB.root.localRotation = Quaternion.Euler(0f, -14f, 0f);
+                // Drivers Sub-Tab: Both realistic F1 drivers heroically front-and-center in front of the car
+                driverBasePosA = new Vector3(-.66f, 0f, 2.38f); driverBaseYawA = 14f;
+                driverBasePosB = new Vector3(.72f, 0f, 2.28f); driverBaseYawB = -14f;
             } else {
                 // Team Overview / Car / Info: Clear non-clipping positions flanking the car
-                actorA.root.localPosition = new Vector3(1.78f, 0f, 1.05f);
-                actorA.root.localRotation = Quaternion.Euler(0f, 24f, 0f);
-                actorB.root.localPosition = new Vector3(-1.82f, 0f, -.72f);
-                actorB.root.localRotation = Quaternion.Euler(0f, -22f, 0f);
+                driverBasePosA = new Vector3(1.78f, 0f, 1.05f); driverBaseYawA = 24f;
+                driverBasePosB = new Vector3(-1.82f, 0f, -.72f); driverBaseYawB = -22f;
             }
         } else if (mode == StudioMode.CreateBranding) {
-            actorA.root.gameObject.SetActive(true);
-            actorB.root.gameObject.SetActive(true);
-            actorA.root.localPosition = new Vector3(-1.26f, 0f, 2.02f);
-            actorA.root.localRotation = Quaternion.Euler(0f, 14f, 0f);
-            actorB.root.localPosition = new Vector3(1.68f, 0f, 1.72f);
-            actorB.root.localRotation = Quaternion.Euler(0f, -18f, 0f);
+            a.gameObject.SetActive(true);
+            b.gameObject.SetActive(true);
+            driverBasePosA = new Vector3(-1.26f, 0f, 2.02f); driverBaseYawA = 14f;
+            driverBasePosB = new Vector3(1.68f, 0f, 1.72f); driverBaseYawB = -18f;
         } else if (mode == StudioMode.CreatePrincipal) {
-            actorA.root.gameObject.SetActive(true);
-            actorB.root.gameObject.SetActive(false);
-            actorA.root.localPosition = new Vector3(.22f, 0f, 1.80f);
-            actorA.root.localRotation = Quaternion.Euler(0f, 12f, 0f);
+            a.gameObject.SetActive(true);
+            b.gameObject.SetActive(false);
+            driverBasePosA = new Vector3(.22f, 0f, 1.80f); driverBaseYawA = 12f;
+            driverBasePosB = Vector3.zero; driverBaseYawB = 0f;
         } else if (mode == StudioMode.HqGarage) {
-            actorA.root.gameObject.SetActive(true);
-            actorB.root.gameObject.SetActive(true);
+            a.gameObject.SetActive(true);
+            b.gameObject.SetActive(true);
             if (subMode == 1) {
-                actorA.root.localPosition = new Vector3(-.55f, 0f, 2.38f);
-                actorA.root.localRotation = Quaternion.Euler(0f, 16f, 0f);
-                actorB.root.localPosition = new Vector3(.85f, 0f, 2.28f);
-                actorB.root.localRotation = Quaternion.Euler(0f, -18f, 0f);
+                driverBasePosA = new Vector3(-.55f, 0f, 2.38f); driverBaseYawA = 16f;
+                driverBasePosB = new Vector3(.85f, 0f, 2.28f); driverBaseYawB = -18f;
             } else {
-                actorA.root.localPosition = new Vector3(1.86f, 0f, .72f);
-                actorA.root.localRotation = Quaternion.Euler(0f, -62f, 0f);
-                actorB.root.localPosition = new Vector3(-1.88f, 0f, -.92f);
-                actorB.root.localRotation = Quaternion.Euler(0f, 58f, 0f);
+                driverBasePosA = new Vector3(1.86f, 0f, .72f); driverBaseYawA = -32f;
+                driverBasePosB = new Vector3(-1.88f, 0f, -.92f); driverBaseYawB = 32f;
             }
         } else {
-            actorA.root.gameObject.SetActive(true);
-            actorB.root.gameObject.SetActive(true);
-            actorA.root.localPosition = new Vector3(1.82f, 0f, .82f);
-            actorA.root.localRotation = Quaternion.Euler(0f, -86f, 0f);
-            actorB.root.localPosition = new Vector3(-1.82f, 0f, -.65f);
-            actorB.root.localRotation = Quaternion.Euler(0f, 86f, 0f);
+            a.gameObject.SetActive(true);
+            b.gameObject.SetActive(true);
+            driverBasePosA = new Vector3(1.82f, 0f, .82f); driverBaseYawA = -86f;
+            driverBasePosB = new Vector3(-1.82f, 0f, -.65f); driverBaseYawB = 86f;
         }
+
+        a.localPosition = driverBasePosA;
+        a.localRotation = Quaternion.Euler(0f, driverBaseYawA, 0f);
+        a.localScale = Vector3.one;
+        b.localPosition = driverBasePosB;
+        b.localRotation = Quaternion.Euler(0f, driverBaseYawB, 0f);
+        b.localScale = Vector3.one;
+    }
+
+    static void PoseDriverIdle(Transform tr, Vector3 basePos, float baseYaw, float t, float seed) {
+        if (!tr || !tr.gameObject.activeSelf) return;
+        float breath = Mathf.Sin(t * 1.75f + seed);
+        float sway = Mathf.Sin(t * .72f + seed * 1.6f);
+        tr.localPosition = basePos + new Vector3(sway * .006f, 0f, 0f);
+        tr.localRotation = Quaternion.Euler(breath * .35f, baseYaw + sway * 2.4f, sway * .45f);
+        tr.localScale = new Vector3(1f + breath * .003f, 1f + breath * .004f, 1f + breath * .003f);
     }
 
     static void PoseHeroStanding(PitMechanicRig rig, float t, float seed, bool armsCrossed = false) {
@@ -428,6 +506,9 @@ public sealed class StudioShowcase : MonoBehaviour {
         if (mode == StudioMode.RacePrep) {
             if (actorA != null) actorA.Pose(.16f + .05f * Mathf.Sin(t * 1.2f), t * .7f, Vector3.zero, false);
             if (actorB != null) actorB.Pose(.06f, t * .6f + 1.4f, Vector3.zero, false);
+        } else if (driverA && driverB) {
+            PoseDriverIdle(driverA.transform, driverBasePosA, driverBaseYawA, t, .3f);
+            PoseDriverIdle(driverB.transform, driverBasePosB, driverBaseYawB, t, 2.2f);
         } else if (mode == StudioMode.CreatePrincipal) {
             PoseHeroStanding(actorA, t, .4f, true);
         } else {
