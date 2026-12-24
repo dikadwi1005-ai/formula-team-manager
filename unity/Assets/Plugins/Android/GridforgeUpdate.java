@@ -27,6 +27,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.*;
+import java.lang.ref.WeakReference;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
@@ -55,6 +56,7 @@ public final class GridforgeUpdate {
     static volatile long artifact=0,artifactSize=0;
     static volatile String digest="";
     static volatile boolean busy=false;
+    static volatile WeakReference<Activity> hostActivity=new WeakReference<>(null);
     static File staged;
     private GridforgeUpdate(){}
 
@@ -377,6 +379,7 @@ public final class GridforgeUpdate {
     public static void install(Activity a){
         syncStaged(a);
         if(!"ready".equals(state)||staged==null||!staged.exists()||!enter())return;
+        hostActivity=new WeakReference<>(a);
         if(Build.VERSION.SDK_INT>=26&&!a.getPackageManager().canRequestPackageInstalls()){
             busy=false;status="Allow installing from Gridforge, then tap Install again";
             a.runOnUiThread(()->a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+a.getPackageName()))));return;
@@ -386,8 +389,12 @@ public final class GridforgeUpdate {
         final String ver=version;
         new Thread(()->{PackageInstaller.Session session=null;int id=-1;try{
             verify(app,staged,ver);PackageInstaller pi=app.getPackageManager().getPackageInstaller();
-            PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);params.setAppPackageName(app.getPackageName());params.setSize(staged.length());
-            if(Build.VERSION.SDK_INT>=31)params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
+            // Abandon any leftover sessions from previous interrupted attempts so MIUI/Android never locks up.
+            try{for(PackageInstaller.SessionInfo si:pi.getMySessions())pi.abandonSession(si.getSessionId());}catch(Exception ignored){}
+            PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            params.setAppPackageName(app.getPackageName());params.setSize(staged.length());
+            if(Build.VERSION.SDK_INT>=26)params.setInstallReason(PackageManager.INSTALL_REASON_USER);
+            if(Build.VERSION.SDK_INT>=31)params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
             id=pi.createSession(params);session=pi.openSession(id);
             try(InputStream in=new FileInputStream(staged);OutputStream out=session.openWrite("base.apk",0,staged.length())){byte[] b=new byte[64*1024];int n;while((n=in.read(b))!=-1)out.write(b,0,n);session.fsync(out);}
             Intent callback=new Intent(app,InstallResult.class);callback.setAction("com.gridforge.update.INSTALL_RESULT");
@@ -455,12 +462,43 @@ public final class GridforgeUpdate {
         }
     }
 
+    static String installFailureReason(int code,String msg){
+        String kind;
+        switch(code){
+            case PackageInstaller.STATUS_FAILURE_ABORTED:kind="Cancelled";break;
+            case PackageInstaller.STATUS_FAILURE_BLOCKED:kind="Blocked by OS/Play Protect";break;
+            case PackageInstaller.STATUS_FAILURE_CONFLICT:kind="Signature or version conflict";break;
+            case PackageInstaller.STATUS_FAILURE_INCOMPATIBLE:kind="Device ABI/OS incompatible";break;
+            case PackageInstaller.STATUS_FAILURE_INVALID:kind="Invalid APK";break;
+            case PackageInstaller.STATUS_FAILURE_STORAGE:kind="Low storage space";break;
+            default:kind="Error "+code;break;
+        }
+        if(msg!=null&&!msg.trim().isEmpty())return kind+": "+msg.trim();
+        return kind;
+    }
+
     public static final class InstallResult extends BroadcastReceiver{
         @Override public void onReceive(Context context,Intent result){
             int code=result.getIntExtra(PackageInstaller.EXTRA_STATUS,PackageInstaller.STATUS_FAILURE);
             if(code==PackageInstaller.STATUS_PENDING_USER_ACTION){
-                Intent confirmation=result.getParcelableExtra(Intent.EXTRA_INTENT);
-                if(confirmation!=null){confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);context.startActivity(confirmation);}return;
+                final Intent confirmation=result.getParcelableExtra(Intent.EXTRA_INTENT);
+                if(confirmation!=null){
+                    final Activity act=hostActivity.get();
+                    if(act!=null&&!act.isFinishing()){
+                        // Launch directly from foreground Activity to bypass Android 14+ BAL & MIUI/HyperOS popup blocks.
+                        act.runOnUiThread(()->{
+                            try{act.startActivity(confirmation);}
+                            catch(Exception e){
+                                confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                try{context.startActivity(confirmation);}catch(Exception ignored){}
+                            }
+                        });
+                    }else{
+                        confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        try{context.startActivity(confirmation);}catch(Exception ignored){}
+                    }
+                }
+                return;
             }
             if(code==PackageInstaller.STATUS_SUCCESS){
                 state="current";status="Update installed";
@@ -470,7 +508,8 @@ public final class GridforgeUpdate {
                 if(nm!=null)nm.cancel(NOTIF_READY);
                 return;
             }
-            state="ready";status="Install cancelled or unsuccessful; original game retained";
+            String detail=result.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+            state="ready";status="Install failed ("+installFailureReason(code,detail)+"); original game retained";
         }
     }
 }
