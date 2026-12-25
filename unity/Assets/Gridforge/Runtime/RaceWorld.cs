@@ -287,6 +287,9 @@ public sealed partial class RaceWorld : MonoBehaviour {
         string tid=race.roster.slotTeam(i/2).id;
         var rig=new VehicleRig(prefab,root,race.driverName(i),ChassisCatalog.ForTeam(tid));rigs[i]=rig;cars[i]=rig.root;foreach(var t in rig.root.GetComponentsInChildren<Transform>(true))t.gameObject.layer=CarLayer;
         ColorUtility.TryParseHtmlString("#"+race.roster.slotTeam(i/2).color,out var color);
+        rig.Paint(color,tid,race.roster.slotDriver(i).number);
+        rig.SetCompound(race.cars[i].tyre);
+        foreach(var renderer in rig.root.GetComponentsInChildren<Renderer>(true))renderer.receiveShadows=false;
         string bodyKey=ResolveCustomBodyKey(tid);
         if(!string.IsNullOrEmpty(bodyKey)){
             var bodyPrefab=LoadCustomBody(bodyKey);
@@ -347,12 +350,8 @@ public sealed partial class RaceWorld : MonoBehaviour {
                         }
                     }
                 }
-                return;
             }
         }
-        rig.Paint(color,tid,race.roster.slotDriver(i).number);
-        rig.SetCompound(race.cars[i].tyre);
-        foreach(var renderer in rig.root.GetComponentsInChildren<Renderer>(true))renderer.receiveShadows=false;
     }
     Point3 PosePoint(float d,float lane){var p=track.SurfacePoint(d,lane);if(!track.AuthoredSurface)p.y+=.04f;return p;}
     void PoseCar(int id,float alpha,float dt){
