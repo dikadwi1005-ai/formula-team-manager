@@ -179,7 +179,7 @@ public static class UnityBuild {
     }
     public static void BuildAndroid(){
         Prepare();EditorUserBuildSettings.buildAppBundle=false;
-        string path="build/Android/Gridforge-Pitwall-Unity-0.6.54.apk";
+        string path="build/Android/Gridforge-Pitwall-Unity-"+PlayerSettings.bundleVersion+".apk";
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         try{
             // GameCI decodes androidKeystoreBase64 into the Unity project root before starting the Editor.
