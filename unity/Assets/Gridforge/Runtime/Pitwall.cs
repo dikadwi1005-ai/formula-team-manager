@@ -134,6 +134,7 @@ public sealed partial class Pitwall : MonoBehaviour {
             HqButton("RETRY 3D SESSION",168,588,610,76,OpenManagedSession,true,true,20);
             HqButton("RETURN TO SETUP",822,588,610,76,WeekendPage,false,true,20);yield break;
         }
+        StopMenuMusic();
         sessionWorld=pending;sessionWorld.SetSnapshotDuration(WeekendFlow.Session.Step);sessionWorld.SetDaylight(weekendFlow.Active.IsDaylight);ManagedSessionPage();ApplyCheckpointSessionCamera();
     }
     void UpdateManagedWorld(){
