@@ -8,6 +8,8 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.BroadcastReceiver;
+import android.content.ContentProvider;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -16,9 +18,13 @@ import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.content.pm.Signature;
+import android.database.Cursor;
+import android.database.MatrixCursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.ParcelFileDescriptor;
+import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
@@ -384,24 +390,88 @@ public final class GridforgeUpdate {
             busy=false;status="Allow installing from Gridforge, then tap Install again";
             a.runOnUiThread(()->a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+a.getPackageName()))));return;
         }
-        state="installing";status="Waiting for Android installer";
+        state="installing";status="Opening Android package installer";
         final Context app=a.getApplicationContext();
         final String ver=version;
+        new Thread(()->{
+            try{
+                verify(app,staged,ver);
+                final Uri contentUri=Uri.parse("content://"+app.getPackageName()+".apkprovider/gridforge-update.apk");
+                final Intent view=new Intent(Intent.ACTION_VIEW);
+                view.setDataAndType(contentUri,"application/vnd.android.package-archive");
+                view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                final Activity act=hostActivity.get();
+                if(act!=null&&!act.isFinishing()){
+                    act.runOnUiThread(()->{
+                        try{
+                            act.startActivity(view);
+                            state="ready";status="Confirm update in Android installer popup";
+                        }catch(Exception uiEx){
+                            installViaSessionFallback(app,ver);
+                        }finally{busy=false;}
+                    });
+                }else{
+                    view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    app.startActivity(view);
+                    state="ready";status="Confirm update in Android installer popup";
+                    busy=false;
+                }
+            }catch(Exception e){
+                state="ready";status="Install failed: "+message(e);
+                busy=false;
+            }
+        },"Gridforge-update-install").start();
+    }
+
+    static void installViaSessionFallback(Context app,String ver){
         new Thread(()->{PackageInstaller.Session session=null;int id=-1;try{
             verify(app,staged,ver);PackageInstaller pi=app.getPackageManager().getPackageInstaller();
-            // Abandon any leftover sessions from previous interrupted attempts so MIUI/Android never locks up.
             try{for(PackageInstaller.SessionInfo si:pi.getMySessions())pi.abandonSession(si.getSessionId());}catch(Exception ignored){}
             PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
             params.setAppPackageName(app.getPackageName());params.setSize(staged.length());
             if(Build.VERSION.SDK_INT>=26)params.setInstallReason(PackageManager.INSTALL_REASON_USER);
-            if(Build.VERSION.SDK_INT>=31)params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
             id=pi.createSession(params);session=pi.openSession(id);
             try(InputStream in=new FileInputStream(staged);OutputStream out=session.openWrite("base.apk",0,staged.length())){byte[] b=new byte[64*1024];int n;while((n=in.read(b))!=-1)out.write(b,0,n);session.fsync(out);}
             Intent callback=new Intent(app,InstallResult.class);callback.setAction("com.gridforge.update.INSTALL_RESULT");
             int flags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=31?PendingIntent.FLAG_MUTABLE:0);
             PendingIntent pending=PendingIntent.getBroadcast(app,id,callback,flags);session.commit(pending.getIntentSender());
         }catch(Exception e){if(id>=0)try{app.getPackageManager().getPackageInstaller().abandonSession(id);}catch(Exception ignored){}state="ready";status="Install failed: "+message(e);}
-        finally{if(session!=null)session.close();busy=false;}},"Gridforge-update-install").start();
+        finally{if(session!=null)session.close();}},"Gridforge-update-session-fallback").start();
+    }
+
+    /** Zero-dependency read-only ContentProvider serving only the verified staged APK to Android's native installer. */
+    public static final class ApkProvider extends ContentProvider {
+        @Override public boolean onCreate(){return true;}
+        File resolveApk(Uri uri){
+            Context c=getContext();
+            if(c==null||uri==null||!"/gridforge-update.apk".equals(uri.getPath()))return null;
+            File f=new File(c.getCacheDir(),"gridforge-update.apk");
+            return f.exists()?f:null;
+        }
+        @Override public String getType(Uri uri){return "application/vnd.android.package-archive";}
+        @Override public ParcelFileDescriptor openFile(Uri uri,String mode)throws FileNotFoundException{
+            if(mode!=null&&!mode.startsWith("r"))throw new SecurityException("Read-only");
+            File f=resolveApk(uri);
+            if(f==null)throw new FileNotFoundException("Update APK not staged");
+            return ParcelFileDescriptor.open(f,ParcelFileDescriptor.MODE_READ_ONLY);
+        }
+        @Override public Cursor query(Uri uri,String[] proj,String sel,String[] selArgs,String sort){
+            File f=resolveApk(uri);
+            String[] cols=proj!=null&&proj.length>0?proj:new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE};
+            MatrixCursor mc=new MatrixCursor(cols,1);
+            if(f!=null){
+                Object[] row=new Object[cols.length];
+                for(int i=0;i<cols.length;i++){
+                    if(OpenableColumns.DISPLAY_NAME.equals(cols[i]))row[i]="Gridforge-Pitwall-Update.apk";
+                    else if(OpenableColumns.SIZE.equals(cols[i]))row[i]=f.length();
+                }
+                mc.addRow(row);
+            }
+            return mc;
+        }
+        @Override public Uri insert(Uri uri,ContentValues v){throw new UnsupportedOperationException();}
+        @Override public int delete(Uri uri,String s,String[] a){throw new UnsupportedOperationException();}
+        @Override public int update(Uri uri,ContentValues v,String s,String[] a){throw new UnsupportedOperationException();}
     }
 
     public static final class DownloadService extends Service {

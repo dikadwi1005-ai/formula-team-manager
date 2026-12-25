@@ -37,6 +37,14 @@ public sealed class AndroidUpdateManifest : IPostGenerateGradleAndroidProject {
                 new XAttribute(a+"exported","false"),
                 new XAttribute(a+"foregroundServiceType","dataSync")));
         }
+        string provider="com.gridforge.update.GridforgeUpdate$ApkProvider";
+        if(!app.Elements("provider").Any(x=>(string)x.Attribute(a+"name")==provider)){
+            app.Add(new XElement("provider",
+                new XAttribute(a+"name",provider),
+                new XAttribute(a+"authorities","com.gridforge.pitwall.unity.apkprovider"),
+                new XAttribute(a+"exported","false"),
+                new XAttribute(a+"grantUriPermissions","true")));
+        }
         doc.Save(file);
     }
 }
