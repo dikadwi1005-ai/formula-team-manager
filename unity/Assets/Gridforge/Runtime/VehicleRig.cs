@@ -183,20 +183,20 @@ public sealed class VehicleRig {
     }
     public void SetDriverLook(float steering,float load){if(CockpitWheel)CockpitWheel.localRotation=Quaternion.AngleAxis(Mathf.Clamp(-steering*2.4f,-80,80),cockpitAxis);if(DriverHelmet)DriverHelmet.localRotation=Quaternion.Euler(Mathf.Clamp(load,-1,1)*4,Mathf.Clamp(steering*.38f,-12,12),Mathf.Clamp(-steering*.12f,-4,4));}
     static Color RimColor(string id){
-        // Forged metallic alloy finishes matching modern F1 multi-spoke wheels.
+        // High-contrast forged BBS/OZ magnesium alloy finishes matching real F1 team wheels.
         switch(id){
-            case "team-ferrari":return Hex("7C828A");
-            case "team-mercedes":return Hex("9CA5AE");
-            case "team-red-bull-racing":return Hex("525B6B");
-            case "team-mclaren":return Hex("58606A");
-            case "team-audi":return Hex("9298A0");
-            case "team-haas":return Hex("7A8088");
-            case "team-cadillac":return Hex("B59B5C");
-            case "team-williams":return Hex("7B8796");
-            case "team-alpine":return Hex("8B96A6");
-            case "team-racing-bulls":return Hex("D6DAE2");
-            case "team-aston-martin":return Hex("62706A");
-            default:return Hex("969DA6");
+            case "team-ferrari":return Hex("CFAF62");
+            case "team-mercedes":return Hex("D0DAE4");
+            case "team-red-bull-racing":return Hex("707E94");
+            case "team-mclaren":return Hex("848D98");
+            case "team-audi":return Hex("C8CFD8");
+            case "team-haas":return Hex("B4BCC6");
+            case "team-cadillac":return Hex("D8BC68");
+            case "team-williams":return Hex("A0B2CA");
+            case "team-alpine":return Hex("9EB2CC");
+            case "team-racing-bulls":return Hex("F0F3F8");
+            case "team-aston-martin":return Hex("7C8C84");
+            default:return Hex("BAC2CC");
         }
     }
     public void SetMirror(Texture texture,Vector3 forward,Vector3 right){

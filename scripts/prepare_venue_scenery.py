@@ -40,11 +40,11 @@ def build(v):
         distance=np.sqrt(np.sum(np.maximum(0,np.abs(local)-size*.5)**2,axis=1)).min()
         if distance<v["width"]*.5+6:continue
         cx,cy=centre
-        builds.extend([round(cx,2),round(ground(cx,cy),2),round(-cy,2),round(max(.75,min(100,size[0])),2),round(max(2,min(40,raw[0])),2),round(max(.75,min(100,size[1])),2),round(math.degrees(math.atan2(u[0],-u[1])),2),int(raw[1])])
+        builds.extend([round(cx,2),round(ground(cx,cy),2),round(cy,2),round(max(.75,min(100,size[0])),2),round(max(2,min(40,raw[0])),2),round(max(.75,min(100,size[1])),2),round(math.degrees(math.atan2(u[0],u[1])),2),int(raw[1])])
     for raw in v.get("trees",[]):
         if len(raw)<3:continue
         x,y,typ=raw[:3];d=nearest((x,y))
-        if v["width"]*.5+14<d<180:trees.extend([round(x,2),round(ground(x,y),2),round(-y,2),int(typ)])
+        if v["width"]*.5+14<d<180:trees.extend([round(x,2),round(ground(x,y),2),round(y,2),int(typ)])
     # For datasets with no recorded tree points, add explicitly procedural
     # landscaping in safe terrain corridors, not fabricated surveyed objects.
     generated=0
@@ -56,7 +56,7 @@ def build(v):
             for side in (-1,1):
                 q=xy[i]+n*side*rng.uniform(30,74)
                 if nearest(q)>v["width"]*.5+18:
-                    trees.extend([round(q[0],2),round(ground(*q),2),round(-q[1],2),0]);generated+=1
+                    trees.extend([round(q[0],2),round(ground(*q),2),round(q[1],2),0]);generated+=1
     # Rasterise actual water polygons on a 12m geographic grid and keep road clear.
     from PIL import Image,ImageDraw
     step=12;origin=xy.min(axis=0)-230;size=np.ceil((xy.max(axis=0)-origin+230)/step).astype(int)
@@ -67,7 +67,7 @@ def build(v):
         for iy,ix in zip(*np.where(np.asarray(mask))):
             q=origin+np.array([ix+.5,iy+.5])*step
             if nearest(q)>v["width"]*.5+step*1.45:
-                water.extend([round(q[0],2),round(raw[0],2),round(-q[1],2),step])
+                water.extend([round(q[0],2),round(raw[0],2),round(q[1],2),step])
     # The source Melbourne route is an unsurveyed approximation and omitted
     # Albert Park Lake entirely. The event venue is around a central lake:
     # https://www.australia.gp/en/albert-park-circuit
@@ -85,19 +85,19 @@ def build(v):
             # Asymmetric outline, trimmed well inside the actual road corridor.
             ellipse=float(np.sum((c/np.maximum(1,radius))**2))
             if ellipse<1+.12*math.sin(c[1]/85) and nearest(q)>68:
-                water.extend([round(q[0],2),round(ground(*q)+.16,2),round(-q[1],2),step])
+                water.extend([round(q[0],2),round(ground(*q)+.16,2),round(q[1],2),step])
         approximate_lake=bool(water)
     # Sparse landscapes: bounded clusters in park/forest, keep all trees away from
     # mapped or illustrative water and the existing race/pit corridor.
     if v["key"] in ("melbourne","suzuka"):
         rng=np.random.default_rng(32026+len(v["key"]))
         wet_pts=np.asarray(water,dtype=float).reshape(-1,4)
-        tree_pts=[np.array([x,-z]) for x,y,z,t in np.asarray(trees).reshape(-1,4)]
+        tree_pts=[np.array([x,z]) for x,y,z,t in np.asarray(trees).reshape(-1,4)]
         def clear_water(q):
-            return not len(wet_pts) or not np.any(np.sum((wet_pts[:,[0,2]]*np.array([1,-1])-q)**2,axis=1)<18**2)
+            return not len(wet_pts) or not np.any(np.sum((wet_pts[:,[0,2]]-q)**2,axis=1)<18**2)
         tree_pts=[q for q in tree_pts if clear_water(q)]
         trees=[]
-        for q in tree_pts:trees.extend([round(q[0],2),round(ground(*q),2),round(-q[1],2),1])
+        for q in tree_pts:trees.extend([round(q[0],2),round(ground(*q),2),round(q[1],2),1])
         for i in range(0,len(xy),4):
             tangent=xy[(i+2)%len(xy)]-xy[(i-2)%len(xy)]
             normal=np.array([-tangent[1],tangent[0]])/max(.01,np.linalg.norm(tangent))
@@ -107,7 +107,7 @@ def build(v):
                     q=xy[i]+normal*side*(off+rng.uniform(-9,9))+tangent/max(1,np.linalg.norm(tangent))*rng.uniform(-9,9)
                     if nearest(q)<v["width"]*.5+17 or not clear_water(q):continue
                     if tree_pts and np.min(np.sum((np.asarray(tree_pts)-q)**2,axis=1))<12**2:continue
-                    tree_pts.append(q);trees.extend([round(q[0],2),round(ground(*q),2),round(-q[1],2),int(rng.integers(0,2))])
+                    tree_pts.append(q);trees.extend([round(q[0],2),round(ground(*q),2),round(q[1],2),int(rng.integers(0,2))])
                     generated+=1
     # Original, explicitly procedural race infrastructure, not surveyed buildings.
     # Oriented footprint validation against the full track, pit corridor, mapped
@@ -130,19 +130,19 @@ def build(v):
         clearance=float(np.sqrt(np.sum(np.maximum(0,np.abs(local)-np.array([depth,long])*.5)**2,axis=1)).min())
         if clearance<half+5.5:return None
         if len(obs):
-            diff=(obs[:,[0,2]]*np.array([1,-1])-q)@frame
+            diff=(obs[:,[0,2]]-q)@frame
             # Conservative bounding circle for existing mapped structures.
             radius=np.sqrt(obs[:,3]**2+obs[:,5]**2)*.5
             sep=np.sqrt(np.sum(np.maximum(0,np.abs(diff)-np.array([depth,long])*.5)**2,axis=1))
             if np.any(sep<radius+2):return None
         if len(wet):
-            diff=(wet[:,[0,2]]*np.array([1,-1])-q)@frame
+            diff=(wet[:,[0,2]]-q)@frame
             if np.any(np.all(np.abs(diff)<np.array([depth,long])*.5+wet[:,3,None]*.72,axis=1)):return None
         for prev,r in occupied:
             if np.linalg.norm(q-prev)<r+math.hypot(depth,long)*.5+3:return None
         occupied.append((q,math.hypot(depth,long)*.5))
-        yaw=math.degrees(math.atan2(tangent[0],-tangent[1]))
-        return [round(q[0],2),round(ground(*q),2),round(-q[1],2),round(depth,2),round(long,2),round(height,2),round(yaw,2),int(side if kind=="stand" else kind)]
+        yaw=math.degrees(math.atan2(tangent[0],tangent[1]))
+        return [round(q[0],2),round(ground(*q),2),round(q[1],2),round(depth,2),round(long,2),round(height,2),round(yaw,2),int(-side if kind=="stand" else kind)]
     # Prioritise the main straight and scattered braking areas, keeping density bounded.
     for d in np.linspace(60,length-60,20):
         if len(stands)//8>=8:break
@@ -165,7 +165,7 @@ def build(v):
     if len(tree_array) and occupied:
         keep=np.ones(len(tree_array),dtype=bool)
         for centre,radius in occupied:
-            keep &= np.linalg.norm(tree_array[:,[0,2]]*np.array([1,-1])-centre,axis=1)>radius+2.6
+            keep &= np.linalg.norm(tree_array[:,[0,2]]-centre,axis=1)>radius+2.6
         trees=tree_array[keep].reshape(-1).tolist()
     return {"version":2,"key":v["key"],"buildings":builds,"trees":trees,"water":water,"generatedTrees":generated,"approximateLake":approximate_lake,"stands":stands,"services":services}
 

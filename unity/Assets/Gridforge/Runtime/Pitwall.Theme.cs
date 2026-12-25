@@ -350,6 +350,18 @@ public sealed partial class Pitwall {
         }
         return pr;
     }
+    void DrawDriverPortrait(Transform parent,float x,float y,float w,float h,string key,Color primary,Color secondary,Color accent,int driverSeed,bool wearCap=false){
+        var sc=EnsureStudioShowcase();
+        var tex=sc!=null?sc.GetDriverPortrait(key,primary,secondary,accent,driverSeed,wearCap):null;
+        if(tex){
+            var rt=Rect(parent,"DriverPortrait_"+key,x,y,w,h);
+            var img=rt.gameObject.AddComponent<RawImage>();
+            img.texture=tex;img.color=Color.white;img.raycastTarget=false;
+            CoverCrop(img,w,h);
+        }else{
+            HqIcon(parent,"helmet",x,y,w,h,primary);
+        }
+    }
     void F1LightBackdrop(bool showStudioRight=false,int hqSubView=0){
         if(!f1LightGridSprite)EnsureTheme();
         if(showStudioRight&&roster!=null){

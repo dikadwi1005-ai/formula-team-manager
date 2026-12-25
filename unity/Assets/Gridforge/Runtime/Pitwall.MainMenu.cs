@@ -214,6 +214,23 @@ public sealed partial class Pitwall {
             dt.sprite=f1DotSprite;dt.color=d==slide?White:F1CardBorder;dt.raycastTarget=false;
         }
 
+        // ── 4B. MULTI-SERIES MOTORSPORT CARDS (WEC ENDURANCE + F2/F3 ACADEMY) ──
+        F1DarkCard(newsX,298,newsW,224,false,new Color(.12f,.10f,.07f,.96f),()=>{seriesReturn=MainMenu;OpenWecHub();});
+        MenuLine(newsX+4,302,newsW-8,5,F1Amber);
+        MenuIcon(screen,"trophy",newsX+20,322,36,36,F1Amber);
+        MenuText(screen,"ENDURANCE SERIES",newsX+66,320,newsW-84,24,14,F1Amber,TextAnchor.MiddleLeft,true);
+        MenuText(screen,"WEC ENDURANCE",newsX+20,368,newsW-40,42,27,White,TextAnchor.MiddleLeft,true);
+        MenuText(screen,"Hypercar & LMGT3 · 3-Driver Crews · 6H–10H Endurance Rounds",newsX+20,414,newsW-40,56,16,F1Sub,TextAnchor.UpperLeft,false);
+        MenuText(screen,"ENTER WEC PADDOCK  ›",newsX+20,478,newsW-40,30,17,F1Amber,TextAnchor.MiddleLeft,true);
+
+        F1DarkCard(newsX,540,newsW,226,false,new Color(.07f,.11f,.16f,.96f),()=>{seriesReturn=MainMenu;OpenAcademyHub();});
+        MenuLine(newsX+4,544,newsW-8,5,F1RibbonCyan);
+        MenuIcon(screen,"user",newsX+20,564,36,36,F1RibbonCyan);
+        MenuText(screen,"FEEDER SERIES · DRIVER DIDIKAN",newsX+66,562,newsW-84,24,14,F1RibbonCyan,TextAnchor.MiddleLeft,true);
+        MenuText(screen,"F2 / F3 ACADEMY",newsX+20,610,newsW-40,42,27,White,TextAnchor.MiddleLeft,true);
+        MenuText(screen,"Scout F2 & F3 Talents · Train Juniors · Promote to F1 Seats",newsX+20,656,newsW-40,56,16,F1Sub,TextAnchor.UpperLeft,false);
+        MenuText(screen,"OPEN JUNIOR ACADEMY  ›",newsX+20,722,newsW-40,30,17,F1RibbonCyan,TextAnchor.MiddleLeft,true);
+
         // ── 5. BOTTOM CHUNKY UTILITY ROW (Edge-aligned to phone width!) ──
         F1DarkCard(x0,792,190,72,false,F1CardDark,()=>Application.Quit());
         MenuText(screen,"←  Quit",x0,792,190,72,22,White,TextAnchor.MiddleCenter,true);
@@ -344,9 +361,9 @@ public sealed partial class Pitwall {
                 float dy=408+d*132;
                 var dBox=Block(screen,46,dy,476,116,F1CardRow);SkinRound(dBox.GetComponent<Image>());dBox.GetComponent<Image>().raycastTarget=false;
                 MenuLine(46,dy+10,6,96,tc);
-                MenuText(screen,"#"+drv.number,66,dy+16,74,84,32,tc,TextAnchor.MiddleCenter,true);
-                MenuText(screen,"CAR "+(d+1),152,dy+18,200,26,16,F1Sub,TextAnchor.MiddleLeft,true);
-                MenuText(screen,drv.name.ToUpperInvariant(),152,dy+48,354,44,26,White,TextAnchor.MiddleLeft,true);
+                DrawDriverPortrait(screen,60,dy+10,96,96,selTeam.id+"_"+drv.number,tc,new Color(.10f,.12f,.16f,1f),Color.Lerp(tc,White,.28f),drv.number+(d==1?7:0),d==1);
+                MenuText(screen,"CAR "+(d+1)+"  ·  #"+drv.number,168,dy+18,330,26,16,tc,TextAnchor.MiddleLeft,true);
+                MenuText(screen,drv.name.ToUpperInvariant(),168,dy+48,338,44,24,White,TextAnchor.MiddleLeft,true);
             }
         }else{
             MenuText(screen,"CONSTRUCTOR BRIEFING",46,362,476,32,18,F1RibbonCyan,TextAnchor.MiddleLeft,true);

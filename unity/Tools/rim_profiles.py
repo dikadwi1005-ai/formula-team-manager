@@ -22,13 +22,13 @@ PROFILES={
 }
 RINGS={
  'sf26_active':'red',
- 'rb22_active':'blue',
+ 'rb22_active':'gold',
  'w17_active':'cyan',
- 'mcl40_active':'cyan',
+ 'mcl40_active':'gold',
  'r26_active':'red',
  'amr26_variant':'lime',
  'a526_variant':'blue',
- 'fw48_variant':'purple',
+ 'fw48_variant':'blue',
  'vf26_variant':'red',
  'vcarb03_variant':'white',
  'mac26_variant':'gold',
@@ -36,7 +36,7 @@ RINGS={
 }
 NUTS={
  'sf26_active':'gold',
- 'rb22_active':'gold',
+ 'rb22_active':'red',
  'mcl40_active':'cyan',
  'r26_active':'red',
  'amr26_variant':'lime',
@@ -54,7 +54,7 @@ def closed_rim(legacy,side,profile,model='',axle=0):
     lo,hi=legacy.min(0),legacy.max(0)
     edge=float(hi[0] if side>0 else -lo[0]);back=float(-lo[0] if side>0 else hi[0])
     radius=min(.248,float(min(hi[1],hi[2],-lo[1],-lo[2])))
-    face=edge-.016;inner=face-recess;far=-back+.005;hub=.054;outer=radius-.028
+    face=edge-.015;inner=face-recess;far=-back+.005;hub=.054;outer=radius-.026
     meshes={}
     def add(material,a,b,c):
         n=np.cross(np.subtract(b,a),np.subtract(c,a));l=np.linalg.norm(n)
@@ -71,13 +71,13 @@ def closed_rim(legacy,side,profile,model='',axle=0):
     m='wheel_metal';disc='wheel_disc_'+surface;carbon='wheel_outer_carbon'
     # Stepped forged metallic barrel + crisp carbon bead flange + recessed inner barrel
     band(m,far,radius-.008,edge-.010,radius-.008)
-    band(carbon,edge-.010,radius-.008,edge-.002,radius-.015)
-    band(m,edge-.002,radius-.015,edge-.003,radius-.022)
+    band(carbon,edge-.010,radius-.008,edge-.002,radius-.014)
+    band(m,edge-.002,radius-.014,edge-.003,radius-.022)
     band(carbon,edge-.003,radius-.022,face+.001,outer)
     band(m,face+.001,outer,inner,outer-.010)
     if model in RINGS:
         c='wheel_accent_'+RINGS[model]
-        band(c,edge-.0018,radius-.016,edge-.0036,radius-.024)
+        band(c,edge-.0012,radius-.013,edge-.0032,radius-.024)
     # Closed concave aero backing disc behind the forged spokes
     segments=120 if ribs else 96
     nrad=7 if ribs else 5
@@ -112,23 +112,23 @@ def closed_rim(legacy,side,profile,model='',axle=0):
     if style in ('spoke','double'):
         for k in range(ribs):
             a=k*math.tau/ribs
-            angles=[a] if style=='spoke' else [a-.088,a+.088]
+            angles=[a] if style=='spoke' else [a-.092,a+.092]
             for angle in angles:
-                sw=width*(.44 if style=='double' else .78)
-                # Concave dish profile: spokes angle inward toward the center-lock hub
+                sw=width*(.50 if style=='double' else .92)
+                # Bold concave dish profile catching studio highlights clearly from every angle
                 stations=[
-                    (hub*.96, .145*sw, face-.012),
-                    (hub+.028, .105*sw, face-.009),
-                    (radius*.56, .072*sw, face-.004),
-                    (outer-.022, .068*sw, face-.001),
-                    (outer+.002, .105*sw, face-.001),
+                    (hub*.96, .165*sw, face-.007),
+                    (hub+.028, .120*sw, face-.004),
+                    (radius*.56, .084*sw, face),
+                    (outer-.020, .078*sw, face+.002),
+                    (outer+.002, .118*sw, face+.002),
                 ]
                 for (r0,w0,t0),(r1,w1,t1) in zip(stations,stations[1:]):
                     def turn(r):return angle+math.radians(sweep)*(r-hub)/(outer-hub)
                     def q(x,r,w,sign):return p(x,r,turn(r)+sign*w)
-                    b0=max(inner-.001,t0-.014);b1=max(inner-.001,t1-.014)
+                    b0=max(inner-.001,t0-.016);b1=max(inner-.001,t1-.016)
                     vs=[q(t0,r0,w0,-1),q(t0,r0,w0,1),q(t1,r1,w1,1),q(t1,r1,w1,-1)]
-                    bs=[q(b0,r0,w0*1.22,-1),q(b0,r0,w0*1.22,1),q(b1,r1,w1*1.22,1),q(b1,r1,w1*1.22,-1)]
+                    bs=[q(b0,r0,w0*1.24,-1),q(b0,r0,w0*1.24,1),q(b1,r1,w1*1.24,1),q(b1,r1,w1*1.24,-1)]
                     if side>0:vs=vs[::-1];bs=bs[::-1]
                     quad(m,*vs)
                     for i in range(4):quad(m,vs[i],bs[i],bs[(i+1)%4],vs[(i+1)%4])

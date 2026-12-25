@@ -4,19 +4,19 @@
   "teams": [
     {
       "id": "team-mclaren",
-      "name": "MacLeren GP",
+      "name": "Papaya McLarren",
       "code": "MCL",
-      "color": "ff8700",
+      "color": "ff8000",
       "strength": 1.021,
       "drivers": [
         {
           "id": "driver-l-norris",
-          "name": "L. Norriz",
+          "name": "Lando Morriz",
           "number": 1
         },
         {
           "id": "driver-o-piastri",
-          "name": "O. Piastry",
+          "name": "Oscar Pastri",
           "number": 81
         }
       ]
@@ -25,188 +25,188 @@
       "id": "team-ferrari",
       "name": "Scuderia Ferraro",
       "code": "FER",
-      "color": "e8002d",
+      "color": "dc0000",
       "strength": 1.014,
       "drivers": [
         {
           "id": "driver-c-leclerc",
-          "name": "C. Leclarc",
+          "name": "Charles Leclair",
           "number": 16
         },
         {
           "id": "driver-l-hamilton",
-          "name": "L. Hamelton",
+          "name": "Lewis Hamiltan",
           "number": 44
         }
       ]
     },
     {
       "id": "team-red-bull-racing",
-      "name": "Red Bullion Racing",
+      "name": "Red Bison Racing",
       "code": "RBR",
-      "color": "1e41ff",
+      "color": "3671c6",
       "strength": 1.017,
       "drivers": [
         {
           "id": "driver-m-verstappen",
-          "name": "M. Verstapen",
+          "name": "Max Verstappan",
           "number": 3
         },
         {
           "id": "driver-i-hadjar",
-          "name": "I. Hadjer",
+          "name": "Isack Hadjer",
           "number": 6
         }
       ]
     },
     {
       "id": "team-mercedes",
-      "name": "Mercedex AMG",
+      "name": "Silver Star GP",
       "code": "MER",
       "color": "00d2be",
       "strength": 1.02,
       "drivers": [
         {
           "id": "driver-g-russell",
-          "name": "G. Russel",
+          "name": "George Russel",
           "number": 63
         },
         {
           "id": "driver-k-antonelli",
-          "name": "K. Antonelly",
+          "name": "Kimi Antonello",
           "number": 12
         }
       ]
     },
     {
       "id": "team-aston-martin",
-      "name": "Astor Marten",
+      "name": "Aston Marten",
       "code": "AST",
-      "color": "006f62",
+      "color": "008b74",
       "strength": 1.001,
       "drivers": [
         {
           "id": "driver-f-alonso",
-          "name": "F. Alonzo",
+          "name": "Fernando Alonzo",
           "number": 14
         },
         {
           "id": "driver-l-stroll",
-          "name": "L. Strol",
+          "name": "Lance Strole",
           "number": 18
         }
       ]
     },
     {
       "id": "team-alpine",
-      "name": "Alpinex Racing",
+      "name": "Alpyne Racing",
       "code": "ALP",
-      "color": "f363b9",
+      "color": "ff72b6",
       "strength": 0.992,
       "drivers": [
         {
           "id": "driver-p-gasly",
-          "name": "P. Gasley",
+          "name": "Pierre Gasley",
           "number": 10
         },
         {
           "id": "driver-f-colapinto",
-          "name": "F. Colapinta",
+          "name": "Franco Colapinta",
           "number": 43
         }
       ]
     },
     {
       "id": "team-racing-bulls",
-      "name": "Racing Bullets",
+      "name": "Racing Bisons",
       "code": "RB",
-      "color": "3c78ff",
+      "color": "4a78e8",
       "strength": 0.997,
       "drivers": [
         {
           "id": "driver-l-lawson",
-          "name": "L. Lawsen",
+          "name": "Liam Lawsen",
           "number": 30
         },
         {
           "id": "driver-a-lindblad",
-          "name": "A. Lindblat",
+          "name": "Arvid Lindbladh",
           "number": 41
         }
       ]
     },
     {
       "id": "team-haas",
-      "name": "Haaz GP Team",
+      "name": "Hass F1 Team",
       "code": "HAA",
-      "color": "d8dde2",
+      "color": "e2e4e8",
       "strength": 0.989,
       "drivers": [
         {
           "id": "driver-o-bearman",
-          "name": "O. Bearmann",
+          "name": "Oliver Bearmen",
           "number": 87
         },
         {
           "id": "driver-e-ocon",
-          "name": "E. Okon",
+          "name": "Esteban Okon",
           "number": 31
         }
       ]
     },
     {
       "id": "team-williams",
-      "name": "Williems Racing",
+      "name": "Willems Racing",
       "code": "WIL",
       "color": "005aff",
       "strength": 1.002,
       "drivers": [
         {
           "id": "driver-c-sainz",
-          "name": "C. Sainzz",
+          "name": "Carlos Sians",
           "number": 55
         },
         {
           "id": "driver-a-albon",
-          "name": "A. Albonn",
+          "name": "Alex Albone",
           "number": 23
         }
       ]
     },
     {
       "id": "team-audi",
-      "name": "Audix Motorsport",
+      "name": "Audy Motorsport",
       "code": "AUD",
-      "color": "ff3b2f",
+      "color": "c2c7ce",
       "strength": 0.991,
       "drivers": [
         {
           "id": "driver-n-hulkenberg",
-          "name": "N. Hulkenburg",
+          "name": "Nico Hulkenburg",
           "number": 27
         },
         {
           "id": "driver-g-bortoleto",
-          "name": "G. Bortoletto",
+          "name": "Gabriel Bortoletti",
           "number": 5
         }
       ]
     },
     {
       "id": "team-cadillac",
-      "name": "Cadillax GP",
+      "name": "Cadilac GP",
       "code": "CAD",
-      "color": "c9a959",
+      "color": "d4af37",
       "strength": 0.978,
       "drivers": [
         {
           "id": "driver-s-perez",
-          "name": "S. Peres",
+          "name": "Sergio Peres",
           "number": 11
         },
         {
           "id": "driver-v-bottas",
-          "name": "V. Bottaz",
+          "name": "Valtteri Botas",
           "number": 77
         }
       ]

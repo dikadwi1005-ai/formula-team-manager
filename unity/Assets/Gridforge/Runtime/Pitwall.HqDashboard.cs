@@ -752,7 +752,10 @@ public sealed partial class Pitwall {
         var selected=roster.sourceTeam(team);
         var teamCol=TeamTint(selected.color);
 
-        F1SubTabBar(new[]{"RACING TEAM","MENTALITY HUB"},0,24,92,idx=>{if(idx==1)RenderHqMentalityHub();});
+        F1SubTabBar(new[]{"RACING TEAM","MENTALITY HUB","F2 / F3 ACADEMY"},0,24,92,idx=>{
+            if(idx==1)RenderHqMentalityHub();
+            else if(idx==2){seriesReturn=RenderHqDrivers;OpenAcademyHub();}
+        });
 
         // 2x2 MAIN DRIVERS + RACE ENGINEERS (Exact Batch 3 image_4!)
         for(int i=0;i<2;i++){
@@ -763,7 +766,7 @@ public sealed partial class Pitwall {
             HqText(screen,Ordinal(Mathf.Clamp(career.constructorRank(team)*2-1+i,1,24)),dx+16,166,100,32,22,White,TextAnchor.MiddleLeft,true);
             HqText(screen,"★ "+(78+career.training[i]*2+(i==0?3:0)),dx+16,198,100,26,18,F1Teal,TextAnchor.MiddleLeft,true);
             HqText(screen,"CAR "+(i+1),dx+166,168,80,26,18,F1Sub,TextAnchor.MiddleRight,true);
-            HqIcon(screen,"helmet",dx+74,228,112,102,teamCol);
+            DrawDriverPortrait(screen,dx+72,222,118,118,selected.id+"_"+drv.number,teamCol,new Color(.10f,.12f,.16f,1f),Color.Lerp(teamCol,White,.28f),drv.number+(i==1?7:0),i==1);
             HqLine(dx+16,356,4,46,teamCol);
             HqText(screen,drv.name.ToUpperInvariant(),dx+28,354,220,48,20,White,TextAnchor.MiddleLeft,true);
 

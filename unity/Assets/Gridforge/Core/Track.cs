@@ -29,7 +29,11 @@ public sealed class Track {
         data=v;this.key=key;name=v.name;location=v.location;country=v.country;style=v.style;length=v.length;width=v.width;laps=v.laps;surveyed=v.survey;
         n=v.path.Length/3;if(n<5||v.banks.Length!=n||length<=0||width<=0||v.pit.Length<3)throw new ArgumentException("Venue data");
         if(HasKerbAtlas){smoothLeft=SmoothKerbs(v.kerbLeft);smoothRight=SmoothKerbs(v.kerbRight);}
-        path=new Point3[n];for(int i=0;i<n;i++)path[i]=new Point3(v.path[3*i],v.path[3*i+2],-v.path[3*i+1]);bank=v.banks;pitSide=v.pit[0];pitEntry=v.pit[1];pitExit=v.pit[2];pitSpan=wrap(pitExit-pitEntry);
+        bool authoredBahrain=v.surfaceLaneCount>0||key=="bahrain";
+        bool flipGeoNorth=!authoredBahrain&&v.terrain!=null;
+        float zSign=flipGeoNorth?1f:-1f;
+        path=new Point3[n];for(int i=0;i<n;i++)path[i]=new Point3(v.path[3*i],v.path[3*i+2],zSign*v.path[3*i+1]);
+        bank=v.banks;pitSide=flipGeoNorth?-v.pit[0]:v.pit[0];pitEntry=v.pit[1];pitExit=v.pit[2];pitSpan=wrap(pitExit-pitEntry);
         pitLimitStart=v.pitLimiter!=null&&v.pitLimiter.Length==2?v.pitLimiter[0]:0;
         pitLimitEnd=v.pitLimiter!=null&&v.pitLimiter.Length==2?v.pitLimiter[1]:pitSpan;
         if(!JavaMath.Finite(pitLimitStart)||!JavaMath.Finite(pitLimitEnd)||pitLimitStart<0||pitLimitEnd>pitSpan||pitLimitEnd<=pitLimitStart)throw new ArgumentException("Invalid pit speed gates");

@@ -31,7 +31,10 @@ public sealed class StudioShowcase : MonoBehaviour {
 
     VehicleRig carRig;
     string currentModelKey = "";
-    GameObject driverA, driverB;
+    ShowroomDriverRig driverA, driverB, portraitRig;
+    Camera portraitCam;
+    RenderTexture portraitRt;
+    readonly Dictionary<string, Texture2D> portraitCache = new Dictionary<string, Texture2D>();
     PitMechanicRig actorA, actorB;
     GameObject trolleyProp, cartProp;
 
@@ -166,16 +169,46 @@ public sealed class StudioShowcase : MonoBehaviour {
             // Gracefully continue if equipment asset unavailable in headless editor test
         }
 
-        // Realistic 3D Standing F1 Drivers (CC0 Quaternius-based driver_figure.glb)
+        // Realistic Rigged & Animated 3D Standing F1 Drivers (driver_rpm.glb with skeletal motion)
         try {
-            driverA = PitVisualArt.Spawn("driver_figure", stageRoot);
-            driverA.name = "Showroom Driver 1";
-            SetLayerRecursive(driverA.transform);
-            driverB = PitVisualArt.Spawn("driver_figure", stageRoot);
-            driverB.name = "Showroom Driver 2";
-            SetLayerRecursive(driverB.transform);
+            driverA = new ShowroomDriverRig(stageRoot, "Showroom Driver 1");
+            SetLayerRecursive(driverA.root.transform);
+            driverB = new ShowroomDriverRig(stageRoot, "Showroom Driver 2");
+            SetLayerRecursive(driverB.root.transform);
+            portraitRig = new ShowroomDriverRig(stageRoot, "Portrait Driver Booth");
+            portraitRig.root.transform.localPosition = new Vector3(18f, 0f, 0f);
+            portraitRig.root.transform.localRotation = Quaternion.Euler(0f, 168f, 0f);
+            SetLayerRecursive(portraitRig.root.transform);
+            portraitRig.root.SetActive(false);
+
+            var pCamGo = new GameObject("Portrait Studio Camera");
+            pCamGo.transform.SetParent(stageRoot, false);
+            pCamGo.transform.localPosition = new Vector3(18.08f, 1.66f, -0.78f);
+            pCamGo.transform.LookAt(stageRoot.TransformPoint(new Vector3(18f, 1.63f, 0f)));
+            portraitCam = pCamGo.AddComponent<Camera>();
+            portraitCam.cullingMask = 1 << Layer;
+            portraitCam.clearFlags = CameraClearFlags.SolidColor;
+            portraitCam.backgroundColor = new Color(.12f, .14f, .20f, 1f);
+            portraitCam.fieldOfView = 30f;
+            portraitCam.nearClipPlane = .15f;
+            portraitCam.farClipPlane = 4f;
+            portraitCam.allowHDR = false;
+            portraitCam.allowMSAA = false;
+            portraitCam.enabled = false;
+
+            MakeSpot(stageRoot, "Portrait Key", new Vector3(18.9f, 2.2f, -1.2f), new Vector3(18f, 1.65f, 0f), 4.2f, Color.white, 6f, 65f);
+            MakeSpot(stageRoot, "Portrait Rim", new Vector3(17.1f, 2.1f, .9f), new Vector3(18f, 1.65f, 0f), 3.4f, new Color(.85f, .92f, 1f), 6f, 65f);
+
+            portraitRt = new RenderTexture(160, 160, 16, RenderTextureFormat.ARGB32) {
+                name = "Driver Portrait RT",
+                antiAliasing = 1
+            };
+            if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null) {
+                portraitRt.Create();
+                portraitCam.targetTexture = portraitRt;
+            }
         } catch (Exception) {
-            driverA = driverB = null;
+            driverA = driverB = portraitRig = null;
         }
 
         // Articulated Pit Crew / Fallback Showroom Drivers (used in RacePrep or if driver_figure unavailable)
@@ -274,18 +307,12 @@ public sealed class StudioShowcase : MonoBehaviour {
             SetLayerRecursive(carRig.root);
         }
 
-        // 2. Paint 3D Showroom Drivers & Pit Props in Team Colors
+        // 2. Paint Rigged 3D Showroom Drivers & Pit Props in Team Colors
         Color suitPrimary = customPaint ? secondary : Color.Lerp(primary, new Color(.12f, .14f, .18f, 1f), .18f);
         Color suitAccentA = customPaint ? primary : accent;
         Color suitAccentB = customPaint ? accent : PitVisualArt.Accent(primary, driverNum2);
-        if (driverA) {
-            PitVisualArt.Paint(driverA.transform, suitPrimary, suitAccentA);
-            TintDriverIdentity(driverA.transform, driverNum1);
-        }
-        if (driverB) {
-            PitVisualArt.Paint(driverB.transform, suitPrimary, suitAccentB);
-            TintDriverIdentity(driverB.transform, driverNum2 + 7);
-        }
+        if (driverA != null) driverA.Paint(suitPrimary, secondary, suitAccentA, driverNum1, false);
+        if (driverB != null) driverB.Paint(suitPrimary, secondary, suitAccentB, driverNum2 + 7, true);
         if (actorA != null) PitVisualArt.Paint(actorA.root, suitPrimary, suitAccentA);
         if (actorB != null) PitVisualArt.Paint(actorB.root, suitPrimary, suitAccentB);
         if (trolleyProp) PitVisualArt.Paint(trolleyProp.transform, primary, Color.white);
@@ -298,42 +325,33 @@ public sealed class StudioShowcase : MonoBehaviour {
         RenderNow();
     }
 
-    static readonly Color[] DriverSkinTones = {
-        new Color(.79f, .57f, .44f, 1f),
-        new Color(.72f, .49f, .37f, 1f),
-        new Color(.84f, .64f, .51f, 1f),
-        new Color(.56f, .36f, .25f, 1f),
-        new Color(.75f, .53f, .40f, 1f),
-    };
-    static readonly Color[] DriverHairTones = {
-        new Color(.08f, .06f, .05f, 1f),
-        new Color(.24f, .16f, .10f, 1f),
-        new Color(.38f, .28f, .16f, 1f),
-        new Color(.12f, .09f, .07f, 1f),
-        new Color(.18f, .12f, .08f, 1f),
-    };
+    /// <summary>Renders and caches a crisp 160x160 3D headshot portrait directly from the
+    /// exact same 3D driver model (driver_rpm.glb) so every driver card matches 1:1.</summary>
+    public Texture2D GetDriverPortrait(string cacheKey, Color primary, Color secondary, Color accent, int driverSeed, bool wearCap = false) {
+        EnsureBuilt();
+        if (portraitCache.TryGetValue(cacheKey, out var cached) && cached) return cached;
+        if (portraitRig == null || !portraitCam || !portraitRt || !portraitRt.IsCreated()) return null;
 
-    static void TintDriverIdentity(Transform root, int seed) {
-        int s = Math.Abs(seed);
-        Color skin = DriverSkinTones[s % DriverSkinTones.Length];
-        Color hair = DriverHairTones[(s / 2) % DriverHairTones.Length];
-        var block = new MaterialPropertyBlock();
-        foreach (var r in root.GetComponentsInChildren<Renderer>(true)) {
-            var mats = r.sharedMaterials;
-            for (int i = 0; i < mats.Length; i++) {
-                var m = mats[i];
-                if (!m) continue;
-                Color c;
-                if (m.name.StartsWith("skin_head", StringComparison.OrdinalIgnoreCase)) c = skin;
-                else if (m.name.StartsWith("hair_cap", StringComparison.OrdinalIgnoreCase)) c = hair;
-                else continue;
-                block.Clear();
-                block.SetColor("_Color", c);
-                block.SetColor("_BaseColor", c);
-                block.SetColor("baseColorFactor", c);
-                r.SetPropertyBlock(block, i);
-            }
-        }
+        portraitRig.root.SetActive(true);
+        portraitRig.Paint(primary, secondary, accent, driverSeed, wearCap);
+        portraitRig.Animate(.6f + (driverSeed % 5) * .35f, driverSeed * .7f, false);
+        portraitCam.backgroundColor = Color.Lerp(primary, new Color(.08f, .10f, .15f, 1f), .68f);
+
+        var prev = RenderTexture.active;
+        portraitCam.Render();
+        RenderTexture.active = portraitRt;
+        var tex = new Texture2D(portraitRt.width, portraitRt.height, TextureFormat.RGBA32, false) {
+            name = "DriverPortrait_" + cacheKey,
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear
+        };
+        tex.ReadPixels(new Rect(0, 0, portraitRt.width, portraitRt.height), 0, 0);
+        tex.Apply(false, false);
+        RenderTexture.active = prev;
+        portraitRig.root.SetActive(false);
+
+        portraitCache[cacheKey] = tex;
+        return tex;
     }
 
     void ApplyStudioPalette(Color primary, Color accent) {
@@ -374,8 +392,8 @@ public sealed class StudioShowcase : MonoBehaviour {
         }
     }
 
-    Transform ActiveActorA => (mode == StudioMode.RacePrep || !driverA) ? (actorA != null ? actorA.root : null) : driverA.transform;
-    Transform ActiveActorB => (mode == StudioMode.RacePrep || !driverB) ? (actorB != null ? actorB.root : null) : driverB.transform;
+    Transform ActiveActorA => (mode == StudioMode.RacePrep || driverA == null) ? (actorA != null ? actorA.root : null) : driverA.root.transform;
+    Transform ActiveActorB => (mode == StudioMode.RacePrep || driverB == null) ? (actorB != null ? actorB.root : null) : driverB.root.transform;
 
     Vector3 driverBasePosA, driverBasePosB;
     float driverBaseYawA, driverBaseYawB;
@@ -390,9 +408,9 @@ public sealed class StudioShowcase : MonoBehaviour {
             turntableRoot.localPosition = Vector3.zero;
         }
 
-        bool useCrew = mode == StudioMode.RacePrep || !driverA || !driverB;
-        if (driverA) driverA.SetActive(!useCrew);
-        if (driverB) driverB.SetActive(!useCrew);
+        bool useCrew = mode == StudioMode.RacePrep || driverA == null || driverB == null;
+        if (driverA != null) driverA.root.SetActive(!useCrew);
+        if (driverB != null) driverB.root.SetActive(!useCrew);
         if (actorA != null) actorA.root.gameObject.SetActive(useCrew);
         if (actorB != null) actorB.root.gameObject.SetActive(useCrew);
 
@@ -404,11 +422,9 @@ public sealed class StudioShowcase : MonoBehaviour {
             a.gameObject.SetActive(true);
             b.gameObject.SetActive(true);
             if (subMode == 2) {
-                // Drivers Sub-Tab: Both realistic F1 drivers heroically front-and-center in front of the car
                 driverBasePosA = new Vector3(-.66f, 0f, 2.38f); driverBaseYawA = 14f;
                 driverBasePosB = new Vector3(.72f, 0f, 2.28f); driverBaseYawB = -14f;
             } else {
-                // Team Overview / Car / Info: Clear non-clipping positions flanking the car
                 driverBasePosA = new Vector3(1.78f, 0f, 1.05f); driverBaseYawA = 24f;
                 driverBasePosB = new Vector3(-1.82f, 0f, -.72f); driverBaseYawB = -22f;
             }
@@ -447,22 +463,12 @@ public sealed class StudioShowcase : MonoBehaviour {
         b.localScale = Vector3.one;
     }
 
-    static void PoseDriverIdle(Transform tr, Vector3 basePos, float baseYaw, float t, float seed) {
-        if (!tr || !tr.gameObject.activeSelf) return;
-        float breath = Mathf.Sin(t * 1.75f + seed);
-        float sway = Mathf.Sin(t * .72f + seed * 1.6f);
-        tr.localPosition = basePos + new Vector3(sway * .006f, 0f, 0f);
-        tr.localRotation = Quaternion.Euler(breath * .35f, baseYaw + sway * 2.4f, sway * .45f);
-        tr.localScale = new Vector3(1f + breath * .003f, 1f + breath * .004f, 1f + breath * .003f);
-    }
-
     static void PoseHeroStanding(PitMechanicRig rig, float t, float seed, bool armsCrossed = false) {
         if (rig == null) return;
         float breath = Mathf.Sin(t * 1.6f + seed);
         float sway = Mathf.Sin(t * .75f + seed * 1.7f);
         float look = Mathf.Sin(t * .55f + seed * 2.3f);
 
-        // Natural 1.78m athletic stance (hips at 0.940m matching studio_driver.glb)
         rig.hips.localPosition = new Vector3(sway * .008f, .940f + breath * .004f, 0f);
         rig.hips.localRotation = Quaternion.Euler(0f, sway * 1.8f, sway * .6f);
         rig.thighL.localRotation = Quaternion.Euler(-2.5f, 0f, -4.2f);
@@ -471,13 +477,11 @@ public sealed class StudioShowcase : MonoBehaviour {
         rig.shinR.localRotation = Quaternion.Euler(2.5f, 0f, 0f);
 
         if (armsCrossed) {
-            // Confident F1 Manager 24 driver arms-folded hero pose
             rig.upperL.localRotation = Quaternion.Euler(-26f + breath * 1.0f, 22f, 16f);
             rig.upperR.localRotation = Quaternion.Euler(-28f - breath * 1.0f, -22f, -16f);
             rig.elbowL.localRotation = Quaternion.Euler(-78f, 42f, 0f);
             rig.elbowR.localRotation = Quaternion.Euler(-82f, -42f, 0f);
         } else {
-            // Relaxed athletic motorsport hero stance
             rig.upperL.localRotation = Quaternion.Euler(-4f + breath * 1.2f, 0f, 8.5f + breath * .8f);
             rig.upperR.localRotation = Quaternion.Euler(-6f - breath * 1.0f, 0f, -8.5f - breath * .8f);
             rig.elbowL.localRotation = Quaternion.Euler(-14f, 0f, 0f);
@@ -489,12 +493,10 @@ public sealed class StudioShowcase : MonoBehaviour {
     void PoseScene(float t) {
         userYaw = Mathf.Lerp(userYaw, targetYaw, Math.Min(1f, Time.unscaledDeltaTime * 7f));
 
-        // Car stays cleanly anchored in its bay (never clips into standing drivers!)
         if (carRig != null && carRig.root.gameObject.activeSelf) {
             float baseYaw = mode == StudioMode.CreateBranding ? 24f : mode == StudioMode.ChooseTeam ? 20f : mode == StudioMode.HqGarage ? -22f : 14f;
             turntableRoot.localRotation = Quaternion.Euler(0f, baseYaw, 0f);
 
-            // Smooth periodic active-aero flap & subtle front-wheel showcase pose
             float drsWave = Mathf.Clamp01((Mathf.Sin(t * .65f) - .45f) * 2.2f);
             carRig.SetAero(drsWave);
             float steerWave = Mathf.Sin(t * .45f) * 3.0f;
@@ -502,13 +504,13 @@ public sealed class StudioShowcase : MonoBehaviour {
             carRig.SetDriverLook(steerWave * .8f, 0f);
         }
 
-        // Real-time heroic driver animations
+        // Real-time skeletal driver animations
         if (mode == StudioMode.RacePrep) {
             if (actorA != null) actorA.Pose(.16f + .05f * Mathf.Sin(t * 1.2f), t * .7f, Vector3.zero, false);
             if (actorB != null) actorB.Pose(.06f, t * .6f + 1.4f, Vector3.zero, false);
-        } else if (driverA && driverB) {
-            PoseDriverIdle(driverA.transform, driverBasePosA, driverBaseYawA, t, .3f);
-            PoseDriverIdle(driverB.transform, driverBasePosB, driverBaseYawB, t, 2.2f);
+        } else if (driverA != null && driverB != null) {
+            driverA.Animate(t, .3f, true);
+            driverB.Animate(t, 2.2f, false);
         } else if (mode == StudioMode.CreatePrincipal) {
             PoseHeroStanding(actorA, t, .4f, true);
         } else {
@@ -607,11 +609,19 @@ public sealed class StudioShowcase : MonoBehaviour {
 
     void OnDestroy() {
         if (studioCam) studioCam.targetTexture = null;
+        if (portraitCam) portraitCam.targetTexture = null;
         if (Texture) {
             Texture.Release();
             DisposeObj(Texture);
             Texture = null;
         }
+        if (portraitRt) {
+            portraitRt.Release();
+            DisposeObj(portraitRt);
+            portraitRt = null;
+        }
+        foreach (var kv in portraitCache) if (kv.Value) DisposeObj(kv.Value);
+        portraitCache.Clear();
         foreach (var m in ownedMaterials) if (m) DisposeObj(m);
         ownedMaterials.Clear();
     }

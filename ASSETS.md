@@ -87,6 +87,8 @@ The offline sound bank is sourced from real recorded sounds, not from F1 Manager
 ## v0.6.19 — five-family recorded power-unit playback
 15 mono 44.1 kHz PCM loops derived from distinct parts of the existing CC BY 4.0 field recordings, not proprietary game sounds and not verified manufacturer samples. See assets/audio/ATTRIBUTION.txt and manifest.json. The three original short loops are retained as archived source assets only; the APK uses the new bank.
 
-## v0.6.52 — realistic 3D showroom F1 driver model
-- `assets/native/driver_figure.glb`: Derived from **Quaternius** Universal Base Character (CC0 1.0 Public Domain, via [Amnibro/amni-companion](https://github.com/Amnibro/amni-companion/tree/main/art/ubc)). Pose-baked into a natural standing F1 driver stance with race-suit material zones (`team_suit`, `team_accent`, `suit_dark`, `skin_head`, `hair_cap`, `driver_eyes`) for dynamic team colouring in the 3D showroom.
+## v0.6.52–v0.6.54 — realistic rigged & animated 3D showroom F1 driver model
+- `assets/native/driver_rpm.glb`: Rigged 67-bone realistic humanoid avatar from [mrdoob/three.js `examples/models/gltf/readyplayer.me.glb`](https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/readyplayer.me.glb) (MIT License). Driven in Unity with real-time skeletal idle/hero animations, dynamic team racing-suit tinting, and matching 3D headshot portrait rendering.
+- `assets/native/driver_figure.glb`: Fallback static driver derived from **Quaternius** Universal Base Character (CC0 1.0 Public Domain, via [Amnibro/amni-companion](https://github.com/Amnibro/amni-companion/tree/main/art/ubc)).
+
 
