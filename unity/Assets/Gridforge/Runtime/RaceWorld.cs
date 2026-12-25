@@ -257,14 +257,70 @@ public sealed partial class RaceWorld : MonoBehaviour {
     void InitCars(){
         int n=race.cars.Length;cars=new Transform[n];rigs=new VehicleRig[n];lastVisualPosition=new Point3[n];lastVisualDistance=new float[n];hasVisualPosition=new bool[n];visualYaw=new float[n];visualPitch=new float[n];visualRoll=new float[n];visualHeave=new float[n];visualSlope=new float[n];visualReference=new float[n];visualRoad=new VisualRoadMotion(track);visualRack=new float[n];pitchMotion=new MotionSpring[n];rollMotion=new MotionSpring[n];heaveMotion=new MotionSpring[n];slopeMotion=new MotionSpring[n];suspensionMotion=new MotionSpring[n,4];visualSuspension=new float[n,4];
     }
+    static GameObject wecHypercarPrefab,wecGt3Prefab;
     void SpawnCar(int i,GameObject prefab){
-        var rig=new VehicleRig(prefab,root,race.driverName(i),ChassisCatalog.ForTeam(race.roster.slotTeam(i/2).id));rigs[i]=rig;cars[i]=rig.root;foreach(var t in rig.root.GetComponentsInChildren<Transform>(true))t.gameObject.layer=CarLayer;
-        ColorUtility.TryParseHtmlString("#"+race.roster.slotTeam(i/2).color,out var color);rig.Paint(color,race.roster.slotTeam(i/2).id,race.roster.slotDriver(i).number);
+        string tid=race.roster.slotTeam(i/2).id;
+        var rig=new VehicleRig(prefab,root,race.driverName(i),ChassisCatalog.ForTeam(tid));rigs[i]=rig;cars[i]=rig.root;foreach(var t in rig.root.GetComponentsInChildren<Transform>(true))t.gameObject.layer=CarLayer;
+        ColorUtility.TryParseHtmlString("#"+race.roster.slotTeam(i/2).color,out var color);
+        if(tid.StartsWith("wec-")){
+            bool isGt3=tid.StartsWith("wec-gt3-");
+            if(!wecHypercarPrefab)wecHypercarPrefab=Resources.Load<GameObject>("Gridforge/wec_hypercar");
+            if(!wecGt3Prefab)wecGt3Prefab=Resources.Load<GameObject>("Gridforge/safety_car_amg");
+            var bodyPrefab=isGt3?(wecGt3Prefab?wecGt3Prefab:wecHypercarPrefab):wecHypercarPrefab;
+            if(bodyPrefab){
+                // Hide F1 open-wheel visuals while retaining VehicleRig suspension/ground probes & audio
+                foreach(var r0 in rig.root.GetComponentsInChildren<Renderer>(true))r0.enabled=false;
+                var body=Instantiate(bodyPrefab,rig.root);
+                body.name=isGt3?"WEC LMGT3 Body":"WEC Hypercar Body";
+                body.transform.localPosition=Vector3.zero;
+                body.transform.localRotation=Quaternion.identity;
+                body.transform.localScale=Vector3.one;
+                bool hasB=false;Bounds b=default;
+                foreach(var t in body.GetComponentsInChildren<Transform>(true))t.gameObject.layer=CarLayer;
+                foreach(var r0 in body.GetComponentsInChildren<Renderer>(true)){
+                    string rn=(r0.gameObject.name??"").ToLowerInvariant();
+                    if(isGt3&&(rn.Contains("beacon")||rn.Contains("lightbar")||rn.Contains("roof_light")||rn.Contains("siren"))){
+                        r0.gameObject.SetActive(false);continue;
+                    }
+                    r0.receiveShadows=false;
+                    r0.shadowCastingMode=ShadowCastingMode.On;
+                    if(!hasB){b=r0.bounds;hasB=true;}else b.Encapsulate(r0.bounds);
+                }
+                if(hasB){
+                    var centerLocal=rig.root.InverseTransformPoint(b.center);
+                    var minLocal=rig.root.InverseTransformPoint(b.min);
+                    body.transform.localPosition=new Vector3(-centerLocal.x,rig.groundBind-minLocal.y,-centerLocal.z);
+                }
+                var mpb=new MaterialPropertyBlock();
+                Color sec=new Color(.08f,.10f,.14f,1f),acc=Color.Lerp(color,Color.white,.30f);
+                foreach(var r0 in body.GetComponentsInChildren<Renderer>(true)){
+                    var mats=r0.sharedMaterials;
+                    if(mats==null)continue;
+                    for(int mIdx=0;mIdx<mats.Length;mIdx++){
+                        var m=mats[mIdx];if(!m)continue;
+                        string mn=(m.name??"").ToLowerInvariant();
+                        Color? tint=null;
+                        if(mn.Contains("paint_primary")||mn.Contains("_ext")||mn.Contains("body"))tint=color;
+                        else if(mn.Contains("paint_secondary"))tint=sec;
+                        else if(mn.Contains("paint_accent"))tint=acc;
+                        else if(mn.Contains("wheel_metal"))tint=Color.Lerp(new Color(.82f,.84f,.88f,1f),acc,.22f);
+                        if(!tint.HasValue)continue;
+                        r0.GetPropertyBlock(mpb,mIdx);
+                        mpb.SetColor("_Color",tint.Value);
+                        mpb.SetColor("_BaseColor",tint.Value);
+                        r0.SetPropertyBlock(mpb,mIdx);
+                    }
+                }
+                return;
+            }
+        }
+        if(tid.StartsWith("f2-")||tid.StartsWith("f3-")){
+            rig.PaintCustom(color,new Color(.09f,.11f,.15f,1f),Color.Lerp(color,Color.white,.32f),race.roster.slotDriver(i).number,tid);
+            rig.root.localScale=tid.StartsWith("f3-")?new Vector3(.88f,.93f,.86f):new Vector3(.93f,.96f,.91f);
+        }else{
+            rig.Paint(color,tid,race.roster.slotDriver(i).number);
+        }
         rig.SetCompound(race.cars[i].tyre);
-        // Single physical sun shadow only; no extra projected transparent footprint.
-
-        // Cars cast stable shadows onto the road; do not self-shadow thin, closely
-        // spaced imported aero panels with a moving low-resolution mobile depth map.
         foreach(var renderer in rig.root.GetComponentsInChildren<Renderer>(true))renderer.receiveShadows=false;
     }
     Point3 PosePoint(float d,float lane){var p=track.SurfacePoint(d,lane);if(!track.AuthoredSurface)p.y+=.04f;return p;}

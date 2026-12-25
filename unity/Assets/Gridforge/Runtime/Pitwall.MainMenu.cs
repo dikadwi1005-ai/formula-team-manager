@@ -99,164 +99,124 @@ public sealed partial class Pitwall {
     }
 
     // ════════════════════════════════════════════════════════════════════════════════
-    //  1:1 F1 MANAGER 24 MAIN MENU (Exact Batch 1 image.png Layout & Aesthetic)
+    //  ORIGINAL GRIDFORGE: PITWALL COMMAND DECK (Live 3D Paddock — Zero AI Art!)
     // ════════════════════════════════════════════════════════════════════════════════
     void MainMenu(){bootSplashActive=false;checkpointEnabled=false;onlineScreenOpen=false;RestoreOfflineRosterIfNeeded();
-        CloseMainMenu();EndGaragePreview();EndStudioShowcase();DestroySessionWorld();themedPage=true;EnsureTheme();EnsureMenuMusic();
+        CloseMainMenu();EndGaragePreview();DestroySessionWorld();themedPage=true;EnsureTheme();EnsureMenuMusic();
         if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
         if(fullBackdrop)fullBackdrop.SetActive(true);
         screen=Rect(safe,"Gridforge Title",0,0,W,H);
         screen.GetComponentInParent<Canvas>().additionalShaderChannels|=AdditionalCanvasShaderChannels.TexCoord1|AdditionalCanvasShaderChannels.TexCoord2;
 
-        // Exact F1M24 Split Backdrop: Full-bleed 1:1 Silver Architectural Grid Left -> Pure Black Right
-        var splitBg=Rect(screen,"Menu Split Backdrop",-500,-120,W+1000,H+240).gameObject.AddComponent<Image>();
-        splitBg.sprite=f1MenuSplitSprite;splitBg.color=Color.white;splitBg.raycastTarget=false;
-
         var selected=roster.sourceTeam(team);
+        Color tc=TeamTint(selected.color);
         bool savedWeekend=CheckpointFile.Exists(team);
         bool hasCareer=(SaveFile.HasCareer(selected)||savedWeekend)&&!saveLocked;
-        var studioPhoto=Resources.Load<Texture2D>("Gridforge/title-garage-069");
-        var teamPhoto=Resources.Load<Texture2D>("Gridforge/title-team-069");
-        var racePhoto=Resources.Load<Texture2D>("Gridforge/title-race-069");
 
-        float pad=Mathf.Min(sideExtra,190f);
+        // Live 3D Showroom Hero directly behind the Main Menu (zero static AI-generated .jpg art!)
+        MountLiveStudio(
+            StudioMode.ChooseTeam,selected.id,tc,new Color(.08f,.10f,.14f,1f),Color.Lerp(tc,White,.28f),
+            selected.drivers[0].number,selected.drivers[1].number,false,0,0,
+            false,false,true);
+
+        float pad=Mathf.Min(sideExtra,140f);
         float x0=24f-pad;
         float rightEdge=W+pad-24f;
-        float createW=464f+pad*.42f;
-        float wideX=x0+createW+18f;
-        float wideW=674f+pad*.72f;
-        float newsW=406f+pad*.32f;
-        float newsX=rightEdge-newsW;
 
-        // ── CENTER-LEFT HERO BRAND LOCKUP (Exact Batch 1 image.png: Red Emblem Top + White MANAGER + Red 26) ──
-        var logoRt=Rect(screen,"MenuLogoLockup",x0+(createW+18f+wideW)*.5f-290f,36,580,176);
-        ChildIcon(logoRt,580,176,"brand",186,0,208,86,F1Red);
-        ChildText(logoRt,580,176,"MANAGER",10,92,386,78,64,White,TextAnchor.MiddleRight,true);
-        ChildText(logoRt,580,176,"26",408,92,150,78,64,F1Red,TextAnchor.MiddleLeft,true);
+        // ── TOP TELEMETRY COMMAND BAR ──
+        var topStrip=Block(screen,x0-40,0,rightEdge-x0+80,84,new Color(.055f,.068f,.102f,.92f));
+        topStrip.GetComponent<Image>().raycastTarget=false;
+        MenuLine(x0-40,82,rightEdge-x0+80,2,new Color(tc.r,tc.g,tc.b,.85f));
+        MenuIcon(screen,"brand",x0+6,18,54,48,F1Red);
+        MenuText(screen,"GRIDFORGE",x0+72,10,280,40,34,White,TextAnchor.MiddleLeft,true);
+        MenuText(screen,"// PITWALL  ·  WORLD MOTORSPORT MANAGER",x0+74,48,440,26,14,F1RibbonCyan,TextAnchor.MiddleLeft,true);
 
-        // ── 1. LEFT VERTICAL HERO TILE: CREATE A TEAM ──
-        F1DarkCard(x0,248,createW,518,false,new Color(.08f,.12f,.18f,1f),()=>{
-            creatorReturn=MainMenu;Creator();
-        });
-        var ctArtRt=Rect(screen,"CreateTeamArt",x0+4,252,createW-8,510);
-        menuTeamTile=ctArtRt.gameObject.AddComponent<RawImage>();menuTeamTile.raycastTarget=false;
-        if(teamPhoto){menuTeamTile.texture=teamPhoto;CoverCrop(menuTeamTile,createW-8,510f);}
-        var ctGrad=Rect(screen,"CreateTeamGrad",x0+4,590,createW-8,172).gameObject.AddComponent<Image>();
-        ctGrad.sprite=f1GradTopSprite;ctGrad.color=new Color(.04f,.06f,.10f,.95f);ctGrad.raycastTarget=false;
-        var newTag=Block(screen,x0+createW-88,264,74,34,F1RibbonCyan);SkinRound(newTag.GetComponent<Image>());newTag.GetComponent<Image>().raycastTarget=false;
-        MenuText(screen,custom==null?"NEW":"EDIT",x0+createW-88,264,74,34,17,F1ActiveInk,TextAnchor.MiddleCenter,true);
-        MenuIcon(screen,"wrench",x0+22,704,36,36,White);
-        MenuText(screen,custom==null?"CREATE A TEAM":"EDIT TEAM · "+custom.code,x0+68,698,createW-82,48,29,White,TextAnchor.MiddleLeft,true);
+        // Top-Right Quick Utility Pills
+        float ux=rightEdge-696f;
+        F1DarkCard(ux,16,188,52,false,new Color(.08f,.18f,.24f,.95f),()=>{onlineReturn=MainMenu;OpenOnlineLeague();});
+        MenuIcon(screen,"trophy",ux+14,29,26,26,F1RibbonCyan);
+        MenuText(screen,"ONLINE LEAGUE",ux+46,16,136,52,15,F1RibbonCyan,TextAnchor.MiddleLeft,true);
 
-        // ── 2. TOP-RIGHT WIDE HERO TILE (WHITE FOCUS BORDER): CONTINUE / NEW CAREER ──
-        F1DarkCard(wideX,248,wideW,250,true,new Color(.12f,.14f,.19f,1f),()=>{
+        Color hCol=TeamTint(ManagerHelmetHex());
+        F1DarkCard(ux+198,16,176,52,false,F1CardDark,()=>{profileReturn=MainMenu;OpenProfile();});
+        MenuIcon(screen,"user",ux+212,29,26,26,hCol);
+        MenuText(screen,ManagerName(),ux+244,16,122,52,15,White,TextAnchor.MiddleLeft,true);
+
+        F1DarkCard(ux+384,16,66,52,false,F1CardDark,()=>{settingsReturn=MainMenu;Settings();});
+        MenuIcon(screen,"gear",ux+404,29,26,26,White);
+
+        F1DarkCard(ux+460,16,128,52,false,F1CardDark,()=>{settingsReturn=MainMenu;UpdateSettings();});
+        MenuText(screen,"v"+Application.version,ux+460,16,128,52,15,F1Amber,TextAnchor.MiddleCenter,true);
+
+        F1DarkCard(ux+598,16,98,52,false,new Color(.24f,.08f,.12f,.94f),()=>Application.Quit());
+        MenuText(screen,"QUIT",ux+598,16,98,52,15,White,TextAnchor.MiddleCenter,true);
+
+        // ── LEFT MOTORSPORT SERIES COMMAND RAIL (5 Big Tactile Mobile-First Mode Cards) ──
+        float railW=540f;
+
+        // 1. FORMULA 1 CAREER (Primary)
+        F1DarkCard(x0,104,railW,156,true,new Color(.09f,.11f,.17f,.96f),()=>{
             if(hasCareer){if(savedWeekend)ResumeCheckpoint();else HQ();}
             else CareerPicker(true,false);
         });
-        var ncArtRt=Rect(screen,"CareerArt",wideX+4,252,wideW-8,242);
-        var ncImg=ncArtRt.gameObject.AddComponent<RawImage>();ncImg.raycastTarget=false;
-        if(studioPhoto){ncImg.texture=studioPhoto;CoverCrop(ncImg,wideW-8,242f);}
-        var ncGrad=Rect(screen,"CareerGrad",wideX+4,372,wideW-8,122).gameObject.AddComponent<Image>();
-        ncGrad.sprite=f1GradTopSprite;ncGrad.color=new Color(.04f,.05f,.09f,.94f);ncGrad.raycastTarget=false;
-        MenuIcon(screen,hasCareer?"play":"plus",wideX+24,432,34,34,White);
-        MenuText(screen,hasCareer?(savedWeekend?"RESUME WEEKEND":"CONTINUE CAREER"):"NEW CAREER",wideX+68,424,wideW-120,44,29,White,TextAnchor.MiddleLeft,true);
-        if(hasCareer){
-            MenuText(screen,selected.name.ToUpperInvariant()+"  ·  P"+career.constructorRank(team)+"  ·  R"+(career.round+1),wideX+68,464,wideW-100,26,18,F1RibbonCyan,TextAnchor.MiddleLeft,true);
-        }
-        var newCBtn=Block(screen,wideX+wideW-248,264,116,42,new Color(.10f,.12f,.18f,.94f));SkinRound(newCBtn.GetComponent<Image>());
-        newCBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>CareerPicker(true,false));
-        ChildText(newCBtn,116,42,"+ NEW",0,0,116,42,17,White,TextAnchor.MiddleCenter,true);
-        var loadCBtn=Block(screen,wideX+wideW-122,264,110,42,new Color(.10f,.12f,.18f,.94f));SkinRound(loadCBtn.GetComponent<Image>());
-        loadCBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>CareerPicker(false,false));
-        ChildText(loadCBtn,110,42,"LOAD",0,0,110,42,17,F1RibbonCyan,TextAnchor.MiddleCenter,true);
+        MenuLine(x0+4,108,8,148,F1Red);
+        MenuText(screen,"PREMIER SINGLE-SEATER  ·  24 ROUNDS + 6 SPRINTS",x0+26,114,railW-40,22,13,F1Red,TextAnchor.MiddleLeft,true);
+        MenuText(screen,hasCareer?(savedWeekend?"RESUME F1 WEEKEND":"CONTINUE F1 CAREER"):"FORMULA 1 CAREER",x0+26,138,railW-40,40,28,White,TextAnchor.MiddleLeft,true);
+        MenuText(screen,hasCareer?(selected.name.ToUpperInvariant()+"  ·  P"+career.constructorRank(team)+"  ·  ROUND "+(career.round+1)):"Lead any of 11 constructors through full seasons, R&D & live pit strategy",x0+26,180,railW-40,26,15,F1Sub,TextAnchor.MiddleLeft,false);
+        var f1New=Block(screen,x0+26,214,126,34,F1CardRow);SkinRound(f1New.GetComponent<Image>());
+        f1New.gameObject.AddComponent<Button>().onClick.AddListener(()=>CareerPicker(true,false));
+        ChildText(f1New,126,34,"+ NEW CAREER",0,0,126,34,13,White,TextAnchor.MiddleCenter,true);
+        var f1Sw=Block(screen,x0+162,214,138,34,F1CardRow);SkinRound(f1Sw.GetComponent<Image>());
+        f1Sw.gameObject.AddComponent<Button>().onClick.AddListener(()=>CareerPicker(false,false));
+        ChildText(f1Sw,138,34,"SWITCH TEAM",0,0,138,34,13,F1RibbonCyan,TextAnchor.MiddleCenter,true);
 
-        // ── 3. BOTTOM-RIGHT WIDE HERO TILE (MAGENTA BORDER): RACE REPLAY / QUICK RACE (2-step: Team -> Circuit!) ──
-        var rrOuter=Rect(screen,"RaceReplayBorder",wideX,516,wideW,250);
-        var rrIm=rrOuter.gameObject.AddComponent<Image>();SkinRound(rrIm);rrIm.color=new Color(.66f,.24f,.60f,.96f);
-        rrOuter.gameObject.AddComponent<Button>().onClick.AddListener(()=>{chooseTeamIndex=team;venueReturn=MainMenu;CareerPicker(false,true);});
-        var rrArtRt=Rect(screen,"RaceReplayArt",wideX+4,520,wideW-8,242);
-        menuRaceTile=rrArtRt.gameObject.AddComponent<RawImage>();menuRaceTile.raycastTarget=false;
-        if(racePhoto){menuRaceTile.texture=racePhoto;CoverCrop(menuRaceTile,wideW-8,242f);}
-        var rrTint=Rect(screen,"RaceReplayTint",wideX+4,520,wideW-8,242).gameObject.AddComponent<Image>();
-        rrTint.color=new Color(.24f,.06f,.24f,.26f);rrTint.raycastTarget=false;
-        var rrGrad=Rect(screen,"RaceReplayGrad",wideX+4,642,wideW-8,120).gameObject.AddComponent<Image>();
-        rrGrad.sprite=f1GradTopSprite;rrGrad.color=new Color(.06f,.03f,.09f,.94f);rrGrad.raycastTarget=false;
-        MenuIcon(screen,"flag",wideX+24,704,34,34,F1Magenta);
-        MenuText(screen,"RACE REPLAY",wideX+68,698,320,46,29,White,TextAnchor.MiddleLeft,true);
-        MenuText(screen,"QUICK RACE  ·  CHOOSE TEAM & CIRCUIT",wideX+wideW-360,704,342,36,17,new Color(.90f,.78f,.95f,1f),TextAnchor.MiddleRight,true);
+        // 2. WEC ENDURANCE (Real Closed-Cockpit Hypercar + LMGT3 on track!)
+        F1DarkCard(x0,274,railW,132,false,new Color(.11f,.10f,.07f,.95f),()=>{seriesReturn=MainMenu;OpenWecHub();});
+        MenuLine(x0+4,278,8,124,F1Amber);
+        MenuText(screen,"MULTI-CLASS ENDURANCE  ·  14 HYPERCAR + 8 LMGT3",x0+26,284,railW-40,22,13,F1Amber,TextAnchor.MiddleLeft,true);
+        MenuText(screen,"WEC ENDURANCE",x0+26,310,railW-40,38,26,White,TextAnchor.MiddleLeft,true);
+        MenuText(screen,"Closed-cockpit LMH/LMDh prototypes & AMG GT3 cars live on track",x0+26,352,railW-40,42,15,F1Sub,TextAnchor.UpperLeft,false);
 
-        // ── 4. TOP-RIGHT RED-BORDERED NEWS / STATUS WIDGET (Pinned near actual right screen edge!) ──
-        var newsOuter=Rect(screen,"NewsWidgetBorder",newsX,24,newsW,212);
-        var newsIm=newsOuter.gameObject.AddComponent<Image>();SkinRound(newsIm);newsIm.color=F1Red;
-        var newsIn=Rect(screen,"NewsWidgetInner",newsX+3,27,newsW-6,206);
-        var newsInIm=newsIn.gameObject.AddComponent<Image>();SkinRound(newsInIm);newsInIm.color=new Color(.08f,.09f,.13f,.98f);
-        int slide=Mathf.Abs(menuNewsSlide)%3;
-        newsOuter.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
-            if(slide==0){onlineReturn=MainMenu;OpenOnlineLeague();}
-            else if(slide==1){profileReturn=MainMenu;OpenProfile();}
-            else{settingsReturn=MainMenu;UpdateSettings();}
-        });
-        MenuIcon(screen,slide==0?"trophy":slide==1?"user":"info",newsX+newsW*.5f-42f,44,84,84,slide==0?F1RibbonCyan:slide==1?TeamTint(ManagerHelmetHex()):White);
-        string slideTitle=slide==0?"Online 12-Team League":slide==1?ManagerName()+" · "+ManagerRankTitle():"Update Installed · v"+Application.version;
-        string slideSub=slide==0?"2 Human + 10 AI · Anti-Cheat Verified":slide==1?ManagerNat()+" · ELO "+ManagerRating():"Tap to check live APK updates";
-        MenuText(screen,slideTitle,newsX+18,148,newsW-36,34,21,White,TextAnchor.MiddleLeft,true);
-        MenuText(screen,slideSub,newsX+18,184,newsW-36,30,17,F1Sub,TextAnchor.MiddleLeft,false);
+        // 3. F2 / F3 JUNIOR ACADEMY (Spec Junior Cars + Sprint & Feature + Promotion)
+        F1DarkCard(x0,420,railW,132,false,new Color(.07f,.11f,.16f,.95f),()=>{seriesReturn=MainMenu;OpenAcademyHub();});
+        MenuLine(x0+4,424,8,124,F1RibbonCyan);
+        MenuText(screen,"FEEDER SERIES  ·  DRIVER DIDIKAN & PROMOTION",x0+26,430,railW-40,22,13,F1RibbonCyan,TextAnchor.MiddleLeft,true);
+        MenuText(screen,"F2 / F3 ACADEMY",x0+26,456,railW-40,38,26,White,TextAnchor.MiddleLeft,true);
+        MenuText(screen,"Race spec F2/F3 grids, run reverse-grid Sprints & promote juniors to F1",x0+26,498,railW-40,42,15,F1Sub,TextAnchor.UpperLeft,false);
 
-        // News Widget Pager (< • • • >)
-        float pgX=newsX+newsW*.5f-127f;
-        var pagerBg=Block(screen,pgX,242,254,38,new Color(.11f,.12f,.17f,.96f));SkinPill(pagerBg.GetComponent<Image>());pagerBg.GetComponent<Image>().raycastTarget=false;
-        var prevBtn=Block(screen,pgX+8,244,48,34,new Color(0,0,0,0));prevBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>{menuNewsSlide=(menuNewsSlide+2)%3;MainMenu();});
-        ChildText(prevBtn,48,34,"‹",0,0,48,34,26,White,TextAnchor.MiddleCenter,true);
-        var nextBtn=Block(screen,pgX+198,244,48,34,new Color(0,0,0,0));nextBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>{menuNewsSlide=(menuNewsSlide+1)%3;MainMenu();});
-        ChildText(nextBtn,48,34,"›",0,0,48,34,26,White,TextAnchor.MiddleCenter,true);
-        for(int d=0;d<3;d++){
-            var dt=Rect(screen,"SlideDot"+d,pgX+98+d*26f,255,12,12).gameObject.AddComponent<Image>();
-            dt.sprite=f1DotSprite;dt.color=d==slide?White:F1CardBorder;dt.raycastTarget=false;
-        }
+        // 4. QUICK GRAND PRIX (2-step Team -> Circuit)
+        F1DarkCard(x0,566,railW,132,false,new Color(.12f,.08f,.14f,.95f),()=>{chooseTeamIndex=team;venueReturn=MainMenu;CareerPicker(false,true);});
+        MenuLine(x0+4,570,8,124,F1Magenta);
+        MenuText(screen,"INSTANT EVENT  ·  24 CIRCUITS + SPRINT WEEKENDS",x0+26,576,railW-40,22,13,F1Magenta,TextAnchor.MiddleLeft,true);
+        MenuText(screen,"QUICK GRAND PRIX",x0+26,602,railW-40,38,26,White,TextAnchor.MiddleLeft,true);
+        MenuText(screen,"Pick any constructor, circuit, weather & distance for an instant race",x0+26,644,railW-40,42,15,F1Sub,TextAnchor.UpperLeft,false);
 
-        // ── 4B. MULTI-SERIES MOTORSPORT CARDS (WEC ENDURANCE + F2/F3 ACADEMY) ──
-        F1DarkCard(newsX,298,newsW,224,false,new Color(.12f,.10f,.07f,.96f),()=>{seriesReturn=MainMenu;OpenWecHub();});
-        MenuLine(newsX+4,302,newsW-8,5,F1Amber);
-        MenuIcon(screen,"trophy",newsX+20,322,36,36,F1Amber);
-        MenuText(screen,"ENDURANCE SERIES",newsX+66,320,newsW-84,24,14,F1Amber,TextAnchor.MiddleLeft,true);
-        MenuText(screen,"WEC ENDURANCE",newsX+20,368,newsW-40,42,27,White,TextAnchor.MiddleLeft,true);
-        MenuText(screen,"Hypercar & LMGT3 · 3-Driver Crews · 6H–10H Endurance Rounds",newsX+20,414,newsW-40,56,16,F1Sub,TextAnchor.UpperLeft,false);
-        MenuText(screen,"ENTER WEC PADDOCK  ›",newsX+20,478,newsW-40,30,17,F1Amber,TextAnchor.MiddleLeft,true);
+        // 5. CREATE CONSTRUCTOR + CREDITS
+        F1DarkCard(x0,712,railW-116,132,false,new Color(.07f,.12f,.13f,.95f),()=>{creatorReturn=MainMenu;Creator();});
+        MenuLine(x0+4,716,8,124,F1Teal);
+        MenuText(screen,custom==null?"12TH TEAM EXPANSION":"CUSTOM TEAM · "+custom.code,x0+26,722,railW-150,22,13,F1Teal,TextAnchor.MiddleLeft,true);
+        MenuText(screen,custom==null?"CREATE CONSTRUCTOR":"EDIT CONSTRUCTOR",x0+26,748,railW-150,38,24,White,TextAnchor.MiddleLeft,true);
+        MenuText(screen,"Design your own team identity, colors & driver lineup",x0+26,790,railW-150,42,15,F1Sub,TextAnchor.UpperLeft,false);
 
-        F1DarkCard(newsX,540,newsW,226,false,new Color(.07f,.11f,.16f,.96f),()=>{seriesReturn=MainMenu;OpenAcademyHub();});
-        MenuLine(newsX+4,544,newsW-8,5,F1RibbonCyan);
-        MenuIcon(screen,"user",newsX+20,564,36,36,F1RibbonCyan);
-        MenuText(screen,"FEEDER SERIES · DRIVER DIDIKAN",newsX+66,562,newsW-84,24,14,F1RibbonCyan,TextAnchor.MiddleLeft,true);
-        MenuText(screen,"F2 / F3 ACADEMY",newsX+20,610,newsW-40,42,27,White,TextAnchor.MiddleLeft,true);
-        MenuText(screen,"Scout F2 & F3 Talents · Train Juniors · Promote to F1 Seats",newsX+20,656,newsW-40,56,16,F1Sub,TextAnchor.UpperLeft,false);
-        MenuText(screen,"OPEN JUNIOR ACADEMY  ›",newsX+20,722,newsW-40,30,17,F1RibbonCyan,TextAnchor.MiddleLeft,true);
+        F1DarkCard(x0+railW-104,712,104,132,false,F1CardDark,TitleCredits);
+        MenuIcon(screen,"shield",x0+railW-70,740,36,36,F1Sub);
+        MenuText(screen,"CREDITS",x0+railW-104,788,104,36,14,White,TextAnchor.MiddleCenter,true);
 
-        // ── 5. BOTTOM CHUNKY UTILITY ROW (Edge-aligned to phone width!) ──
-        F1DarkCard(x0,792,190,72,false,F1CardDark,()=>Application.Quit());
-        MenuText(screen,"←  Quit",x0,792,190,72,22,White,TextAnchor.MiddleCenter,true);
+        // ── BOTTOM-RIGHT LIVE SHOWROOM TELEMETRY BAR (Cleanly framed below 3D Car!) ──
+        float brX=x0+railW+24f;
+        float brW=rightEdge-brX;
+        F1DarkCard(brX,712,brW,132,false,new Color(.07f,.085f,.13f,.90f));
+        MenuLine(brX+4,716,brW-8,4,tc);
+        MenuText(screen,"ACTIVE GARAGE SHOWCASE  ·  "+selected.code,brX+22,728,brW-260,24,14,tc,TextAnchor.MiddleLeft,true);
+        MenuText(screen,selected.name.ToUpperInvariant(),brX+22,754,brW-260,38,26,White,TextAnchor.MiddleLeft,true);
+        MenuText(screen,"#"+selected.drivers[0].number+" "+selected.drivers[0].name+"   ·   #"+selected.drivers[1].number+" "+selected.drivers[1].name,brX+22,796,brW-260,28,16,F1Sub,TextAnchor.MiddleLeft,false);
+        HqButton(hasCareer?"OPEN HQ  ›":"CHOOSE TEAM  ›",brX+brW-232,742,210,74,()=>{
+            if(hasCareer){if(savedWeekend)ResumeCheckpoint();else HQ();}
+            else CareerPicker(true,false);
+        },true,true,18);
 
-        F1DarkCard(x0+204,792,90,72,false,F1CardDark,()=>{settingsReturn=MainMenu;Settings();});
-        MenuIcon(screen,"gear",x0+233,812,32,32,White);
-
-        F1DarkCard(x0+308,792,222,72,false,new Color(.08f,.16f,.20f,.96f),()=>{onlineReturn=MainMenu;OpenOnlineLeague();});
-        MenuIcon(screen,"trophy",x0+326,812,30,30,F1RibbonCyan);
-        MenuText(screen,"Online League",x0+366,792,156,72,21,F1RibbonCyan,TextAnchor.MiddleLeft,true);
-
-        Color hCol=TeamTint(ManagerHelmetHex());
-        F1DarkCard(x0+544,792,232,72,false,F1CardDark,()=>{profileReturn=MainMenu;OpenProfile();});
-        MenuIcon(screen,"user",x0+562,812,30,30,hCol);
-        MenuText(screen,ManagerName(),x0+602,792,164,72,21,White,TextAnchor.MiddleLeft,true);
-
-        F1DarkCard(x0+790,792,90,72,false,F1CardDark,()=>{settingsReturn=MainMenu;UpdateSettings();});
-        MenuIcon(screen,"info",x0+819,812,32,32,F1RibbonCyan);
-
-        F1DarkCard(x0+894,792,90,72,false,F1CardDark,TitleCredits);
-        MenuIcon(screen,"shield",x0+923,812,32,32,White);
-
-        // Bottom-right subtle build stamp (pinned to actual right phone edge!)
-        menuLoadText=MenuText(screen,"",x0+998,804,160,44,16,F1Sub,TextAnchor.MiddleLeft,false);
-        menuUpdateStatus=MenuText(screen,"",rightEdge-420,804,210,44,18,F1RibbonCyan,TextAnchor.MiddleRight,true);
-        MenuText(screen,"Build "+Application.version,rightEdge-200,804,200,44,19,F1Sub,TextAnchor.MiddleRight,false);
+        menuLoadText=MenuText(screen,"",brX+22,852,220,28,14,F1Sub,TextAnchor.MiddleLeft,false);
+        menuUpdateStatus=MenuText(screen,"",rightEdge-340,852,340,28,15,F1RibbonCyan,TextAnchor.MiddleRight,true);
     }
 
     // ════════════════════════════════════════════════════════════════════════════════

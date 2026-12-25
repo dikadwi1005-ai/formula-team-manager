@@ -266,8 +266,9 @@ public sealed partial class Pitwall {
         PlayerPrefs.Save();
     }
     void RestoreOfflineRosterIfNeeded(){
-        if(!onlineRaceActive)return;
+        if(!onlineRaceActive&&!customSeriesRosterActive)return;
         onlineRaceActive=false;
+        customSeriesRosterActive=false;
         int savedTeam=Mathf.Clamp(PlayerPrefs.GetInt("team",3),0,custom==null?10:11);
         ChooseTeam(savedTeam);
     }

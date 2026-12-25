@@ -111,6 +111,73 @@ public sealed partial class Pitwall {
         PlayerPrefs.Save();
     }
 
+    bool customSeriesRosterActive;
+
+    SeasonRoster BuildWecSeasonRoster(int selectedIdx){
+        TeamIdentity T(string id,string name,string code,string col,float str,string d1,int n1,string d2,int n2)=>new TeamIdentity{
+            id=id,name=name,code=code,color=col,strength=str,
+            drivers=new[]{
+                new DriverIdentity{id=id+"-d1",name=d1,number=n1},
+                new DriverIdentity{id=id+"-d2",name=d2,number=n2}
+            }
+        };
+        var teams=new[]{
+            // 7 HYPERCAR LMH/LMDh Teams (14 closed-cockpit wec_hypercar.glb prototypes on track!)
+            T("wec-ferraro","Ferraro AF Corse","FAF","DC0000",1.04f,"Antonio Giovinazzi",51,"Alessandro Pierguidi",50),
+            T("wec-toyoda","Toyoda Gazoo Racing","TGR","E61E2A",1.03f,"Kamui Kobayashy",7,"Sebastien Buemy",8),
+            T("wec-porscha","Porscha Penske","PPM","C2C7CE",1.02f,"Kevin Estree",6,"Laurens Vanthore",5),
+            T("wec-cadilac","Cadilac V-Series","CAD","D4AF37",1.00f,"Earl Bamberr",2,"Alex Lynnn",3),
+            T("wec-aston","Aston Marten Valkyrie","AMV","008B74",0.99f,"Harry Tincknel",17,"Marco Sorensenn",19),
+            T("wec-alpyne","Alpyne Endurance","ALP","0070D2",0.98f,"Mick Schumachr",35,"Charles Milesi",36),
+            T("wec-peugot","Peugot TotalEnergies","PEU","94A3B8",0.97f,"Jean-Eric Vergne",93,"Mikkel Jensen",94),
+            // 4 LMGT3 Teams (8 real 3D AMG GT R closed-cockpit GT3 cars on track!)
+            T("wec-gt3-mclarren","McLarren United GT3","MUG","FF8000",0.90f,"Gregoire Saucy",59,"Marino Satoh",95),
+            T("wec-gt3-amg","Silver Star Iron GT3","AMG","00D2BE",0.89f,"Matteo Cairoli",60,"Lin Hodenius",61),
+            T("wec-gt3-porsche","Manthey PureRxcing GT3","MPR","F5B400",0.88f,"Klaus Bachler",92,"Richard Lietz",91),
+            T("wec-gt3-bmw","WRT Motorsport GT3","WRT","1D4ED8",0.87f,"Valentino Rossy",46,"Maxime Martin",31),
+        };
+        int sel=selectedIdx<6?selectedIdx:(selectedIdx==6?7:8);
+        return new SeasonRoster(teams,Mathf.Clamp(sel,0,teams.Length-1),tuning);
+    }
+
+    SeasonRoster BuildJuniorSeasonRoster(bool isF3,int selectedTeamIdx){
+        string pfx=isF3?"f3-":"f2-";
+        float baseStr=isF3?0.86f:0.94f;
+        TeamIdentity T(string id,string name,string code,string col,float str,string d1,int n1,string d2,int n2)=>new TeamIdentity{
+            id=pfx+id,name=name,code=code,color=col,strength=str,
+            drivers=new[]{
+                new DriverIdentity{id=pfx+id+"-d1",name=d1,number=n1},
+                new DriverIdentity{id=pfx+id+"-d2",name=d2,number=n2}
+            }
+        };
+        var teams=isF3?new[]{
+            T("trident","Trident Junior","TRI","00D2BE",baseStr,"Rafael Camarah",5,"Noah Stromsted",6),
+            T("campos","Campos Junior","CAM","FF72B6",baseStr-.01f,"Nikola Tsoloff",12,"Mari Boya",11),
+            T("mp","MP Motorsport F3","MPM","008B74",baseStr-.01f,"Tim Tramnitzz",21,"Bruno Del Pino",22),
+            T("prema","Prema Junior","PRE","DC0000",baseStr-.02f,"Freddie Slatere",8,"Ugo Ugochukwu",7),
+            T("art","ART Junior","ART","D4AF37",baseStr-.02f,"Tuukka Taponenn",14,"Laurens Van Hoepen",15),
+            T("hitech","Hitech Pulse F3","HIT","005AFF",baseStr-.03f,"Martinius Stenshorne",18,"Gerrard Xie",19),
+            T("rodin","Rodin Junior","ROD","FF8000",baseStr-.03f,"Callum Voisin",25,"Louis Sharp",26),
+            T("var","Van Amersfoort F3","VAR","E65100",baseStr-.04f,"Theophile Nael",30,"Santiago Ramos",31),
+            T("aix","AIX Racing F3","AIX","64748B",baseStr-.04f,"Javier Sagrera",34,"Nicola Marinangeli",35),
+            T("dams","DAMS Lucas F3","DAM","38BDF8",baseStr-.05f,"Nicola Lacorte",40,"Matias Zagazeta",41),
+            T("jenzer","Jenzer Junior","JEN","94A3B8",baseStr-.05f,"Charlie Wurz",44,"Max Esterson",45),
+        }:new[]{
+            T("rodin","Rodin Carlin F2","ROD","FF8000",baseStr,"Alex Dunney",17,"Amaury Cordeel",16),
+            T("invicta","Invicta Racing F2","INV","F5D000",baseStr-.01f,"Leonardo Fornaroly",2,"Roman Stanek",1),
+            T("hitech","Hitech GP F2","HIT","005AFF",baseStr-.01f,"Luke Brownings",14,"Dino Beganovic",15),
+            T("campos","Campos Racing F2","CAM","3671C6",baseStr-.02f,"Pepe Martyn",4,"Arvid Lindblad",3),
+            T("prema","Prema Racing F2","PRE","DC0000",baseStr-.02f,"Gabriele Miny",9,"Sebastian Montoya",10),
+            T("art","ART Grand Prix F2","ART","C2C7CE",baseStr-.03f,"Victor Martins",11,"Ritomo Miyata",12),
+            T("dams","DAMS Lucas F2","DAM","00B4D8",baseStr-.03f,"Jak Crawford",20,"Kush Maini",21),
+            T("mp","MP Motorsport F2","MPM","F97316",baseStr-.04f,"Richard Verschoor",22,"Oliver Goethe",23),
+            T("trident","Trident F2","TRI","1E40AF",baseStr-.04f,"Sami Meguetounif",24,"Max Esterson",25),
+            T("var","Van Amersfoort F2","VAR","EA580C",baseStr-.05f,"Rafael Villagomez",27,"John Bennett",28),
+            T("aix","AIX Racing F2","AIX","475569",baseStr-.05f,"Joshua Durksen",30,"Cian Shields",31),
+        };
+        return new SeasonRoster(teams,Mathf.Clamp(selectedTeamIdx,0,teams.Length-1),tuning);
+    }
+
     // ════════════════════════════════════════════════════════════════════════════════
     //  WEC ENDURANCE CHAMPIONSHIP HUB (Hypercar & LMGT3)
     // ════════════════════════════════════════════════════════════════════════════════
@@ -130,11 +197,10 @@ public sealed partial class Pitwall {
             entry.num1,entry.num2,false,2,0,true,false,false,
             entry.cls=="HYPERCAR"?"wec_hypercar":"safety_car_amg");
 
-        F1LightHeader("WEC ENDURANCE","HYPERCAR & LMGT3  ·  ENDURANCE CHAMPIONSHIP",seriesReturn??(Action)MainMenu,false);
+        F1LightHeader("WEC ENDURANCE","HYPERCAR & LMGT3  ·  MULTI-CLASS CHAMPIONSHIP",seriesReturn??(Action)MainMenu,false);
         F1ActionRibbon("Start Endurance",WecRounds[wecRoundIndex].label,()=>{
-            int mappedTeam=0;
-            for(int i=0;i<rosterData.teams.Length;i++)if(rosterData.teams[i].id==entry.teamId){mappedTeam=i;break;}
-            ChooseTeam(mappedTeam);
+            roster=BuildWecSeasonRoster(wecTeamIndex);
+            customSeriesRosterActive=true;
             var targetKey=WecRounds[wecRoundIndex].key;
             for(int i=0;i<calendar.venues.Length;i++)if(calendar.venues[i].key==targetKey){venue=i;break;}
             lapMode=2;
@@ -170,7 +236,7 @@ public sealed partial class Pitwall {
         F1DarkCard(584,552,992,146,false,new Color(.09f,.10f,.15f,.92f));
         MenuText(screen,"WEC CALENDAR · ROUND "+(wecRoundIndex+1)+" OF "+WecRounds.Length+"  ("+rd.dur+")",610,566,700,28,17,F1Amber,TextAnchor.MiddleLeft,true);
         MenuText(screen,rd.label.ToUpperInvariant(),610,602,680,44,26,White,TextAnchor.MiddleLeft,true);
-        MenuText(screen,"Multi-class traffic management · Stint fuel & tyre conservation · Full endurance distance",610,650,680,32,16,F1Sub,TextAnchor.MiddleLeft,false);
+        MenuText(screen,"14 Hypercars + 8 LMGT3 on track · Closed-cockpit multi-class endurance race",610,650,680,32,16,F1Sub,TextAnchor.MiddleLeft,false);
         F1DarkCard(1316,596,112,64,false,F1CardRow,()=>{wecRoundIndex=(wecRoundIndex+WecRounds.Length-1)%WecRounds.Length;OpenWecHub();});
         MenuText(screen,"‹ PREV",1316,596,112,64,18,White,TextAnchor.MiddleCenter,true);
         F1DarkCard(1440,596,112,64,false,F1CardRow,()=>{wecRoundIndex=(wecRoundIndex+1)%WecRounds.Length;OpenWecHub();});
@@ -211,6 +277,8 @@ public sealed partial class Pitwall {
 
         F1LightHeader("F2 / F3 ACADEMY","3D JUNIOR CAR  ·  SPRINT (REVERSE GRID) & FEATURE",seriesReturn??(Action)MainMenu,false);
         F1ActionRibbon("Race "+sel.series+" Weekend",sel.teamName+" · #"+sel.number,()=>{
+            roster=BuildJuniorSeasonRoster(sel.series=="F3",academySelected);
+            customSeriesRosterActive=true;
             lapMode=0;
             Prepare(false);
         },true,false);
