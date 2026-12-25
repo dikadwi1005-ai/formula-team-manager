@@ -57,7 +57,7 @@ public static class UnityBuild {
         File.Copy(source+"/native/driver_rpm.glb",ResourceRoot+"/driver_rpm.glb",true);
         File.Copy(source+"/native/safety_car_amg.glb",ResourceRoot+"/safety_car_amg.glb",true);
         File.Copy(source+"/native/wec_hypercar.glb",ResourceRoot+"/wec_hypercar.glb",true);
-        foreach(string n in new[]{"f1_w17_drive","f1_cadillac_drive","f2_2024","driver_f1_bell","wec_sc63_lmdh","wec_bmw_lmdh","wec_m4_gt3","wec_296_gt3","wec_720s_gt3","wec_911_gt3"}){
+        foreach(string n in new[]{"f1_w17_drive","f1_cadillac_drive","f1_amr26_drive","f1_r26_drive","f1_mcl40_drive","f1_rb22_drive","f2_2024","driver_f1_bell","wec_sc63_lmdh","wec_bmw_lmdh","wec_m4_gt3","wec_296_gt3","wec_720s_gt3","wec_911_gt3","red_bull_ring_2025"}){
             string p=source+"/native/"+n+".glb";
             if(File.Exists(p))File.Copy(p,ResourceRoot+"/"+n+".glb",true);
         }
@@ -160,12 +160,12 @@ public static class UnityBuild {
         go.AddComponent<Gridforge.UnityApp.Pitwall>();
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
-        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.61";
+        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.62";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.gridforge.pitwall.unity");
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;PlayerSettings.allowedAutorotateToLandscapeLeft=true;PlayerSettings.allowedAutorotateToLandscapeRight=true;PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64|AndroidArchitecture.ARMv7;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel24;PlayerSettings.Android.bundleVersionCode=121;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
+        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64|AndroidArchitecture.ARMv7;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel24;PlayerSettings.Android.bundleVersionCode=122;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3,GraphicsDeviceType.Vulkan});
         PlayerSettings.SplashScreen.show=false;
         PlayerSettings.SplashScreen.showUnityLogo=false;

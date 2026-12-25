@@ -113,6 +113,43 @@ public sealed partial class RaceWorld : MonoBehaviour {
         for(int i=0;i<r.cars.Length;i++){float d=track.GridDistance(r.roster.tuning,i),l=track.GridLane(r.roster.tuning,i);Strip("Grid mark",d-2.8f,.26f,l-1.15f,l+1.15f,.09f,white,false);}
         for(int i=0;i<r.roster.teamCount();i++){float d=track.pitEntry+track.PitBox(r.roster.tuning,i,r.roster.teamCount());Strip("Pit box",d-2,.25f,-1.18f,1.18f,.09f,white,true);}
         BuildGeographicScenery();
+        if(track.key=="red-bull-ring"){
+            var rbrPrefab=Resources.Load<GameObject>("Gridforge/red_bull_ring_2025");
+            if(rbrPrefab){
+                var rbrObj=Instantiate(rbrPrefab,root);
+                rbrObj.name="Red Bull Ring 2025 • 3D circuit";
+                rbrObj.transform.localPosition=Vector3.zero;
+                rbrObj.transform.localRotation=Quaternion.identity;
+                rbrObj.transform.localScale=Vector3.one;
+                bool hasB=false;Bounds b=default;
+                foreach(var mr in rbrObj.GetComponentsInChildren<Renderer>(true)){
+                    mr.shadowCastingMode=ShadowCastingMode.Off;
+                    mr.receiveShadows=true;
+                    if(!hasB){b=mr.bounds;hasB=true;}else b.Encapsulate(mr.bounds);
+                }
+                if(hasB){
+                    float minX=float.MaxValue,maxX=float.MinValue,minZ=float.MaxValue,maxZ=float.MinValue,minY=float.MaxValue;
+                    for(int s=0;s<120;s++){
+                        var pt=track.SurfacePoint(track.length*(s/120f),0f);
+                        if(pt.x<minX)minX=pt.x;if(pt.x>maxX)maxX=pt.x;
+                        if(pt.z<minZ)minZ=pt.z;if(pt.z>maxZ)maxZ=pt.z;
+                        if(pt.y<minY)minY=pt.y;
+                    }
+                    float trackSpan=Math.Max(maxX-minX,maxZ-minZ);
+                    float modelSpan=Math.Max(b.size.x,b.size.z);
+                    if(modelSpan>10f&&trackSpan>50f){
+                        float sc=(trackSpan*1.12f)/modelSpan;
+                        rbrObj.transform.localScale=Vector3.one*sc;
+                        hasB=false;
+                        foreach(var mr in rbrObj.GetComponentsInChildren<Renderer>(true)){
+                            if(!hasB){b=mr.bounds;hasB=true;}else b.Encapsulate(mr.bounds);
+                        }
+                    }
+                    float tcx=(minX+maxX)*.5f,tcz=(minZ+maxZ)*.5f;
+                    rbrObj.transform.position=new Vector3(tcx-b.center.x,minY-b.min.y-.22f,tcz-b.center.z);
+                }
+            }
+        }
         }
         yield return null;
         InitCars();
@@ -262,6 +299,10 @@ public sealed partial class RaceWorld : MonoBehaviour {
         if(string.IsNullOrEmpty(tid))return null;
         if(tid=="team-mercedes")return "f1_w17_drive";
         if(tid=="team-cadillac")return "f1_cadillac_drive";
+        if(tid=="team-aston-martin")return "f1_amr26_drive";
+        if(tid=="team-audi")return "f1_r26_drive";
+        if(tid=="team-mclaren")return "f1_mcl40_drive";
+        if(tid=="team-red-bull")return "f1_rb22_drive";
         if(tid.StartsWith("f2-"))return "f2_2024";
         if(tid.StartsWith("wec-gt3-")){
             if(tid.Contains("mclarren"))return "wec_720s_gt3";

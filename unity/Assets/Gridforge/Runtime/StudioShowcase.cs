@@ -296,6 +296,10 @@ public sealed class StudioShowcase : MonoBehaviour {
         if (string.IsNullOrEmpty(effectiveOverride) && !customPaint) {
             if (teamId == "team-mercedes") effectiveOverride = "f1_w17_drive";
             else if (teamId == "team-cadillac") effectiveOverride = "f1_cadillac_drive";
+            else if (teamId == "team-aston-martin") effectiveOverride = "f1_amr26_drive";
+            else if (teamId == "team-audi") effectiveOverride = "f1_r26_drive";
+            else if (teamId == "team-mclaren") effectiveOverride = "f1_mcl40_drive";
+            else if (teamId == "team-red-bull") effectiveOverride = "f1_rb22_drive";
         }
         bool useOverride = !string.IsNullOrEmpty(effectiveOverride);
         if (useOverride) {

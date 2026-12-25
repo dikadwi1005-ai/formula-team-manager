@@ -109,3 +109,10 @@ The offline sound bank is sourced from real recorded sounds, not from F1 Manager
 - `assets/native/wec_296_gt3.glb` — Ferrari 296 GT3 (optimized mobile GLB from user Google Drive `ferrari_296_gt3.glb`).
 - `assets/native/wec_720s_gt3.glb` — McLaren 720S GT3 Inception Racing (optimized mobile GLB from user Google Drive `mclaren-720s-gt3-inception-racing.zip`).
 - `assets/native/wec_911_gt3.glb` — Porsche 911 GT3 RS (converted OBJ+PBR to mobile GLB from user Google Drive `porsche-911-gt3-rs-free.zip`).
+
+## User-Provided Google Drive 3D Models (v0.6.62)
+- `assets/native/f1_amr26_drive.glb` — 2026 Aston Martin AMR26 F1 (mobile GLB from `2026-aston-martin-amr26.zip`).
+- `assets/native/f1_r26_drive.glb` — 2026 Audi R26 F1 (mobile GLB from `2026-audi-r26.zip`).
+- `assets/native/f1_mcl40_drive.glb` — 2026 McLaren MCL40 F1 (mobile GLB from `2026-mclaren-mcl40.zip`).
+- `assets/native/f1_rb22_drive.glb` — 2026 Red Bull RB22 F1 (mobile GLB from `2026-redbull-rb22.zip`).
+- `assets/native/red_bull_ring_2025.glb` — Red Bull Ring 2025 3D circuit layout & architecture (mobile GLB from `redbull-ring-2025-layout.zip`).
