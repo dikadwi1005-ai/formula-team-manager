@@ -289,21 +289,26 @@ public sealed class StudioShowcase : MonoBehaviour {
         accentCol = accent;
         if (modeChanged) { userYaw = 0f; targetYaw = 0f; }
 
-        // 1. Load or Reuse Cached Custom WEC/GT3 Vehicle Override or Team's Real 3D F1 Chassis (zero destroy/reload hitch!)
+        // 1. Load or Reuse Cached Custom Vehicle Override or Team's Real 3D F1 Chassis (zero destroy/reload hitch!)
         // Always reset turntableRoot rotation before measuring world-space Renderer.bounds!
         turntableRoot.localRotation = Quaternion.identity;
-        bool useOverride = !string.IsNullOrEmpty(vehicleOverride);
+        string effectiveOverride = vehicleOverride;
+        if (string.IsNullOrEmpty(effectiveOverride) && !customPaint) {
+            if (teamId == "team-mercedes") effectiveOverride = "f1_w17_drive";
+            else if (teamId == "team-cadillac") effectiveOverride = "f1_cadillac_drive";
+        }
+        bool useOverride = !string.IsNullOrEmpty(effectiveOverride);
         if (useOverride) {
             if (carRig != null) carRig.root.gameObject.SetActive(false);
-            if (!customCarObj || currentOverrideKey != vehicleOverride) {
+            if (!customCarObj || currentOverrideKey != effectiveOverride) {
                 if (customCarObj) customCarObj.SetActive(false);
-                currentOverrideKey = vehicleOverride;
-                if (!overrideCache.TryGetValue(vehicleOverride, out customCarObj) || !customCarObj) {
+                currentOverrideKey = effectiveOverride;
+                if (!overrideCache.TryGetValue(effectiveOverride, out customCarObj) || !customCarObj) {
                     try {
-                        var prefab = Resources.Load<GameObject>("Gridforge/" + vehicleOverride);
+                        var prefab = Resources.Load<GameObject>("Gridforge/" + effectiveOverride);
                         if (prefab) {
                             customCarObj = Instantiate(prefab, turntableRoot);
-                            customCarObj.name = "Showcase Override " + vehicleOverride;
+                            customCarObj.name = "Showcase Override " + effectiveOverride;
                             customCarObj.transform.localPosition = Vector3.zero;
                             customCarObj.transform.localRotation = Quaternion.identity;
                             customCarObj.transform.localScale = Vector3.one;
@@ -312,7 +317,7 @@ public sealed class StudioShowcase : MonoBehaviour {
                                 r.shadowCastingMode = ShadowCastingMode.Off;
                                 r.receiveShadows = false;
                                 string rn = (r.gameObject.name ?? "").ToLowerInvariant();
-                                if (vehicleOverride == "safety_car_amg" && (rn.Contains("beacon") || rn.Contains("lightbar") || rn.Contains("roof_light") || rn.Contains("siren"))) {
+                                if (effectiveOverride == "safety_car_amg" && (rn.Contains("beacon") || rn.Contains("lightbar") || rn.Contains("roof_light") || rn.Contains("siren"))) {
                                     r.gameObject.SetActive(false);
                                     continue;
                                 }
@@ -320,25 +325,34 @@ public sealed class StudioShowcase : MonoBehaviour {
                             }
                             if (hasB) {
                                 float maxLen = Math.Max(b.size.x, b.size.z);
-                                if (maxLen > .05f && (maxLen < 3.6f || maxLen > 5.8f)) {
-                                    float s = 4.75f / maxLen;
+                                float targetLen = (effectiveOverride.StartsWith("f1_") || effectiveOverride == "f2_2024") ? 5.25f : 4.75f;
+                                if (maxLen > .05f && (maxLen < 3.6f || maxLen > 5.9f)) {
+                                    float s = targetLen / maxLen;
                                     customCarObj.transform.localScale = Vector3.one * s;
+                                    // Recompute bounds after scale adjustment so grounding is exact
+                                    hasB = false;
+                                    foreach (var r in customCarObj.GetComponentsInChildren<Renderer>(true)) {
+                                        if (!r.gameObject.activeInHierarchy) continue;
+                                        if (!hasB) { b = r.bounds; hasB = true; } else b.Encapsulate(r.bounds);
+                                    }
                                 }
                                 var centerLocal = turntableRoot.InverseTransformPoint(b.center);
                                 var minLocal = turntableRoot.InverseTransformPoint(b.min);
                                 customCarObj.transform.localPosition = new Vector3(-centerLocal.x, -minLocal.y + .018f, -centerLocal.z);
                             }
                             SetLayerRecursive(customCarObj.transform);
-                            overrideCache[vehicleOverride] = customCarObj;
+                            overrideCache[effectiveOverride] = customCarObj;
                         }
                     } catch (Exception ex) {
-                        Debug.LogWarning("StudioShowcase override load failed (" + vehicleOverride + "): " + ex.Message);
+                        Debug.LogWarning("StudioShowcase override load failed (" + effectiveOverride + "): " + ex.Message);
                     }
                 }
             }
             if (customCarObj) {
                 customCarObj.SetActive(mode != StudioMode.CreatePrincipal);
-                PaintCustomVehicle(customCarObj, primary, secondary, accent);
+                // Preserve authentic real PBR textures on Drive models; only tint procedural/neutral models
+                if (effectiveOverride == "wec_hypercar" || effectiveOverride == "safety_car_amg")
+                    PaintCustomVehicle(customCarObj, primary, secondary, accent);
                 SetLayerRecursive(customCarObj.transform);
             }
         } else {

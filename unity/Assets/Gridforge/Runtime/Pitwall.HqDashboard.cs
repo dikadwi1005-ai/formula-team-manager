@@ -761,7 +761,7 @@ public sealed partial class Pitwall {
         var selected=roster.sourceTeam(team);
         var teamCol=TeamTint(selected.color);
 
-        F1SubTabBar(new[]{"RACING TEAM","MENTALITY HUB","F2 / F3 ACADEMY"},0,24,92,idx=>{
+        F1SubTabBar(new[]{"RACING TEAM","MENTALITY HUB","FORMULA 2"},0,24,92,idx=>{
             if(idx==1)RenderHqMentalityHub();
             else if(idx==2){seriesReturn=RenderHqDrivers;OpenAcademyHub();}
         });

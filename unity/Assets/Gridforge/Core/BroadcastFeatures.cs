@@ -57,30 +57,93 @@ namespace Gridforge.Core {
         }
         public float Lens(float baseFov)=>RaceSim.clamp(baseFov+fovOffset,35,85);
     }
-    /// <summary>Original event-driven captions. Audio recordings are not bundled; event text is deterministic and never fabricated.</summary>
+    /// <summary>Original event-driven broadcast commentary. Text is deterministic and reactive to live race events.</summary>
     public sealed class CommentaryDirector {
         RaceControl.Event last;
-        int passes,lastFastest=-1;float lastFastestTime=float.PositiveInfinity;
-        float nextRoutine;bool opening,finished;
+        int passes,lastFastest=-1,lastLeader=-1,callIndex;
+        float lastFastestTime=float.PositiveInfinity;
+        float nextRoutine;bool opening,finished,finalLapCalled;
         public string Observe(RaceSim race){
             if(race==null)return null;
-            if(!opening){opening=true;passes=race.passes;return "The field is away. Watch the opening corners.";}
+            if(!opening){
+                opening=true;passes=race.passes;
+                lastLeader=race.order.Length>0?race.order[0]:-1;
+                string pole=lastLeader>=0?race.driverName(lastLeader):"the front row";
+                return "LIGHTS OUT AND AWAY WE GO! "+pole+" leads the charge down into Turn 1!";
+            }
             var list=race.control.events;int begin=0;
             if(last!=null){int index=list.IndexOf(last);begin=index>=0?index+1:0;}
             RaceControl.Event priority=null;
             for(int i=begin;i<list.Count;i++){
                 var e=list[i];last=e;
-                if(e.type=="GREEN"||e.type=="VSC"||e.type=="SC"||e.type=="RED FLAG"||e.type=="DNF"||e.type=="PENALTY"||e.type=="PIT ERROR"||e.type=="CHAIN CONTACT"||e.type=="BARRIER"||e.type=="RESTART"||e.type=="RESTART PROCEDURE"||e.type=="SUSPENDED"||e.type=="REPAIR"||e.type=="YELLOW"||e.type=="WEATHER"||e.type=="LEAD"||e.type=="FAULT"||(e.type=="PIT STOP"&&e.car>=0))priority=e;
+                if(e.type=="GREEN"||e.type=="VSC"||e.type=="SC"||e.type=="RED FLAG"||e.type=="DNF"||e.type=="PENALTY"||e.type=="PIT ERROR"||e.type=="CHAIN CONTACT"||e.type=="BARRIER"||e.type=="RESTART"||e.type=="RESTART PROCEDURE"||e.type=="SUSPENDED"||e.type=="REPAIR"||e.type=="YELLOW"||e.type=="WEATHER"||e.type=="LEAD"||e.type=="FAULT"||e.type=="SPIN"||e.type=="LOCKUP"||e.type=="OFF TRACK"||(e.type=="PIT STOP"&&e.car>=0))priority=e;
             }
-            if(race.complete&&!finished){finished=true;return race.driverName(race.order[0])+" takes the win.";}
+            if(race.complete&&!finished){
+                finished=true;
+                string win=race.driverName(race.order[0]);
+                string p2=race.order.Length>1?race.driverName(race.order[1]):"";
+                return p2.Length>0?"CHEQUERED FLAG! "+win+" takes a commanding victory ahead of "+p2+"!":"CHEQUERED FLAG! "+win+" takes the win!";
+            }
             int fast=BroadcastHudLayout.FastestDriver(race);
             bool newFast=fast>=0&&(fast!=lastFastest||race.cars[fast].best<lastFastestTime-.0001f);
             if(newFast){lastFastest=fast;lastFastestTime=race.cars[fast].best;}
-            if(priority!=null){nextRoutine=race.time+10;passes=race.passes;return priority.text;}
+            if(priority!=null){
+                nextRoutine=race.time+8;passes=race.passes;
+                return race.time<=.1f?priority.text:FormatEventCall(race,priority);
+            }
+            if(race.order.Length>0&&!finalLapCalled&&race.cars[race.order[0]].lap>=race.laps-1&&race.laps>=3){
+                finalLapCalled=true;nextRoutine=race.time+10;
+                string ldr=race.driverName(race.order[0]);
+                if(race.order.Length>1){
+                    float gapSec=Math.Max(0,(race.cars[race.order[0]].d-race.cars[race.order[1]].d)/Math.Max(20f,race.cars[race.order[0]].speed));
+                    if(gapSec<1.6f)return "FINAL LAP! "+ldr+" is under intense pressure from "+race.driverName(race.order[1])+" — it's going down to the wire!";
+                }
+                return "FINAL LAP! "+ldr+" begins the last tour of the circuit!";
+            }
             if(race.time<nextRoutine)return null;
-            if(newFast){nextRoutine=race.time+12;return race.driverName(fast)+" sets the quickest lap: "+BroadcastFeatures.LapTime(race.cars[fast].best)+".";}
-            if(race.passes>passes){int change=race.passes-passes;passes=race.passes;nextRoutine=race.time+15;return change==1?"The race lead has changed hands.":change+" lead changes since our last update.";}
+            if(newFast){
+                nextRoutine=race.time+11;
+                return "PURPLE SECTORS! "+race.driverName(fast)+" lights up the timing screen with a "+BroadcastFeatures.LapTime(race.cars[fast].best)+"!";
+            }
+            if(race.order.Length>0&&race.order[0]!=lastLeader&&race.time>8){
+                lastLeader=race.order[0];passes=race.passes;nextRoutine=race.time+10;
+                return "NEW RACE LEADER! "+race.driverName(lastLeader)+" surges to P1 with a decisive move!";
+            }
+            if(race.passes>passes){
+                int change=race.passes-passes;passes=race.passes;nextRoutine=race.time+12;
+                return change==1?"Wheel-to-wheel action up front — the lead has just changed hands!":change+" overtakes across the pack as this race comes alive!";
+            }
+            if(race.order.Length>=2&&race.time>20){
+                float leadGap=(race.cars[race.order[0]].d-race.cars[race.order[1]].d)/Math.Max(20f,race.cars[race.order[0]].speed);
+                if(leadGap<1.1f){
+                    nextRoutine=race.time+14;
+                    return "DRAMA FOR THE LEAD! "+race.driverName(race.order[1])+" is right in the slipstream of "+race.driverName(race.order[0])+"!";
+                }
+            }
             return null;
+        }
+        string FormatEventCall(RaceSim race,RaceControl.Event e){
+            string drv=e.car>=0&&e.car<race.cars.Length?race.driverName(e.car):"A driver";
+            int v=(callIndex++)%3;
+            switch(e.type){
+                case "BARRIER": return "HEAVY IMPACT! "+drv+" has hit the barrier — marshals are rushing to the scene!";
+                case "CHAIN CONTACT": return "CONTACT ON TRACK! "+e.text+" — carbon fibre flying!";
+                case "SPIN": return v==0?"SPIN! "+drv+" loses the rear end and slides across the asphalt!":"DRAMA! "+drv+" has spun out and drops back into the pack!";
+                case "LOCKUP": return "BIG LOCK-UP! Smoke pours off the front tyres of "+drv+" into the braking zone!";
+                case "OFF TRACK": return drv+" runs wide off the racing line and kicks up dust!";
+                case "SC": return "SAFETY CAR DEPLOYED! The Mercedes-AMG GT R is out on track — pit wall strategists are scrambling!";
+                case "VSC": return "VIRTUAL SAFETY CAR! Drivers must stick to the delta — prime window for a cheap pit stop!";
+                case "RED FLAG": return "RED FLAG! Session neutralized as race control brings the field back to the pit lane.";
+                case "GREEN": return "GREEN FLAG! Track is clear and we are back to full racing speed!";
+                case "RESTART": return "SAFETY CAR IN THIS LAP! "+race.driverName(race.order[0])+" controls the pack for the restart!";
+                case "DNF": return "HEARTBREAK! "+drv+" is out of the race — "+e.text+".";
+                case "PIT ERROR": return "DISASTER IN THE PIT BOX! "+drv+" suffers a costly slow stop!";
+                case "PIT STOP": return v==0?"BOX BOX! "+e.text+" — watch for the undercut!":"SWIFT SERVICE! "+e.text+".";
+                case "WEATHER": return "WEATHER SHIFT! "+e.text+" — tyre strategy is about to become critical!";
+                case "PENALTY": return "STEWARDS DECISION: "+e.text+"!";
+                case "LEAD": return "BATTLE FOR P1! "+e.text+"!";
+                default: return e.text;
+            }
         }
     }
 }

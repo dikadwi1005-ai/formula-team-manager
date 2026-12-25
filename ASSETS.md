@@ -97,3 +97,15 @@ The offline sound bank is sourced from real recorded sounds, not from F1 Manager
 
 
 
+
+## User-Provided Google Drive 3D Models (v0.6.61)
+- `assets/native/f1_w17_drive.glb` — 2026 Mercedes-AMG F1 W17 (optimized mobile GLB from user Google Drive `2026-mercedes-w17.zip`).
+- `assets/native/f1_cadillac_drive.glb` — 2026 Cadillac MAC-26 F1 (optimized mobile GLB from user Google Drive `2026-cadillac-mac-26.zip`).
+- `assets/native/f2_2024.glb` — 2024 Formula 2 spec car (optimized mobile GLB from user Google Drive `f2_2024.glb`).
+- `assets/native/driver_f1_bell.glb` — Bell HP77 F1 Driver with HANS collar (optimized mobile GLB from user Google Drive `rhp_bell_hp77_driver_f1.glb`).
+- `assets/native/wec_sc63_lmdh.glb` — 2024 Lamborghini SC63 LMDh Hypercar (optimized mobile GLB from user Google Drive `2024-lamborghini-sc63-lmdh.glb`).
+- `assets/native/wec_bmw_lmdh.glb` — BMW M Hybrid V8 LMDh Hypercar (optimized mobile GLB from user Google Drive `bmw-m-hybrid-v8.zip`).
+- `assets/native/wec_m4_gt3.glb` — 2021 BMW M4 GT3 (optimized mobile GLB from user Google Drive `2021-bmw-m4-gt3.zip`).
+- `assets/native/wec_296_gt3.glb` — Ferrari 296 GT3 (optimized mobile GLB from user Google Drive `ferrari_296_gt3.glb`).
+- `assets/native/wec_720s_gt3.glb` — McLaren 720S GT3 Inception Racing (optimized mobile GLB from user Google Drive `mclaren-720s-gt3-inception-racing.zip`).
+- `assets/native/wec_911_gt3.glb` — Porsche 911 GT3 RS (converted OBJ+PBR to mobile GLB from user Google Drive `porsche-911-gt3-rs-free.zip`).

@@ -227,7 +227,7 @@ public sealed class RaceSim {
             float desired=packed?c.lane:track.preferredLane(c.d);
             c.laneLock=Math.Max(0,c.laneLock-dt);
             if(c.laneLock>0){desired=c.targetLane;if(cfg!=null&&c.pit<2&&!corridorClear(c,desired,cfg)){c.laneLock=0;desired=c.lane;}}
-            if(!restricted&&ahead>=0&&c.laneLock==0&&(cfg==null||curve>=cfg.passMinSpeed)&&gap<Math.Max(17,c.speed*.58)&&target>vel[ahead]+(c.attackMode==0?2.4f:c.attackMode==2?.1f:.35f)&&time>3.2&&!(c.cleanAir&&gap<16)){
+            if(!restricted&&ahead>=0&&c.laneLock==0&&(cfg==null||curve>=cfg.passMinSpeed)&&gap<Math.Max(22,c.speed*.66f)&&target>vel[ahead]+(c.attackMode==0?2.0f:c.attackMode==2?.05f:.25f)&&time>3.0&&!(c.cleanAir&&gap<16)){
                 float choice;bool clear;
                 if(cfg!=null)clear=tryPass(c,ahead,desired,maxLane,cfg,out choice);
                 else {
@@ -246,6 +246,20 @@ public sealed class RaceSim {
                 if(cfg==null||corridorClear(c,yield,cfg)){desired=yield;c.laneLock=0;}
                 if(rear<40&&Math.Abs(c.lane-alignedLane(c,behind))>1.6f)target*=.965f;
             }
+            // Actively steer around slow/incident cars ahead so AI never stalls behind a hazard.
+            if(c.pit<2&&c.incident==0&&time>3.5f){
+                foreach(Car o in cars){
+                    if(o.id==i||o.pit>=2||o.finish>0)continue;
+                    if(o.incident==0&&vel[o.id]>=10f)continue;
+                    float fwd=track.wrap(pos[o.id]-pos[i]);
+                    if(fwd>0.5f&&fwd<34f&&Math.Abs(c.lane-alignedLane(c,o.id))<2.4f){
+                        float avoidSide=alignedLane(c,o.id)>=0?-1f:1f;
+                        desired=track.ClampLane(c.d,alignedLane(c,o.id)+avoidSide*3.2f);
+                        c.laneLock=0;
+                        break;
+                    }
+                }
+            }
             desired=track.ClampLane(c.d,desired);
             if(time<3||restricted){desired=c.lane;c.laneLock=0;if(c.incident==0)c.laneVelocity=c.routeLaneVelocity=0;}
             // A scored incident drives the same bounded car state as normal racing.
@@ -258,8 +272,8 @@ public sealed class RaceSim {
                 desired=VehicleMotion.Lerp(aim,track.preferredLane(c.d),recover);
                 c.lockup=c.incident==1||c.incident==2?Track.Smooth01(u*14)*(1-Track.Smooth01((u-.22f)*4)):0;
                 c.incidentYaw=(c.incident==5?29:c.incident==3?42:c.incident==4?15:4)*Math.Sign(c.incidentTarget-c.incidentLane)*enter*(1-recover);
-                float low=severe?5.5f:c.incident==2?13:18;
-                float recoverSpeed=VehicleMotion.Lerp(low,Math.Min(curve,42),recover);
+                float low=severe?8.5f:c.incident==2?15:20;
+                float recoverSpeed=VehicleMotion.Lerp(low,Math.Min(curve,44),recover);
                 target=Math.Min(target,recoverSpeed);feedForward=false;c.laneLock=0;c.boost=false;c.wing=move(c.wing,0,dt*5);
                 if(u>=1&&Math.Abs(c.lane)<=track.LaneLimit(c.d,c.lane)+.2f){
                     if(c.incident==2&&c.lastLimitLap!=c.lap){c.lastLimitLap=c.lap;c.trackLimits++;
@@ -288,7 +302,7 @@ public sealed class RaceSim {
                         target=Math.Min(target,(float)Math.Sqrt(2*9.5f*Math.Max(0,remainingBox-pitQueue[i])));
                         desired=track.pitOffset(c.d);
                     }
-                    if(pp>=garage-.12f&&!owner&&Math.Abs(c.lane-desired)<.35f){
+                    if(pp>=garage-.18f&&!owner&&Math.Abs(c.lane-desired)<.45f){
                         c.d+=garage-pp;c.pit=3;c.speed=0;
                         c.pitErrorSeconds=dynamics.PitError(c.pitCrewFactor);
                         c.wingReplaced=false;c.stopTime=(2.35f+random.nextFloat()*.86f)*c.pitCrewFactor+(RaceDynamics.Fault(c.fault)?.serviceTime??0)+CrashDamage.RepairSeconds(c)+c.pitErrorSeconds+c.penaltySeconds;c.pitDuration=c.stopTime;
@@ -296,7 +310,7 @@ public sealed class RaceSim {
                         if(c.penaltySeconds>0){control.log(this,i,"PENALTY SERVED",driverName(i)+" time penalty served at pit stop");c.penaltySeconds=0;}
                     }
                 }
-                if(c.pit==3){target=0;c.speed=0;if(Math.Abs(c.lane-desired)<.4f)c.stopTime-=dt;if(c.stopTime<=0){
+                if(c.pit==3){target=0;c.speed=0;c.stopTime-=dt;if(c.stopTime<=0){
                     c.pit=4;if(c.damage>.01f||c.frontWingDamage>.01f||c.bodyDamage>.01f||c.rearWingDamage>.01f){CrashDamage.Repair(c);if(c.wingReplaced)control.log(this,i,"REPAIR",driverName(i)+" replaced front wing; structural damage remains");}if(c.fault>0){var fault=RaceDynamics.Fault(c.fault);c.fault=0;control.log(this,i,"REPAIR",driverName(i)+" serviced "+(fault?.name??"component"));}c.tyre=c.nextTyre;if(c.tyreStock[c.tyre]>0)c.tyreStock[c.tyre]--;c.wear=100;c.temp=77;c.graining=c.blistering=c.flatSpot=0;c.punctured=false;c.stops++;
                     if(c.stints<16){c.stintLap[c.stints]=c.lap;c.stintTyres[c.stints++]=c.tyre;}
                     control.log(this,i,"PIT STOP",driverName(i)+" fitted "+TYRES[c.tyre]+" in "+c.pitDuration.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)+"s");
@@ -307,7 +321,7 @@ public sealed class RaceSim {
             float nextLane;
             if(cfg==null){
                 nextLane=move(c.lane,desired,dt*(c.pit>=2?5:2.6f));
-                if(ahead>=0&&c.pit<2&&Math.Abs(nextLane-lane[ahead])<1.97f&&gap<Math.Max(13,c.speed*.32f))target=Math.Min(target,Math.Max(0,vel[ahead]+(gap-6)*1.0f));
+                if(ahead>=0&&c.pit<2&&cars[ahead].incident==0&&vel[ahead]>=9f&&Math.Abs(nextLane-lane[ahead])<1.97f&&gap<Math.Max(13,c.speed*.32f))target=Math.Min(target,Math.Max(10f,vel[ahead]+(gap-6)*1.0f));
                 if(c.avoidKerbs)nextLane=clamp(nextLane,-maxLane*.75f,maxLane*.75f);
             }else{
                 if(c.avoidKerbs&&c.pit<2)desired=clamp(desired,-maxLane*.75f,maxLane*.75f);
@@ -323,34 +337,36 @@ public sealed class RaceSim {
                         if(o.id==i||o.pit>=2||o.finish>0)continue;
                         float f=track.wrap(pos[o.id]-pos[i]);float rel=f>track.length*.5f?f-track.length:f;
                         if(Math.Abs(rel)<cfg.carGap&&Math.Abs(nextLane-alignedLane(c,o.id))<cfg.laneClearance&&Math.Abs(c.lane-alignedLane(c,o.id))>=cfg.laneClearance){nextLane=c.lane;c.laneVelocity=0;}
-                        if(f>0&&f<Math.Max(13,c.speed*.32f)&&Math.Min(Math.Abs(nextLane-alignedLane(c,o.id)),Math.Abs(c.lane-alignedLane(c,o.id)))<cfg.laneClearance)
-                            target=Math.Min(target,Math.Max(0,vel[o.id]+(f-(track.racingLine!=null?TrafficClearance.StationGap(track,c.d,c.lane):cfg.carGap))));
+                        if(o.incident==0&&vel[o.id]>=9f&&f>0&&f<Math.Max(13,c.speed*.32f)&&Math.Min(Math.Abs(nextLane-alignedLane(c,o.id)),Math.Abs(c.lane-alignedLane(c,o.id)))<cfg.laneClearance)
+                            target=Math.Min(target,Math.Max(10f,vel[o.id]+(f-(track.racingLine!=null?TrafficClearance.StationGap(track,c.d,c.lane):cfg.carGap))));
                     }
                 }
             }
             if(cfg!=null&&c.pit<2){
                 foreach(var o in cars){
-                    if(o.id==i||o.pit>=2||o.finish>0)continue;
+                    if(o.id==i||o.pit>=2||o.finish>0||o.incident!=0||vel[o.id]<9f)continue;
                     float forward=track.wrap(pos[o.id]-pos[i]);
                     if(forward<=.01f||forward>90||Math.Min(Math.Abs(nextLane-alignedLane(c,o.id)),Math.Abs(c.lane-alignedLane(c,o.id)))>=cfg.laneClearance)continue;
                     float physicalGap=track.racingLine!=null?TrafficClearance.StationGap(track,c.d,c.lane):cfg.carGap;float room=Math.Max(0,forward-physicalGap);float allowed=(float)Math.Sqrt(vel[o.id]*vel[o.id]+2*13f*room);
-                    target=Math.Min(target,allowed);
+                    target=Math.Min(target,Math.Max(10f,allowed));
                 }
             }
-            if(restricted&&ahead>=0&&gap<25)target=Math.Min(target,Math.Max(0,vel[ahead]+(gap-7)*.28f));
+            if(restricted&&ahead>=0&&gap<25&&cars[ahead].incident==0&&vel[ahead]>4f)target=Math.Min(target,Math.Max(6f,vel[ahead]+(gap-7)*.28f));
             if(control.flag==RaceControl.SAFETY_CAR&&c.pit<2){
                 target=control.Safety.HeadwayLimit(this,c,target);
-                if(ahead>=0&&gap<60&&cars[ahead].incident==0)target=Math.Min(target,Math.Max(0,vel[ahead]+(gap-11)*.50f));
+                if(ahead>=0&&gap<60&&cars[ahead].incident==0&&vel[ahead]>4f)target=Math.Min(target,Math.Max(6f,vel[ahead]+(gap-11)*.50f));
             }
+            if(!restricted&&control.flag!=RaceControl.RED&&control.flag!=RaceControl.SAFETY_CAR&&c.pit<2&&c.finish==0&&!incidentActive&&time>4f)
+                target=Math.Max(target,Math.Min(curve,11.5f));
             if(control.flag==RaceControl.RED)target=0;
             c.speed=move(c.speed,target,dt*(target>c.speed?(time<6?9:(cfg!=null?cfg.acceleration:7.8f)):(cfg!=null?cfg.braking:19)));
             float deltaD=c.speed*dt;
             // Preserve longitudinal order under local yellow/VSC as well as SC.
             // A stopped incident car may be passed safely; active competitors may not.
-            if(restricted&&ahead>=0&&gap<60&&cars[ahead].incident==0){deltaD=Math.Min(deltaD,Math.Max(0,gap-6.2f+vel[ahead]*dt));c.speed=deltaD/dt;}
+            if(restricted&&ahead>=0&&gap<60&&cars[ahead].incident==0&&vel[ahead]>4f){deltaD=Math.Min(deltaD,Math.Max(0,gap-6.2f+vel[ahead]*dt));c.speed=deltaD/dt;}
             if(control.flag==RaceControl.SAFETY_CAR&&c.pit<2){
                 deltaD=control.Safety.AdvanceLimit(c,deltaD);
-                if(ahead>=0&&gap<60&&cars[ahead].incident==0)deltaD=Math.Min(deltaD,Math.Max(0,gap-7+vel[ahead]*dt));
+                if(ahead>=0&&gap<60&&cars[ahead].incident==0&&vel[ahead]>4f)deltaD=Math.Min(deltaD,Math.Max(0,gap-7+vel[ahead]*dt));
                 c.speed=deltaD/dt;
             }
             if(c.pit==2){float box=track.PitBox(roster.tuning,i/2,roster.teamCount());float rem=box-track.wrap(c.d-track.pitEntry);

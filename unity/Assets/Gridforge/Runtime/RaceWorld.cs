@@ -257,29 +257,53 @@ public sealed partial class RaceWorld : MonoBehaviour {
     void InitCars(){
         int n=race.cars.Length;cars=new Transform[n];rigs=new VehicleRig[n];lastVisualPosition=new Point3[n];lastVisualDistance=new float[n];hasVisualPosition=new bool[n];visualYaw=new float[n];visualPitch=new float[n];visualRoll=new float[n];visualHeave=new float[n];visualSlope=new float[n];visualReference=new float[n];visualRoad=new VisualRoadMotion(track);visualRack=new float[n];pitchMotion=new MotionSpring[n];rollMotion=new MotionSpring[n];heaveMotion=new MotionSpring[n];slopeMotion=new MotionSpring[n];suspensionMotion=new MotionSpring[n,4];visualSuspension=new float[n,4];
     }
-    static GameObject wecHypercarPrefab,wecGt3Prefab;
+    static readonly Dictionary<string,GameObject> customBodyPrefabs=new Dictionary<string,GameObject>();
+    static string ResolveCustomBodyKey(string tid){
+        if(string.IsNullOrEmpty(tid))return null;
+        if(tid=="team-mercedes")return "f1_w17_drive";
+        if(tid=="team-cadillac")return "f1_cadillac_drive";
+        if(tid.StartsWith("f2-"))return "f2_2024";
+        if(tid.StartsWith("wec-gt3-")){
+            if(tid.Contains("mclarren"))return "wec_720s_gt3";
+            if(tid.Contains("ferrari"))return "wec_296_gt3";
+            if(tid.Contains("porsche"))return "wec_911_gt3";
+            if(tid.Contains("bmw"))return "wec_m4_gt3";
+            return "safety_car_amg";
+        }
+        if(tid.StartsWith("wec-")){
+            if(tid.Contains("bmw")||tid.Contains("porscha")||tid.Contains("cadilac")||tid.Contains("alpyne"))return "wec_bmw_lmdh";
+            return "wec_sc63_lmdh";
+        }
+        return null;
+    }
+    static GameObject LoadCustomBody(string key){
+        if(string.IsNullOrEmpty(key))return null;
+        if(customBodyPrefabs.TryGetValue(key,out var cached)&&cached)return cached;
+        var p=Resources.Load<GameObject>("Gridforge/"+key);
+        if(p)customBodyPrefabs[key]=p;
+        return p;
+    }
     void SpawnCar(int i,GameObject prefab){
         string tid=race.roster.slotTeam(i/2).id;
         var rig=new VehicleRig(prefab,root,race.driverName(i),ChassisCatalog.ForTeam(tid));rigs[i]=rig;cars[i]=rig.root;foreach(var t in rig.root.GetComponentsInChildren<Transform>(true))t.gameObject.layer=CarLayer;
         ColorUtility.TryParseHtmlString("#"+race.roster.slotTeam(i/2).color,out var color);
-        if(tid.StartsWith("wec-")){
-            bool isGt3=tid.StartsWith("wec-gt3-");
-            if(!wecHypercarPrefab)wecHypercarPrefab=Resources.Load<GameObject>("Gridforge/wec_hypercar");
-            if(!wecGt3Prefab)wecGt3Prefab=Resources.Load<GameObject>("Gridforge/safety_car_amg");
-            var bodyPrefab=isGt3?(wecGt3Prefab?wecGt3Prefab:wecHypercarPrefab):wecHypercarPrefab;
+        string bodyKey=ResolveCustomBodyKey(tid);
+        if(!string.IsNullOrEmpty(bodyKey)){
+            var bodyPrefab=LoadCustomBody(bodyKey);
             if(bodyPrefab){
-                // Hide F1 open-wheel visuals while retaining VehicleRig suspension/ground probes & audio
+                // Hide base F1 open-wheel visuals while retaining VehicleRig suspension/ground probes & audio
                 foreach(var r0 in rig.root.GetComponentsInChildren<Renderer>(true))r0.enabled=false;
                 var body=Instantiate(bodyPrefab,rig.root);
-                body.name=isGt3?"WEC LMGT3 Body":"WEC Hypercar Body";
+                body.name="Body_"+bodyKey;
                 body.transform.localPosition=Vector3.zero;
                 body.transform.localRotation=Quaternion.identity;
                 body.transform.localScale=Vector3.one;
+                bool isAmg=bodyKey=="safety_car_amg";
                 bool hasB=false;Bounds b=default;
                 foreach(var t in body.GetComponentsInChildren<Transform>(true))t.gameObject.layer=CarLayer;
                 foreach(var r0 in body.GetComponentsInChildren<Renderer>(true)){
                     string rn=(r0.gameObject.name??"").ToLowerInvariant();
-                    if(isGt3&&(rn.Contains("beacon")||rn.Contains("lightbar")||rn.Contains("roof_light")||rn.Contains("siren"))){
+                    if(isAmg&&(rn.Contains("beacon")||rn.Contains("lightbar")||rn.Contains("roof_light")||rn.Contains("siren"))){
                         r0.gameObject.SetActive(false);continue;
                     }
                     r0.receiveShadows=false;
@@ -287,39 +311,46 @@ public sealed partial class RaceWorld : MonoBehaviour {
                     if(!hasB){b=r0.bounds;hasB=true;}else b.Encapsulate(r0.bounds);
                 }
                 if(hasB){
+                    float maxLen=Math.Max(b.size.x,b.size.z);
+                    float targetLen=(bodyKey.StartsWith("f1_")||bodyKey=="f2_2024")?5.25f:4.72f;
+                    if(maxLen>.05f&&(maxLen<3.6f||maxLen>5.9f)){
+                        body.transform.localScale=Vector3.one*(targetLen/maxLen);
+                        hasB=false;
+                        foreach(var r0 in body.GetComponentsInChildren<Renderer>(true)){
+                            if(!r0.gameObject.activeInHierarchy)continue;
+                            if(!hasB){b=r0.bounds;hasB=true;}else b.Encapsulate(r0.bounds);
+                        }
+                    }
                     var centerLocal=rig.root.InverseTransformPoint(b.center);
                     var minLocal=rig.root.InverseTransformPoint(b.min);
                     body.transform.localPosition=new Vector3(-centerLocal.x,rig.groundBind-minLocal.y,-centerLocal.z);
                 }
-                var mpb=new MaterialPropertyBlock();
-                Color sec=new Color(.08f,.10f,.14f,1f),acc=Color.Lerp(color,Color.white,.30f);
-                foreach(var r0 in body.GetComponentsInChildren<Renderer>(true)){
-                    var mats=r0.sharedMaterials;
-                    if(mats==null)continue;
-                    for(int mIdx=0;mIdx<mats.Length;mIdx++){
-                        var m=mats[mIdx];if(!m)continue;
-                        string mn=(m.name??"").ToLowerInvariant();
-                        Color? tint=null;
-                        if(mn.Contains("paint_primary")||mn.Contains("_ext")||mn.Contains("body"))tint=color;
-                        else if(mn.Contains("paint_secondary"))tint=sec;
-                        else if(mn.Contains("paint_accent"))tint=acc;
-                        else if(mn.Contains("wheel_metal"))tint=Color.Lerp(new Color(.82f,.84f,.88f,1f),acc,.22f);
-                        if(!tint.HasValue)continue;
-                        r0.GetPropertyBlock(mpb,mIdx);
-                        mpb.SetColor("_Color",tint.Value);
-                        mpb.SetColor("_BaseColor",tint.Value);
-                        r0.SetPropertyBlock(mpb,mIdx);
+                // Only tint procedural/AMG models; preserve authentic PBR liveries on Drive models
+                if(bodyKey=="wec_hypercar"||isAmg){
+                    var mpb=new MaterialPropertyBlock();
+                    Color sec=new Color(.08f,.10f,.14f,1f),acc=Color.Lerp(color,Color.white,.30f);
+                    foreach(var r0 in body.GetComponentsInChildren<Renderer>(true)){
+                        var mats=r0.sharedMaterials;if(mats==null)continue;
+                        for(int mIdx=0;mIdx<mats.Length;mIdx++){
+                            var m=mats[mIdx];if(!m)continue;
+                            string mn=(m.name??"").ToLowerInvariant();
+                            Color? tint=null;
+                            if(mn.Contains("paint_primary")||mn.Contains("_ext")||mn.Contains("body"))tint=color;
+                            else if(mn.Contains("paint_secondary"))tint=sec;
+                            else if(mn.Contains("paint_accent"))tint=acc;
+                            else if(mn.Contains("wheel_metal"))tint=Color.Lerp(new Color(.82f,.84f,.88f,1f),acc,.22f);
+                            if(!tint.HasValue)continue;
+                            r0.GetPropertyBlock(mpb,mIdx);
+                            mpb.SetColor("_Color",tint.Value);
+                            mpb.SetColor("_BaseColor",tint.Value);
+                            r0.SetPropertyBlock(mpb,mIdx);
+                        }
                     }
                 }
                 return;
             }
         }
-        if(tid.StartsWith("f2-")||tid.StartsWith("f3-")){
-            rig.PaintCustom(color,new Color(.09f,.11f,.15f,1f),Color.Lerp(color,Color.white,.32f),race.roster.slotDriver(i).number,tid);
-            rig.root.localScale=tid.StartsWith("f3-")?new Vector3(.88f,.93f,.86f):new Vector3(.93f,.96f,.91f);
-        }else{
-            rig.Paint(color,tid,race.roster.slotDriver(i).number);
-        }
+        rig.Paint(color,tid,race.roster.slotDriver(i).number);
         rig.SetCompound(race.cars[i].tyre);
         foreach(var renderer in rig.root.GetComponentsInChildren<Renderer>(true))renderer.receiveShadows=false;
     }

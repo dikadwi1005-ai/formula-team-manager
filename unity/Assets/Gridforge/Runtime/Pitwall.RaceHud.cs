@@ -39,6 +39,7 @@ public sealed partial class Pitwall {
     readonly List<GameObject> optionalHudControls=new List<GameObject>();
     bool mapVisible=true;
     SessionTrackGraphic raceMap;RaceWorld hudWorld;CommentaryDirector commentary;CommentarySpeech commentarySpeech;GameObject commentaryRoot;Text commentaryText;float commentaryUntil;
+    GameObject replayRoot;Text replayTitle,replayDetail;float replayUntil;int replayPrevCar=-1,replayPrevCam=-1;bool replayActive;
     static readonly string[] compactCameraNames={"TV","CHASE","ONBOARD","HELI","REAR WING","ORBIT","REAR VIEW","FRONT","LEFT NOSE","RIGHT NOSE","HELMET CAM"};
     static readonly Color HudShell=new Color(.094f,.114f,.161f,.92f);
     static readonly Color HudCardBg=new Color(.096f,.116f,.166f,.94f);
@@ -73,6 +74,7 @@ public sealed partial class Pitwall {
         raceTowerRoot=sessionTowerRoot=null;sessionText=weatherText=profileText=null;
         managementPanels=new GameObject[2];managementTabs=new Button[2];
         compactSpeedText=compactCameraText=compactHudText=null;commentaryRoot=null;commentaryText=null;commentary=null;commentaryUntil=0;
+        replayRoot=null;replayTitle=replayDetail=null;replayUntil=0;replayPrevCar=-1;replayPrevCam=-1;replayActive=false;
         radioRoot=fastestRoot=null;radioText=radioHeader=fastestName=fastestTime=null;
         lastRadioVersion=-1;lastControlEvent=null;lastFastest=-1;lastFastestTime=float.PositiveInfinity;radioUntil=fastestUntil=0;lastHudRadio="";
     }
@@ -918,20 +920,65 @@ public sealed partial class Pitwall {
     }
     void BuildCommentary(){
         commentary=new CommentaryDirector();commentarySpeech=screen.gameObject.AddComponent<CommentarySpeech>();
-        var panel=HudEdgeRect("BroadcastCommentary",.5f,0f,0f,82f,520,78);
+        var panel=HudEdgeRect("BroadcastCommentary",.5f,0f,0f,82f,540,80);
         commentaryRoot=panel.gameObject;
-        ChildBox(panel,520,78,0,0,520,78,HudBorder,true,false);
-        ChildBox(panel,520,78,1.5f,1.5f,517,75,HudShell,true,false);
-        ChildBox(panel,520,78,4,2,512,3,F1Red,false,false);
-        ChildText(panel,520,78,"BROADCAST COMMENTARY",16,8,488,22,14,F1Cyan,TextAnchor.MiddleLeft,true);
-        commentaryText=ChildText(panel,520,78,"",16,30,488,42,17,White,TextAnchor.MiddleLeft,false);
+        ChildBox(panel,540,80,0,0,540,80,HudBorder,true,false);
+        ChildBox(panel,540,80,1.5f,1.5f,537,77,HudShell,true,false);
+        ChildBox(panel,540,80,4,2,532,3,F1Red,false,false);
+        ChildText(panel,540,80,"LIVE COMMENTARY",16,8,508,22,14,F1Cyan,TextAnchor.MiddleLeft,true);
+        commentaryText=ChildText(panel,540,80,"",16,30,508,44,17,White,TextAnchor.MiddleLeft,false);
         commentaryText.horizontalOverflow=HorizontalWrapMode.Wrap;
         commentaryRoot.SetActive(false);
+        BuildIncidentReplay();
+    }
+    void BuildIncidentReplay(){
+        var p=HudEdgeRect("IncidentReplayBanner",.5f,1f,0f,-114f,560,68);
+        replayRoot=p.gameObject;
+        ChildBox(p,560,68,0,0,560,68,F1Red,true,false);
+        ChildBox(p,560,68,2,2,556,64,new Color(.11f,.04f,.06f,.96f),true,false);
+        ChildBox(p,560,68,6,8,6,52,F1Red,false,false);
+        replayTitle=ChildText(p,560,68,"● INCIDENT REPLAY",22,6,410,26,15,F1Red,TextAnchor.MiddleLeft,true);
+        replayDetail=ChildText(p,560,68,"",22,32,410,30,18,White,TextAnchor.MiddleLeft,true);
+        var skipRt=Block(p,442,14,104,40,new Color(.24f,.08f,.11f,.96f));
+        var skipIm=skipRt.GetComponent<Image>();SkinRound(skipIm);
+        skipRt.gameObject.AddComponent<Button>().onClick.AddListener(EndIncidentReplay);
+        ChildText(skipRt,104,40,"SKIP ✕",0,0,104,40,14,White,TextAnchor.MiddleCenter,true);
+        replayRoot.SetActive(false);
+    }
+    void TriggerIncidentReplay(int carId,string kind,string detail){
+        if(!hudWorld||race==null||!replayRoot)return;
+        if(carId<0||carId>=race.cars.Length)carId=race.order.Length>0?race.order[0]:0;
+        if(!replayActive){
+            replayPrevCar=hudWorld.FocusCar;
+            replayPrevCam=hudWorld.CameraMode;
+        }
+        replayActive=true;
+        replayUntil=Time.unscaledTime+4.8f;
+        hudWorld.Focus(carId);
+        hudWorld.SelectCamera(0); // Broadcast trackside TV camera for dramatic incident angle
+        replayTitle.text="● INCIDENT REPLAY  ·  "+kind;
+        replayDetail.text=detail;
+        replayRoot.SetActive(overlayVisible);
+    }
+    void EndIncidentReplay(){
+        if(!replayActive)return;
+        replayActive=false;
+        replayUntil=0;
+        if(replayRoot)replayRoot.SetActive(false);
+        if(hudWorld&&replayPrevCar>=0){
+            hudWorld.Focus(replayPrevCar);
+            if(replayPrevCam>=0)hudWorld.SelectCamera(replayPrevCam);
+        }
+    }
+    void TickIncidentReplay(){
+        if(!replayActive)return;
+        if(Time.unscaledTime>=replayUntil||race==null||race.complete){EndIncidentReplay();return;}
+        if(replayRoot)replayRoot.SetActive(overlayVisible);
     }
     void TickCommentary(){
         if(commentary==null||!commentaryRoot||race==null)return;
         string line=commentary.Observe(race);
-        if(line!=null){if(commentarySpeech)commentarySpeech.Speak(line);commentaryText.text=line;commentaryUntil=Time.unscaledTime+5.5f;}
+        if(line!=null){if(commentarySpeech)commentarySpeech.Speak(line);commentaryText.text=line;commentaryUntil=Time.unscaledTime+5.8f;}
         commentaryRoot.SetActive(overlayVisible&&Time.unscaledTime<commentaryUntil);
     }
     void BuildFastest(){
@@ -954,21 +1001,30 @@ public sealed partial class Pitwall {
         if(events.Count>0){
             int start=lastControlEvent==null?events.Count-1:events.IndexOf(lastControlEvent)+1;
             RaceControl.Event notice=null;bool controlNotice=false;
+            RaceControl.Event incidentReplay=null;
             for(int i=start;i<events.Count;i++){
                 var e=events[i];
                 bool control=e.type=="YELLOW"||e.type=="VSC"||e.type=="GREEN"||e.type=="WEATHER"||e.type.StartsWith("SC")||e.type=="RED FLAG"||e.type=="SUSPENDED"||e.type=="RESTART";
                 if(control){notice=e;controlNotice=true;}
                 else if(!controlNotice&&e.type=="PIT STOP"&&e.car>=0&&race.isPlayer(e.car))notice=e;
+                if(race.time>4f&&(e.type=="BARRIER"||e.type=="CHAIN CONTACT"||e.type=="SPIN"||e.type=="LOCKUP"||e.type=="DNF"||e.type=="SC"))
+                    incidentReplay=e;
             }
             lastControlEvent=events[events.Count-1];
             if(notice!=null)CompactRadio(notice.text,controlNotice?"RACE CONTROL":"PIT WALL",true);
+            if(incidentReplay!=null){
+                int cid=incidentReplay.car>=0?incidentReplay.car:(race.order.Length>0?race.order[0]:0);
+                string drv=cid>=0&&cid<race.cars.Length?race.driverName(cid).ToUpperInvariant():"TRACK INCIDENT";
+                TriggerIncidentReplay(cid,incidentReplay.type,drv+"  ·  "+incidentReplay.text);
+            }
         }
         int id=BroadcastHudLayout.FastestDriver(race);
         if(id>=0){
             float best=race.cars[id].best;
             if(id!=lastFastest||best<lastFastestTime-.0001f){lastFastest=id;lastFastestTime=best;fastestName.text="FASTEST LAP  ·  "+TimingDisplay.Code(race.driverName(id));fastestTime.text=FormatLap(best);fastestUntil=Time.unscaledTime+5.5f;}
         }
-        if(fastestRoot)fastestRoot.SetActive(overlayVisible&&Time.unscaledTime<fastestUntil);
+        if(fastestRoot)fastestRoot.SetActive(overlayVisible&&!replayActive&&Time.unscaledTime<fastestUntil);
+        TickIncidentReplay();
         TickCommentary();
         if(radioRoot)radioRoot.SetActive(overlayVisible&&Time.unscaledTime<radioUntil);
     }

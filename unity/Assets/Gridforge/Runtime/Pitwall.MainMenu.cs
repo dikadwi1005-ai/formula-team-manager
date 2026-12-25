@@ -175,14 +175,14 @@ public sealed partial class Pitwall {
         MenuLine(x0+4,278,8,124,F1Amber);
         MenuText(screen,"MULTI-CLASS ENDURANCE  ·  14 HYPERCAR + 8 LMGT3",x0+26,284,railW-40,22,13,F1Amber,TextAnchor.MiddleLeft,true);
         MenuText(screen,"WEC ENDURANCE",x0+26,310,railW-40,38,26,White,TextAnchor.MiddleLeft,true);
-        MenuText(screen,"Closed-cockpit LMH/LMDh prototypes & AMG GT3 cars live on track",x0+26,352,railW-40,42,15,F1Sub,TextAnchor.UpperLeft,false);
+        MenuText(screen,"SC63 & BMW LMDh Hypercars + M4, 296, 720S & 911 GT3 live on track",x0+26,352,railW-40,42,15,F1Sub,TextAnchor.UpperLeft,false);
 
-        // 3. F2 / F3 JUNIOR ACADEMY (Spec Junior Cars + Sprint & Feature + Promotion)
+        // 3. FORMULA 2 ACADEMY (Real 2024 F2 Spec Cars + Sprint & Feature + Promotion)
         F1DarkCard(x0,420,railW,132,false,new Color(.07f,.11f,.16f,.95f),()=>{seriesReturn=MainMenu;OpenAcademyHub();});
         MenuLine(x0+4,424,8,124,F1RibbonCyan);
         MenuText(screen,"FEEDER SERIES  ·  DRIVER DIDIKAN & PROMOTION",x0+26,430,railW-40,22,13,F1RibbonCyan,TextAnchor.MiddleLeft,true);
-        MenuText(screen,"F2 / F3 ACADEMY",x0+26,456,railW-40,38,26,White,TextAnchor.MiddleLeft,true);
-        MenuText(screen,"Race spec F2/F3 grids, run reverse-grid Sprints & promote juniors to F1",x0+26,498,railW-40,42,15,F1Sub,TextAnchor.UpperLeft,false);
+        MenuText(screen,"FORMULA 2",x0+26,456,railW-40,38,26,White,TextAnchor.MiddleLeft,true);
+        MenuText(screen,"Race 2024 Formula 2 grid, reverse-grid Sprints & promote juniors to F1",x0+26,498,railW-40,42,15,F1Sub,TextAnchor.UpperLeft,false);
 
         // 4. QUICK GRAND PRIX (2-step Team -> Circuit)
         F1DarkCard(x0,566,railW,132,false,new Color(.12f,.08f,.14f,.95f),()=>{chooseTeamIndex=team;venueReturn=MainMenu;CareerPicker(false,true);});
