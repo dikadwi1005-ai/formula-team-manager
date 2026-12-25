@@ -102,7 +102,7 @@ public sealed partial class Pitwall {
     //  1:1 F1 MANAGER 24 MAIN MENU (Exact Batch 1 image.png Layout & Aesthetic)
     // ════════════════════════════════════════════════════════════════════════════════
     void MainMenu(){bootSplashActive=false;checkpointEnabled=false;onlineScreenOpen=false;RestoreOfflineRosterIfNeeded();
-        CloseMainMenu();EndGaragePreview();EndStudioShowcase();DestroySessionWorld();themedPage=true;EnsureTheme();
+        CloseMainMenu();EndGaragePreview();EndStudioShowcase();DestroySessionWorld();themedPage=true;EnsureTheme();EnsureMenuMusic();
         if(screen){screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
         if(fullBackdrop)fullBackdrop.SetActive(true);
         screen=Rect(safe,"Gridforge Title",0,0,W,H);

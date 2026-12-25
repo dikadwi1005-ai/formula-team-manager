@@ -72,6 +72,10 @@ public static class UnityBuild {
         }
         foreach(string n in new[]{"grandstand.ogg","tyre_lock.ogg","wheelgun.ogg"})
             File.Copy(Path.Combine(source,"audio",n),Path.Combine(audioRoot,n),true);
+        foreach(string bgm in new[]{"menu_bgm.ogg","menu_bgm.mp3","menu_bgm.wav"}){
+            string bgmSrc=Path.Combine(source,"audio",bgm);
+            if(File.Exists(bgmSrc))File.Copy(bgmSrc,Path.Combine(audioRoot,bgm),true);
+        }
         File.AppendAllText(ResourceRoot+"/credits.txt","\n"+File.ReadAllText(Path.Combine(source,"audio","ATTRIBUTION.txt")));
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         foreach(string n in new[]{"grandstand","tyre_lock","wheelgun"}){
@@ -141,12 +145,12 @@ public static class UnityBuild {
         go.AddComponent<Gridforge.UnityApp.Pitwall>();
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
-        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.56";
+        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.57";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.gridforge.pitwall.unity");
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;PlayerSettings.allowedAutorotateToLandscapeLeft=true;PlayerSettings.allowedAutorotateToLandscapeRight=true;PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64|AndroidArchitecture.ARMv7;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel24;PlayerSettings.Android.bundleVersionCode=116;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
+        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64|AndroidArchitecture.ARMv7;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel24;PlayerSettings.Android.bundleVersionCode=117;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3,GraphicsDeviceType.Vulkan});
         PlayerSettings.SplashScreen.show=false;
         PlayerSettings.SplashScreen.showUnityLogo=false;

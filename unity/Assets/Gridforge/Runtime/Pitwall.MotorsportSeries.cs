@@ -207,23 +207,19 @@ public sealed partial class Pitwall {
         Color tc=TeamTint(sel.colorHex);
 
         MountLiveStudio(
-            StudioMode.CreatePrincipal,"team-mclaren",tc,new Color(.08f,.10f,.14f,1f),Color.Lerp(tc,White,.28f),
-            sel.seed,sel.number,false,0,0,true,false,false);
+            StudioMode.ChooseTeam,"team-mclaren",tc,new Color(.08f,.10f,.14f,1f),Color.Lerp(tc,White,.28f),
+            sel.number,sel.seed,true,0,0,true,false,false);
 
-        F1LightHeader("F2 / F3 ACADEMY","SPRINT (REVERSE GRID) & FEATURE  ·  DRIVER DIDIKAN",seriesReturn??(Action)MainMenu,false);
-        F1ActionRibbon("Sim F2/F3 Feature","25-18-15-12-10-8-6-4-2-1 PTS",()=>{
-            var rng=new System.Random(Environment.TickCount);
-            foreach(var p in academyPool){
-                int gain=rng.Next(4,26)+(p.ovr-68)/2;
-                p.pts+=Math.Max(2,gain);
-                if(p.signed&&p.ovr<p.pot&&rng.Next(0,100)<45)p.ovr++;
-            }
-            SaveAcademyPool();
-            OpenAcademyHub();
-        },false,false);
+        F1LightHeader("F2 / F3 ACADEMY","3D JUNIOR CAR  ·  SPRINT (REVERSE GRID) & FEATURE",seriesReturn??(Action)MainMenu,false);
+        F1ActionRibbon("Race "+sel.series+" Weekend",sel.teamName+" · #"+sel.number,()=>{
+            // Launch a playable F2/F3 Sprint/Feature race on track!
+            lapMode=0;
+            careerRace=false;
+            StartRace();
+        },true,false);
 
-        // F2/F3 Reverse-Grid Sprint Race Button in top bar
-        var f2SpBtn=Block(screen,898,18,236,46,new Color(.94f,.60f,.06f,.96f));SkinRound(f2SpBtn.GetComponent<Image>());
+        // F2/F3 Reverse-Grid Sprint & Feature Sim Buttons in top bar
+        var f2SpBtn=Block(screen,748,18,186,46,new Color(.94f,.60f,.06f,.96f));SkinRound(f2SpBtn.GetComponent<Image>());
         f2SpBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
             var rng=new System.Random(Environment.TickCount^0x5A3F);
             int[] f2SprintPts={10,8,6,5,4,3,2,1};
@@ -235,7 +231,20 @@ public sealed partial class Pitwall {
             SaveAcademyPool();
             OpenAcademyHub();
         });
-        ChildText(f2SpBtn,236,46,"⚡ SIM F2/F3 SPRINT",0,0,236,46,16,F1ActiveInk,TextAnchor.MiddleCenter,true);
+        ChildText(f2SpBtn,186,46,"⚡ SIM SPRINT",0,0,186,46,15,F1ActiveInk,TextAnchor.MiddleCenter,true);
+
+        var f2FtBtn=Block(screen,944,18,186,46,F1CardDark);SkinRound(f2FtBtn.GetComponent<Image>());
+        f2FtBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
+            var rng=new System.Random(Environment.TickCount);
+            foreach(var p in academyPool){
+                int gain=rng.Next(4,26)+(p.ovr-68)/2;
+                p.pts+=Math.Max(2,gain);
+                if(p.signed&&p.ovr<p.pot&&rng.Next(0,100)<45)p.ovr++;
+            }
+            SaveAcademyPool();
+            OpenAcademyHub();
+        });
+        ChildText(f2FtBtn,186,46,"SIM FEATURE",0,0,186,46,15,F1RibbonCyan,TextAnchor.MiddleCenter,true);
 
         // Sub-Tabs: FORMULA 2 / FORMULA 3 / MY ACADEMY
         string[] tabs={"FORMULA 2","FORMULA 3","MY ACADEMY ("+academyPool.Count(p=>p.signed)+")"};

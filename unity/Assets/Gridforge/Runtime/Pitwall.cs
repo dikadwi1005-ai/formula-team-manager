@@ -352,6 +352,7 @@ public sealed partial class Pitwall : MonoBehaviour {
         if(failure!=null){RaceStartFailed(pendingWorld,failure,loading?loading.text:"Loading race scene");yield break;}
         try{
             // Commit the pending race only after assets, grid and camera are ready.
+            StopMenuMusic();
             race=pendingRace;world=pendingWorld;accum=0;hudTime=0;speed=1;recorded=false;page=0;
             formation=new FormationLap(race);lightTime=-1;RaceOpeningPage();cam.enabled=true;startingRace=false;
             Debug.Log("Gridforge race ready: "+track.key+" / "+world.SpawnedCars+" cars");

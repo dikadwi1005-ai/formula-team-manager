@@ -11,6 +11,27 @@ public sealed partial class Pitwall {
     Texture2D f1LightGridTex,f1CyanGridTex,f1MenuSplitTex,f1DarkGridTex,f1DonutTex;
     GaragePreview garagePreview;
     StudioShowcase studioShowcase;
+    AudioSource menuBgmSource;
+    AudioClip menuBgmClip;
+    void EnsureMenuMusic(){
+        if(!menuBgmClip)menuBgmClip=Resources.Load<AudioClip>("Gridforge/Audio/menu_bgm");
+        if(!menuBgmClip)return;
+        if(!menuBgmSource){
+            var go=new GameObject("Gridforge Menu BGM");
+            go.transform.SetParent(transform,false);
+            menuBgmSource=go.AddComponent<AudioSource>();
+            menuBgmSource.clip=menuBgmClip;
+            menuBgmSource.loop=true;
+            menuBgmSource.playOnAwake=false;
+            menuBgmSource.spatialBlend=0f;
+            menuBgmSource.volume=.52f;
+        }
+        menuBgmSource.mute=PlayerPrefs.GetInt("sound",1)==0;
+        if(!menuBgmSource.isPlaying)menuBgmSource.Play();
+    }
+    void StopMenuMusic(){
+        if(menuBgmSource&&menuBgmSource.isPlaying)menuBgmSource.Stop();
+    }
 
     // ── AUTHENTIC F1 MANAGER 24 DESIGN TOKENS (Matched 1:1 to 70 reference screenshots) ──
     static readonly Color F1LightBg=new Color(.84f,.86f,.89f,1f);

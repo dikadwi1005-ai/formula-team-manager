@@ -31,8 +31,10 @@ public sealed class StudioShowcase : MonoBehaviour {
 
     VehicleRig carRig;
     string currentModelKey = "";
+    readonly Dictionary<string, VehicleRig> rigCache = new Dictionary<string, VehicleRig>();
     GameObject customCarObj;
     string currentOverrideKey = "";
+    readonly Dictionary<string, GameObject> overrideCache = new Dictionary<string, GameObject>();
     ShowroomDriverRig driverA, driverB, portraitRig;
     Camera portraitCam;
     RenderTexture portraitRt;
@@ -47,7 +49,7 @@ public sealed class StudioShowcase : MonoBehaviour {
     Color primaryCol = new Color(.92f, .47f, .05f, 1f);
     Color secondaryCol = new Color(.10f, .12f, .16f, 1f);
     Color accentCol = new Color(.95f, .96f, .98f, 1f);
-    bool built;
+    bool built, hasRenderedOnce, dirtyRender;
 
     static void DisposeObj(UnityEngine.Object o) {
         if (!o) return;
@@ -287,33 +289,46 @@ public sealed class StudioShowcase : MonoBehaviour {
         accentCol = accent;
         if (modeChanged) { userYaw = 0f; targetYaw = 0f; }
 
-        // 1. Load or Reuse either a Custom WEC/GT3 Vehicle Override or the Team's Real 3D F1 Chassis
+        // 1. Load or Reuse Cached Custom WEC/GT3 Vehicle Override or Team's Real 3D F1 Chassis (zero destroy/reload hitch!)
         bool useOverride = !string.IsNullOrEmpty(vehicleOverride);
         if (useOverride) {
             if (carRig != null) carRig.root.gameObject.SetActive(false);
             if (!customCarObj || currentOverrideKey != vehicleOverride) {
-                if (customCarObj) DisposeObj(customCarObj);
-                customCarObj = null;
+                if (customCarObj) customCarObj.SetActive(false);
                 currentOverrideKey = vehicleOverride;
-                var prefab = Resources.Load<GameObject>("Gridforge/" + vehicleOverride);
-                if (prefab) {
-                    customCarObj = Instantiate(prefab, turntableRoot);
-                    customCarObj.name = "Showcase Override " + vehicleOverride;
-                    customCarObj.transform.localPosition = Vector3.zero;
-                    customCarObj.transform.localRotation = Quaternion.identity;
-                    customCarObj.transform.localScale = Vector3.one;
-                    bool hasB = false; Bounds b = default;
-                    foreach (var r in customCarObj.GetComponentsInChildren<Renderer>(true)) {
-                        r.shadowCastingMode = ShadowCastingMode.Off;
-                        r.receiveShadows = false;
-                        if (!hasB) { b = r.bounds; hasB = true; } else b.Encapsulate(r.bounds);
+                if (!overrideCache.TryGetValue(vehicleOverride, out customCarObj) || !customCarObj) {
+                    var prefab = Resources.Load<GameObject>("Gridforge/" + vehicleOverride);
+                    if (prefab) {
+                        customCarObj = Instantiate(prefab, turntableRoot);
+                        customCarObj.name = "Showcase Override " + vehicleOverride;
+                        customCarObj.transform.localPosition = Vector3.zero;
+                        customCarObj.transform.localRotation = Quaternion.identity;
+                        customCarObj.transform.localScale = Vector3.one;
+                        bool hasB = false; Bounds b = default;
+                        foreach (var r in customCarObj.GetComponentsInChildren<Renderer>(true)) {
+                            r.shadowCastingMode = ShadowCastingMode.Off;
+                            r.receiveShadows = false;
+                            // Hide safety-car roof lightbar when displaying AMG GT R as a WEC LMGT3 race car
+                            string rn = (r.gameObject.name ?? "").ToLowerInvariant();
+                            if (vehicleOverride == "safety_car_amg" && (rn.Contains("beacon") || rn.Contains("lightbar") || rn.Contains("roof_light") || rn.Contains("siren"))) {
+                                r.gameObject.SetActive(false);
+                                continue;
+                            }
+                            if (!hasB) { b = r.bounds; hasB = true; } else b.Encapsulate(r.bounds);
+                        }
+                        if (hasB) {
+                            float maxLen = Math.Max(b.size.x, b.size.z);
+                            if (maxLen > .05f && (maxLen < 3.6f || maxLen > 5.8f)) {
+                                float s = 4.75f / maxLen;
+                                customCarObj.transform.localScale = Vector3.one * s;
+                            }
+                            var centerLocal = turntableRoot.InverseTransformPoint(b.center);
+                            var minLocal = turntableRoot.InverseTransformPoint(b.min);
+                            customCarObj.transform.localPosition = new Vector3(-centerLocal.x, -minLocal.y + .018f, -centerLocal.z);
+                        }
+                        SetLayerRecursive(customCarObj.transform);
+                        overrideCache[vehicleOverride] = customCarObj;
                     }
-                    if (hasB) {
-                        var centerLocal = turntableRoot.InverseTransformPoint(b.center);
-                        var minLocal = turntableRoot.InverseTransformPoint(b.min);
-                        customCarObj.transform.localPosition = new Vector3(-centerLocal.x, -minLocal.y + .018f, -centerLocal.z);
-                    }
-                    SetLayerRecursive(customCarObj.transform);
                 }
             }
             if (customCarObj) {
@@ -325,20 +340,24 @@ public sealed class StudioShowcase : MonoBehaviour {
             if (customCarObj) customCarObj.SetActive(false);
             string wantedModel = ChassisCatalog.ForTeam(teamId);
             if (carRig == null || currentModelKey != wantedModel) {
-                if (carRig != null) DisposeObj(carRig.root.gameObject);
-                carRig = null;
+                if (carRig != null) carRig.root.gameObject.SetActive(false);
                 currentModelKey = wantedModel;
-                var prefab = Resources.Load<GameObject>("Gridforge/" + wantedModel);
-                if (prefab) {
-                    carRig = new VehicleRig(prefab, turntableRoot, "Showcase Car " + wantedModel, wantedModel);
-                    carRig.root.localPosition = new Vector3(0f, -carRig.groundBind + .018f, 0f);
-                    carRig.SetAero(0f);
-                    for (int k = 0; k < 4; k++) carRig.SetWheelPose(k, 0f, 0f, 0f);
-                    SetLayerRecursive(carRig.root);
+                if (!rigCache.TryGetValue(wantedModel, out carRig) || carRig == null || !carRig.root) {
+                    carRig = null;
+                    var prefab = Resources.Load<GameObject>("Gridforge/" + wantedModel);
+                    if (prefab) {
+                        carRig = new VehicleRig(prefab, turntableRoot, "Showcase Car " + wantedModel, wantedModel);
+                        carRig.root.localPosition = new Vector3(0f, -carRig.groundBind + .018f, 0f);
+                        carRig.SetAero(0f);
+                        for (int k = 0; k < 4; k++) carRig.SetWheelPose(k, 0f, 0f, 0f);
+                        SetLayerRecursive(carRig.root);
+                        rigCache[wantedModel] = carRig;
+                    }
                 }
             }
 
             if (carRig != null) {
+                carRig.root.gameObject.SetActive(mode != StudioMode.CreatePrincipal);
                 if (customPaint) carRig.PaintCustom(primary, secondary, accent, Math.Max(1, driverNum1), teamId);
                 else carRig.Paint(primary, teamId, Math.Max(1, driverNum1));
                 carRig.SetCompound(Mathf.Clamp(compound, 0, 4));
@@ -346,12 +365,12 @@ public sealed class StudioShowcase : MonoBehaviour {
             }
         }
 
-        // 2. Paint Rigged 3D Showroom Drivers & Pit Props in Team Colors
+        // 2. Paint Rigged 3D Showroom Drivers & Pit Props in Team Colors (no identical mustache, helmet variety!)
         Color suitPrimary = customPaint ? secondary : Color.Lerp(primary, new Color(.12f, .14f, .18f, 1f), .18f);
         Color suitAccentA = customPaint ? primary : accent;
         Color suitAccentB = customPaint ? accent : PitVisualArt.Accent(primary, driverNum2);
-        if (driverA != null) driverA.Paint(suitPrimary, secondary, suitAccentA, driverNum1, false);
-        if (driverB != null) driverB.Paint(suitPrimary, secondary, suitAccentB, driverNum2 + 7, true);
+        if (driverA != null) { driverA.Paint(suitPrimary, secondary, suitAccentA, driverNum1, false); SetLayerRecursive(driverA.root.transform); }
+        if (driverB != null) { driverB.Paint(suitPrimary, secondary, suitAccentB, driverNum2 + 7, true); SetLayerRecursive(driverB.root.transform); }
         if (actorA != null) PitVisualArt.Paint(actorA.root, suitPrimary, suitAccentA);
         if (actorB != null) PitVisualArt.Paint(actorB.root, suitPrimary, suitAccentB);
         if (trolleyProp) PitVisualArt.Paint(trolleyProp.transform, primary, Color.white);
@@ -361,7 +380,8 @@ public sealed class StudioShowcase : MonoBehaviour {
         ApplyStudioPalette(primary, accent);
         LayoutStage();
         PoseScene(clock);
-        RenderNow();
+        dirtyRender = true;
+        if (!hasRenderedOnce) RenderNow();
     }
 
     /// <summary>Renders and caches a crisp 160x160 3D headshot portrait directly from the
@@ -373,6 +393,7 @@ public sealed class StudioShowcase : MonoBehaviour {
 
         portraitRig.root.SetActive(true);
         portraitRig.Paint(primary, secondary, accent, driverSeed, wearCap);
+        SetLayerRecursive(portraitRig.root.transform);
         portraitRig.Animate(.6f + (driverSeed % 5) * .35f, driverSeed * .7f, false);
         portraitCam.backgroundColor = Color.Lerp(primary, new Color(.08f, .10f, .15f, 1f), .68f);
 
@@ -524,10 +545,10 @@ public sealed class StudioShowcase : MonoBehaviour {
 
         a.localPosition = driverBasePosA;
         a.localRotation = Quaternion.Euler(0f, driverBaseYawA, 0f);
-        a.localScale = Vector3.one;
+        if (useCrew) a.localScale = Vector3.one;
         b.localPosition = driverBasePosB;
         b.localRotation = Quaternion.Euler(0f, driverBaseYawB, 0f);
-        b.localScale = Vector3.one;
+        if (useCrew) b.localScale = Vector3.one;
     }
 
     static void PoseHeroStanding(PitMechanicRig rig, float t, float seed, bool armsCrossed = false) {
@@ -643,6 +664,8 @@ public sealed class StudioShowcase : MonoBehaviour {
     public void RenderNow() {
         if (!studioCam || !Texture || !Texture.IsCreated()) return;
         studioCam.Render();
+        hasRenderedOnce = true;
+        dirtyRender = false;
     }
 
     public void ApplyQuality(int q) {
@@ -663,17 +686,21 @@ public sealed class StudioShowcase : MonoBehaviour {
             Texture.Create();
             studioCam.targetTexture = Texture;
             studioCam.Render();
+            hasRenderedOnce = true;
+            dirtyRender = false;
         }
     }
 
     void LateUpdate() {
         if (!built || !studioCam || !Texture || !Texture.IsCreated()) return;
         float minInterval = qualityLevel == 0 ? .055f : qualityLevel == 1 ? .033f : 0f;
-        if (minInterval > 0f && Time.unscaledTime < nextRenderTime) return;
+        if (!dirtyRender && minInterval > 0f && Time.unscaledTime < nextRenderTime) return;
         nextRenderTime = Time.unscaledTime + minInterval;
         clock += Math.Min(Time.unscaledDeltaTime, .08f);
         PoseScene(clock);
         studioCam.Render();
+        hasRenderedOnce = true;
+        dirtyRender = false;
     }
 
     void OnDestroy() {
