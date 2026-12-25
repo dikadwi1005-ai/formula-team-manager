@@ -66,23 +66,34 @@ public sealed partial class Pitwall {
             weekend.drivers[weekendSeat].compound[0],0,true,false,false);
 
         // ── TOP BAR: [←] // RACE PREPARATION + Session Stepper + Signature Action Ribbon ──
-        F1LightHeader(weekendFlow.RaceReady?"RACE PREPARATION":"WEEKEND PREP",null,()=>{if(notStarted){if(careerRace)HQ();else Venues();}else PauseQuit();},false);
+        bool isSprintWk=track!=null&&IsSprintVenue(track.key);
+        F1LightHeader(weekendFlow.RaceReady?(isSprintWk?"SPRINT WEEKEND":"RACE PREPARATION"):(isSprintWk?"SPRINT PREP":"WEEKEND PREP"),null,()=>{if(notStarted){if(careerRace)HQ();else Venues();}else PauseQuit();},false);
 
         // Compact Session Stepper in top-center (FP1 FP2 FP3 Q1 Q2 Q3 — non-overlapping!)
         for(int s=0;s<WeekendFlow.Names.Length;s++){
-            float sx=552+s*64;bool done=s<weekendFlow.Completed,curr=s==weekendFlow.Completed;
-            var pill=Block(screen,sx,18,58,46,curr?F1ActiveWhite:done?new Color(.12f,.28f,.22f,.96f):F1CardDark);
+            float sx=540+s*60;bool done=s<weekendFlow.Completed,curr=s==weekendFlow.Completed;
+            var pill=Block(screen,sx,18,54,46,curr?F1ActiveWhite:done?new Color(.12f,.28f,.22f,.96f):F1CardDark);
             SkinRound(pill.GetComponent<Image>());pill.GetComponent<Image>().raycastTarget=false;
-            ChildText(pill,58,46,WeekendFlow.Names[s],0,0,58,46,17,curr?F1ActiveInk:done?F1Green:F1Sub,TextAnchor.MiddleCenter,true);
+            ChildText(pill,54,46,WeekendFlow.Names[s],0,0,54,46,16,curr?F1ActiveInk:done?F1Green:F1Sub,TextAnchor.MiddleCenter,true);
         }
-        if(!weekendFlow.RaceReady){
-            var simBtn=Block(screen,944,18,162,46,F1CardDark);SkinRound(simBtn.GetComponent<Image>());
+        if(isSprintWk){
+            bool sprintDone=careerRace&&career!=null&&sprintAwardedRound==career.round;
+            var spBtn=Block(screen,908,18,198,46,sprintDone?new Color(.12f,.28f,.22f,.96f):new Color(.94f,.60f,.06f,.96f));
+            SkinRound(spBtn.GetComponent<Image>());
+            if(!sprintDone)spBtn.gameObject.AddComponent<Button>().onClick.AddListener(RunSprintWeekendSession);
+            ChildText(spBtn,198,46,sprintDone?"✓ SPRINT DONE":"⚡ SPRINT 100KM",0,0,198,46,16,sprintDone?F1Green:F1ActiveInk,TextAnchor.MiddleCenter,true);
+            if(!string.IsNullOrEmpty(lastSprintSummary)){
+                var sumBar=Block(screen,540,68,566,24,new Color(.10f,.12f,.18f,.92f));SkinRound(sumBar.GetComponent<Image>());sumBar.GetComponent<Image>().raycastTarget=false;
+                ChildText(sumBar,566,24,lastSprintSummary,0,0,566,24,13,F1Amber,TextAnchor.MiddleCenter,true);
+            }
+        }else if(!weekendFlow.RaceReady){
+            var simBtn=Block(screen,916,18,170,46,F1CardDark);SkinRound(simBtn.GetComponent<Image>());
             simBtn.gameObject.AddComponent<Button>().onClick.AddListener(SimulateSession);
-            ChildText(simBtn,162,46,"SIM "+WeekendFlow.Names[weekendFlow.Completed],0,0,162,46,17,F1RibbonCyan,TextAnchor.MiddleCenter,true);
+            ChildText(simBtn,170,46,"SIM "+WeekendFlow.Names[weekendFlow.Completed],0,0,170,46,17,F1RibbonCyan,TextAnchor.MiddleCenter,true);
         }
 
         // Top-Right Signature Crimson/Teal Angled Banner
-        F1ActionRibbon(weekendFlow.RaceReady?"Start Race":"Go to "+WeekendFlow.Names[weekendFlow.Completed],track.country.ToUpperInvariant()+" GRAND PRIX",()=>{
+        F1ActionRibbon(weekendFlow.RaceReady?"Start Race":"Go to "+WeekendFlow.Names[weekendFlow.Completed],track.country.ToUpperInvariant()+(isSprintWk?" SPRINT GP":" GRAND PRIX"),()=>{
             if(weekendFlow.RaceReady)Qualifying();else ShowSessionOptionsScreen();
         },weekendFlow.RaceReady,false);
 

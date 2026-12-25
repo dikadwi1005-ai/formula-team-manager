@@ -438,9 +438,10 @@ public sealed partial class Pitwall {
                 HqText(screen,isToday?"Today":dayNum.ToString("00"),cx+10,cy+8,90,26,16,isToday?White:F1Sub,TextAnchor.MiddleLeft,true);
                 if(isGp){
                     int gIdx=Mathf.Clamp(rStart+(dayNum>15?1:0),0,calendar.venues.Length-1);
-                    HqLine(cx+10,cy+44,6,40,F1Red);
+                    bool isSp=IsSprintVenue(calendar.venues[gIdx].key);
+                    HqLine(cx+10,cy+44,6,40,isSp?F1Amber:F1Red);
                     HqText(screen,calendar.venues[gIdx].country.ToUpperInvariant(),cx+22,cy+44,cw-34,22,16,White,TextAnchor.MiddleLeft,true);
-                    HqText(screen,"R"+(gIdx+1).ToString("00")+" GP",cx+22,cy+66,cw-34,20,15,F1Teal,TextAnchor.MiddleLeft,true);
+                    HqText(screen,"R"+(gIdx+1).ToString("00")+(isSp?" SPRINT":" GP"),cx+22,cy+66,cw-34,20,15,isSp?F1Amber:F1Teal,TextAnchor.MiddleLeft,true);
                 }else if(isEvent){
                     HqIcon(screen,"wrench",cx+12,cy+52,24,24,F1Purple);
                     HqIcon(screen,"chart",cx+44,cy+52,24,24,F1Teal);
@@ -451,10 +452,11 @@ public sealed partial class Pitwall {
         // Right Details Card (x=1148..1576, y=104..440 — Exact Batch 1 image_14!)
         F1DarkCard(1148,104,428,340,false,F1CardDark);
         var ev=calendar.venues[Mathf.Clamp(career.round,0,calendar.venues.Length-1)];
-        HqText(screen,"NEXT RACE WEEKEND",1172,126,380,28,17,White,TextAnchor.MiddleLeft,true);
+        bool nextSprint=IsSprintVenue(ev.key);
+        HqText(screen,nextSprint?"NEXT RACE · SPRINT WEEKEND":"NEXT RACE WEEKEND",1172,126,380,28,17,nextSprint?F1Amber:White,TextAnchor.MiddleLeft,true);
         HqLine(1172,162,380,1,F1Divider);
         HqText(screen,ev.country.ToUpperInvariant()+" GRAND PRIX",1172,176,380,34,22,F1Teal,TextAnchor.MiddleLeft,true);
-        HqText(screen,ev.name+"\nRound "+(career.round+1)+" / "+calendar.venues.Length+"  ·  "+ev.laps+" Laps\n"+RoundDateString(career.round),1172,216,380,100,17,F1Sub,TextAnchor.UpperLeft,false);
+        HqText(screen,ev.name+"\nRound "+(career.round+1)+" / "+calendar.venues.Length+"  ·  "+ev.laps+" Laps"+(nextSprint?"\n⚡ Sprint 100 km + Feature GP":"")+"\n"+RoundDateString(career.round),1172,216,380,118,17,F1Sub,TextAnchor.UpperLeft,false);
         HqButton("GO TO RACE TARGETS  ›",1172,360,380,58,RenderHqRaceTargets,true,true,17);
     }
 
@@ -480,7 +482,7 @@ public sealed partial class Pitwall {
 
         int end=Mathf.Min(calendar.venues.Length,pageStart+8);
         for(int i=pageStart;i<end;i++){
-            int idx=i;var v=calendar.venues[i];bool act=i==hqCircuitSel;bool nextRd=i==career.round;
+            int idx=i;var v=calendar.venues[i];bool act=i==hqCircuitSel;bool nextRd=i==career.round;bool isSp=IsSprintVenue(v.key);
             float ry=170+(i-pageStart)*77f;
             var row=Block(screen,40,ry,508,70,act?F1ActiveWhite:F1CardRow);SkinRound(row.GetComponent<Image>());
             row.gameObject.AddComponent<Button>().onClick.AddListener(()=>{hqCircuitSel=idx;RenderHqCircuits();});
@@ -488,10 +490,13 @@ public sealed partial class Pitwall {
             var mc=miniRt.gameObject.AddComponent<TitleCircuitGraphic>();mc.color=act?F1ActiveInk:F1Sub;mc.raycastTarget=false;
             mc.Bind(Load<VenueData>("Tracks/"+v.key).path);
             ChildText(row.transform,508,70,v.location.ToUpperInvariant(),92,10,270,28,18,act?F1ActiveInk:White,TextAnchor.MiddleLeft,true);
-            ChildText(row.transform,508,70,v.country,92,38,240,24,17,act?new Color(.25f,.29f,.38f,1f):F1Sub,TextAnchor.MiddleLeft,false);
+            ChildText(row.transform,508,70,v.country+(isSp?"  ·  SPRINT":""),92,38,260,24,16,isSp?(act?new Color(.75f,.38f,.02f,1f):F1Amber):(act?new Color(.25f,.29f,.38f,1f):F1Sub),TextAnchor.MiddleLeft,isSp);
             if(nextRd){
                 var nr=ChildBox(row.transform,508,70,368,20,124,30,act?new Color(.82f,.85f,.90f,1f):F1CardSub,true,false);
                 ChildText(nr.transform,124,30,"NEXT ROUND",0,0,124,30,15,act?F1ActiveInk:F1Teal,TextAnchor.MiddleCenter,true);
+            }else if(isSp){
+                var sp=ChildBox(row.transform,508,70,382,20,110,30,act?new Color(.96f,.68f,.12f,.28f):new Color(.96f,.65f,.08f,.22f),true,false);
+                ChildText(sp.transform,110,30,"R"+(i+1).ToString("00")+" SPRINT",0,0,110,30,14,act?new Color(.68f,.34f,.02f,1f):F1Amber,TextAnchor.MiddleCenter,true);
             }else{
                 ChildText(row.transform,508,70,"R"+(i+1).ToString("00"),430,20,62,30,18,act?F1ActiveInk:F1Sub,TextAnchor.MiddleRight,true);
             }
@@ -507,6 +512,10 @@ public sealed partial class Pitwall {
         HqLine(594,108,978,194,new Color(.17f,.19f,.27f,.96f));
         var stPill=Block(screen,612,118,176,30,new Color(.09f,.11f,.16f,.88f));SkinRound(stPill.GetComponent<Image>());stPill.GetComponent<Image>().raycastTarget=false;
         ChildText(stPill,176,30,string.IsNullOrEmpty(ev.style)?"Power Circuit":ev.style+" Circuit",0,0,176,30,16,White,TextAnchor.MiddleCenter,true);
+        if(IsSprintVenue(ev.key)){
+            var spHero=Block(screen,798,118,194,30,new Color(.96f,.62f,.06f,.25f));SkinRound(spHero.GetComponent<Image>());spHero.GetComponent<Image>().raycastTarget=false;
+            ChildText(spHero,194,30,"⚡ SPRINT WEEKEND",0,0,194,30,15,F1Amber,TextAnchor.MiddleCenter,true);
+        }
         var heroCir=Rect(screen,"CircuitHeroMap",974,116,220,96);
         var hc=heroCir.gameObject.AddComponent<TitleCircuitGraphic>();hc.color=White;hc.raycastTarget=false;
         hc.Bind(Load<VenueData>("Tracks/"+ev.key).path);

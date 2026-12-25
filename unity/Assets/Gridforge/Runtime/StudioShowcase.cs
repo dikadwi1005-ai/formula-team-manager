@@ -31,6 +31,8 @@ public sealed class StudioShowcase : MonoBehaviour {
 
     VehicleRig carRig;
     string currentModelKey = "";
+    GameObject customCarObj;
+    string currentOverrideKey = "";
     ShowroomDriverRig driverA, driverB, portraitRig;
     Camera portraitCam;
     RenderTexture portraitRt;
@@ -273,7 +275,8 @@ public sealed class StudioShowcase : MonoBehaviour {
         int driverNum2,
         bool customPaint = false,
         int compound = 0,
-        int subView = 0) {
+        int subView = 0,
+        string vehicleOverride = null) {
         EnsureBuilt();
 
         bool modeChanged = mode != newMode || subMode != subView;
@@ -284,27 +287,63 @@ public sealed class StudioShowcase : MonoBehaviour {
         accentCol = accent;
         if (modeChanged) { userYaw = 0f; targetYaw = 0f; }
 
-        // 1. Load or Reuse the Team's Real 3D F1 Chassis
-        string wantedModel = ChassisCatalog.ForTeam(teamId);
-        if (carRig == null || currentModelKey != wantedModel) {
-            if (carRig != null) DisposeObj(carRig.root.gameObject);
-            carRig = null;
-            currentModelKey = wantedModel;
-            var prefab = Resources.Load<GameObject>("Gridforge/" + wantedModel);
-            if (prefab) {
-                carRig = new VehicleRig(prefab, turntableRoot, "Showcase Car " + wantedModel, wantedModel);
-                carRig.root.localPosition = new Vector3(0f, -carRig.groundBind + .018f, 0f);
-                carRig.SetAero(0f);
-                for (int k = 0; k < 4; k++) carRig.SetWheelPose(k, 0f, 0f, 0f);
+        // 1. Load or Reuse either a Custom WEC/GT3 Vehicle Override or the Team's Real 3D F1 Chassis
+        bool useOverride = !string.IsNullOrEmpty(vehicleOverride);
+        if (useOverride) {
+            if (carRig != null) carRig.root.gameObject.SetActive(false);
+            if (!customCarObj || currentOverrideKey != vehicleOverride) {
+                if (customCarObj) DisposeObj(customCarObj);
+                customCarObj = null;
+                currentOverrideKey = vehicleOverride;
+                var prefab = Resources.Load<GameObject>("Gridforge/" + vehicleOverride);
+                if (prefab) {
+                    customCarObj = Instantiate(prefab, turntableRoot);
+                    customCarObj.name = "Showcase Override " + vehicleOverride;
+                    customCarObj.transform.localPosition = Vector3.zero;
+                    customCarObj.transform.localRotation = Quaternion.identity;
+                    customCarObj.transform.localScale = Vector3.one;
+                    bool hasB = false; Bounds b = default;
+                    foreach (var r in customCarObj.GetComponentsInChildren<Renderer>(true)) {
+                        r.shadowCastingMode = ShadowCastingMode.Off;
+                        r.receiveShadows = false;
+                        if (!hasB) { b = r.bounds; hasB = true; } else b.Encapsulate(r.bounds);
+                    }
+                    if (hasB) {
+                        var centerLocal = turntableRoot.InverseTransformPoint(b.center);
+                        var minLocal = turntableRoot.InverseTransformPoint(b.min);
+                        customCarObj.transform.localPosition = new Vector3(-centerLocal.x, -minLocal.y + .018f, -centerLocal.z);
+                    }
+                    SetLayerRecursive(customCarObj.transform);
+                }
+            }
+            if (customCarObj) {
+                customCarObj.SetActive(mode != StudioMode.CreatePrincipal);
+                PaintCustomVehicle(customCarObj, primary, secondary, accent);
+                SetLayerRecursive(customCarObj.transform);
+            }
+        } else {
+            if (customCarObj) customCarObj.SetActive(false);
+            string wantedModel = ChassisCatalog.ForTeam(teamId);
+            if (carRig == null || currentModelKey != wantedModel) {
+                if (carRig != null) DisposeObj(carRig.root.gameObject);
+                carRig = null;
+                currentModelKey = wantedModel;
+                var prefab = Resources.Load<GameObject>("Gridforge/" + wantedModel);
+                if (prefab) {
+                    carRig = new VehicleRig(prefab, turntableRoot, "Showcase Car " + wantedModel, wantedModel);
+                    carRig.root.localPosition = new Vector3(0f, -carRig.groundBind + .018f, 0f);
+                    carRig.SetAero(0f);
+                    for (int k = 0; k < 4; k++) carRig.SetWheelPose(k, 0f, 0f, 0f);
+                    SetLayerRecursive(carRig.root);
+                }
+            }
+
+            if (carRig != null) {
+                if (customPaint) carRig.PaintCustom(primary, secondary, accent, Math.Max(1, driverNum1), teamId);
+                else carRig.Paint(primary, teamId, Math.Max(1, driverNum1));
+                carRig.SetCompound(Mathf.Clamp(compound, 0, 4));
                 SetLayerRecursive(carRig.root);
             }
-        }
-
-        if (carRig != null) {
-            if (customPaint) carRig.PaintCustom(primary, secondary, accent, Math.Max(1, driverNum1), teamId);
-            else carRig.Paint(primary, teamId, Math.Max(1, driverNum1));
-            carRig.SetCompound(Mathf.Clamp(compound, 0, 4));
-            SetLayerRecursive(carRig.root);
         }
 
         // 2. Paint Rigged 3D Showroom Drivers & Pit Props in Team Colors
@@ -398,13 +437,41 @@ public sealed class StudioShowcase : MonoBehaviour {
     Vector3 driverBasePosA, driverBasePosB;
     float driverBaseYawA, driverBaseYawB;
 
+    static void PaintCustomVehicle(GameObject go, Color primary, Color secondary, Color accent) {
+        if (!go) return;
+        var mpb = new MaterialPropertyBlock();
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true)) {
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++) {
+                var m = mats[i];
+                if (!m) continue;
+                string n = (m.name ?? "").ToLowerInvariant();
+                Color? tint = null;
+                if (n.Contains("paint_primary") || n.Contains("_ext") || n.Contains("body")) tint = primary;
+                else if (n.Contains("paint_secondary")) tint = secondary;
+                else if (n.Contains("paint_accent")) tint = accent;
+                else if (n.Contains("wheel_metal")) tint = Color.Lerp(new Color(.82f, .84f, .88f, 1f), accent, .25f);
+                if (!tint.HasValue) continue;
+                r.GetPropertyBlock(mpb, i);
+                mpb.SetColor("_Color", tint.Value);
+                mpb.SetColor("_BaseColor", tint.Value);
+                r.SetPropertyBlock(mpb, i);
+            }
+        }
+    }
+
     void LayoutStage() {
         bool showProps = mode != StudioMode.CreatePrincipal;
         if (trolleyProp) trolleyProp.SetActive(showProps);
         if (cartProp) cartProp.SetActive(showProps);
 
+        bool usingCustomCar = customCarObj && customCarObj.activeSelf;
         if (carRig != null) {
-            carRig.root.gameObject.SetActive(mode != StudioMode.CreatePrincipal);
+            carRig.root.gameObject.SetActive(!usingCustomCar && mode != StudioMode.CreatePrincipal);
+            turntableRoot.localPosition = Vector3.zero;
+        }
+        if (customCarObj) {
+            customCarObj.SetActive(usingCustomCar && mode != StudioMode.CreatePrincipal);
             turntableRoot.localPosition = Vector3.zero;
         }
 
@@ -493,7 +560,9 @@ public sealed class StudioShowcase : MonoBehaviour {
     void PoseScene(float t) {
         userYaw = Mathf.Lerp(userYaw, targetYaw, Math.Min(1f, Time.unscaledDeltaTime * 7f));
 
-        if (carRig != null && carRig.root.gameObject.activeSelf) {
+        if (customCarObj && customCarObj.activeSelf) {
+            turntableRoot.localRotation = Quaternion.Euler(0f, 22f + Mathf.Sin(t * .25f) * 6f, 0f);
+        } else if (carRig != null && carRig.root.gameObject.activeSelf) {
             float baseYaw = mode == StudioMode.CreateBranding ? 24f : mode == StudioMode.ChooseTeam ? 20f : mode == StudioMode.HqGarage ? -22f : 14f;
             turntableRoot.localRotation = Quaternion.Euler(0f, baseYaw, 0f);
 

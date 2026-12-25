@@ -93,19 +93,21 @@ public sealed partial class Pitwall {
             var cols=btn.colors;cols.highlightedColor=selected?new Color(.92f,.94f,.98f,1f):new Color(1.18f,1.22f,1.30f,1f);cols.pressedColor=new Color(.76f,.80f,.88f,1f);btn.colors=cols;
             btn.onClick.AddListener(()=>{venue=idx;RenderQuickRaceCircuitSelect();});
 
-            ChildBox(row.transform,484,48,0,6,6,36,selected?F1Red:F1CardBorder,false,false);
-            ChildText(row.transform,484,48,"R"+(i+1).ToString("00"),14,0,46,48,16,selected?F1Red:F1Sub,TextAnchor.MiddleCenter,true);
-            ChildText(row.transform,484,48,item.country.ToUpperInvariant(),64,2,254,24,17,selected?F1ActiveInk:White,TextAnchor.MiddleLeft,true);
+            bool isSp=IsSprintVenue(item.key);
+            ChildBox(row.transform,484,48,0,6,6,36,selected?F1Red:isSp?F1Amber:F1CardBorder,false,false);
+            ChildText(row.transform,484,48,"R"+(i+1).ToString("00"),14,0,46,48,16,selected?F1Red:isSp?F1Amber:F1Sub,TextAnchor.MiddleCenter,true);
+            ChildText(row.transform,484,48,item.country.ToUpperInvariant()+(isSp?"  ⚡ SPRINT":""),64,2,266,24,16,selected?F1ActiveInk:(isSp?F1Amber:White),TextAnchor.MiddleLeft,true);
             ChildText(row.transform,484,48,item.name,64,25,264,20,14,selected?new Color(.24f,.28f,.38f,1f):F1Sub,TextAnchor.MiddleLeft,false);
             ChildText(row.transform,484,48,(item.length/1000f).ToString("0.0")+" km · "+item.laps+"L",334,0,138,48,15,selected?F1ActiveInk:F1RibbonCyan,TextAnchor.MiddleRight,true);
         }
 
         // ── RIGHT PANE: CIRCUIT LAYOUT + OPTIMAL LINE + DRS + FULL TELEMETRY (x=554..1576, y=96..868) ──
         F1DarkCard(554,96,1022,772,false,F1CardDark);
-        HqLine(558,100,1014,4,F1Magenta);
+        bool evSprint=IsSprintVenue(ev.key);
+        HqLine(558,100,1014,4,evSprint?F1Amber:F1Magenta);
         HqText(screen,"//",574,114,30,36,24,F1Red,TextAnchor.MiddleLeft,true);
-        HqText(screen,ev.country.ToUpperInvariant()+" GRAND PRIX  ·  "+ev.name.ToUpperInvariant(),606,114,790,36,22,White,TextAnchor.MiddleLeft,true);
-        HqText(screen,"ROUND "+(venue+1).ToString("00"),1414,114,142,36,17,F1RibbonCyan,TextAnchor.MiddleRight,true);
+        HqText(screen,ev.country.ToUpperInvariant()+" GRAND PRIX  ·  "+ev.name.ToUpperInvariant(),606,114,760,36,22,White,TextAnchor.MiddleLeft,true);
+        HqText(screen,evSprint?"⚡ SPRINT · R"+(venue+1).ToString("00"):"ROUND "+(venue+1).ToString("00"),1368,114,188,36,16,evSprint?F1Amber:F1RibbonCyan,TextAnchor.MiddleRight,true);
         HqLine(574,158,982,1,F1Divider);
 
         // Top Circuit Quick Controls Strip (Location + Race Distance + Weather)

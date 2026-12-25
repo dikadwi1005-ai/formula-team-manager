@@ -91,4 +91,9 @@ The offline sound bank is sourced from real recorded sounds, not from F1 Manager
 - `assets/native/driver_rpm.glb`: Rigged 67-bone realistic humanoid avatar from [mrdoob/three.js `examples/models/gltf/readyplayer.me.glb`](https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/readyplayer.me.glb) (MIT License). Driven in Unity with real-time skeletal idle/hero animations, dynamic team racing-suit tinting, and matching 3D headshot portrait rendering.
 - `assets/native/driver_figure.glb`: Fallback static driver derived from **Quaternius** Universal Base Character (CC0 1.0 Public Domain, via [Amnibro/amni-companion](https://github.com/Amnibro/amni-companion/tree/main/art/ubc)).
 
+## v0.6.55 — real 3D Safety Car & closed-cockpit WEC Hypercar / LMGT3 models
+- `assets/native/safety_car_amg.glb`: *2019 Mercedes-Benz AMG GTR Safety Car* by **OUTPISTON** ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), uncompressed glTF 2.0 via [misha-met/Delta](https://github.com/misha-met/Delta/blob/main/assets/models/safety_car.glb)). Used as the live on-track FIA-style Safety Car (with flashing amber roof beacons) and repainted in team liveries for the WEC LMGT3 showroom.
+- `assets/native/wec_hypercar.glb`: Original Gridforge sculpted closed-cockpit WEC LMH/LMDh prototype geometry (5.00 m × 2.00 m × 1.16 m) with teardrop glass canopy, shark-fin engine cover, rear prototype wing, LED light bars, forged 10-spoke wheels, and dynamic team paint materials (`paint_primary`, `paint_secondary`, `paint_accent`).
+
+
 

@@ -314,10 +314,10 @@ public sealed partial class Pitwall {
     RawImage MountLiveStudio(
         StudioMode mode,string teamId,Color primary,Color secondary,Color accent,
         int num1,int num2,bool customPaint=false,int compound=0,int subView=0,
-        bool topFrostedBar=false,bool leftSilverBlend=false,bool leftDarkBlend=false){
+        bool topFrostedBar=false,bool leftSilverBlend=false,bool leftDarkBlend=false,string vehicleOverride=null){
         if(!f1LightGridSprite)EnsureTheme();
         var sc=EnsureStudioShowcase();
-        sc.Configure(mode,teamId,primary,secondary,accent,num1,num2,customPaint,compound,subView);
+        sc.Configure(mode,teamId,primary,secondary,accent,num1,num2,customPaint,compound,subView,vehicleOverride);
         RawImage pr=null;
         float fullW=W+sideExtra*2f+40f, fullH=H+40f;
         if(sc.Texture){

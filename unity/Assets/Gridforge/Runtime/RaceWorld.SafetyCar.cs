@@ -42,12 +42,37 @@ public sealed partial class RaceWorld {
     }
     void CreateSafetyVehicle(){
         var go=new GameObject("Gridforge Safety Vehicle");safetyVisual=go.transform;safetyVisual.SetParent(root,false);
+        safetyAmber=Mat("Safety car illuminated amber",new Color(1,.63f,.03f));safetyDim=Mat("Safety car dim amber",new Color(.31f,.13f,.015f));
+        safetyAmber.EnableKeyword("_EMISSION");safetyAmber.SetColor("_EmissionColor",new Color(1,.39f,.01f)*1.7f);
+        Quaternion q=Quaternion.identity;
+        var amgPrefab=Resources.Load<GameObject>("Gridforge/safety_car_amg");
+        if(amgPrefab){
+            var inst=Instantiate(amgPrefab,safetyVisual);
+            inst.name="AMG GT R Safety Car";
+            inst.transform.localPosition=Vector3.zero;
+            inst.transform.localRotation=Quaternion.identity;
+            inst.transform.localScale=Vector3.one;
+            bool hasBounds=false;Bounds b=default;
+            foreach(var t in inst.GetComponentsInChildren<Transform>(true))t.gameObject.layer=CarLayer;
+            foreach(var r in inst.GetComponentsInChildren<Renderer>(true)){
+                r.shadowCastingMode=ShadowCastingMode.On;
+                if(!hasBounds){b=r.bounds;hasBounds=true;}else b.Encapsulate(r.bounds);
+            }
+            if(hasBounds){
+                var centerLocal=safetyVisual.InverseTransformPoint(b.center);
+                var minLocal=safetyVisual.InverseTransformPoint(b.min);
+                inst.transform.localPosition=new Vector3(-centerLocal.x,-minLocal.y,-centerLocal.z);
+            }
+            for(int i=0;i<2;i++){
+                float side=i==0?-1:1;
+                safetyBeacons[i]=SafetyPart("Amber beacon "+i,PrimitiveType.Cube,new Vector3(side*.30f,1.42f,-.12f),new Vector3(.38f,.095f,.18f),safetyAmber,q).GetComponent<Renderer>();
+            }
+            return;
+        }
         var body=Mat("Safety vehicle graphite",new Color(.17f,.20f,.22f));var stripe=Mat("Safety vehicle yellow",new Color(.94f,.65f,.06f));
         var glass=Mat("Safety vehicle smoked glazing",new Color(.065f,.12f,.16f));var rubber=Mat("Safety vehicle rubber",new Color(.035f,.039f,.043f));
         var silver=Mat("Safety vehicle brushed trim",new Color(.56f,.59f,.61f));var light=Mat("Safety car light lenses",new Color(.94f,.91f,.72f));
-        var red=Mat("Safety car rear marker",new Color(.75f,.055f,.04f));safetyAmber=Mat("Safety car illuminated amber",new Color(1,.63f,.03f));safetyDim=Mat("Safety car dim amber",new Color(.31f,.13f,.015f));
-        safetyAmber.EnableKeyword("_EMISSION");safetyAmber.SetColor("_EmissionColor",new Color(1,.39f,.01f)*1.7f);
-        Quaternion q=Quaternion.identity;
+        var red=Mat("Safety car rear marker",new Color(.75f,.055f,.04f));
         SafetyHull("Sculpted safety coupe shell",SafetyCarShape.Body,body);
         SafetyHull("Raked panoramic glazing",SafetyCarShape.Cabin,glass);
         SafetyHull("Profiled metal roof",SafetyCarShape.Roof,body);
@@ -86,9 +111,10 @@ public sealed partial class RaceWorld {
         float d=Mathf.Lerp(s.PreviousDistance,s.Distance,alpha),lane=Mathf.Lerp(s.PreviousLane,s.Lane,alpha);
         var p=track.lanePoint(d,lane);safetyVisual.position=V(p)+Vector3.up*.035f;
         safetyVisual.rotation=Quaternion.Euler(0,track.yaw(d),0);
-        float wheel=Mathf.LerpAngle(s.PreviousWheel,s.Wheel,alpha);for(int i=0;i<4;i++)safetyWheels[i].localRotation=Quaternion.Euler(wheel,0,0);
+        float wheel=Mathf.LerpAngle(s.PreviousWheel,s.Wheel,alpha);for(int i=0;i<4;i++)if(safetyWheels[i])safetyWheels[i].localRotation=Quaternion.Euler(wheel,0,0);
         bool flash=Mathf.FloorToInt(race.time*5)%2==0;bool lights=s.Phase!=SafetyCarPhase.PitReturn;
-        safetyBeacons[0].sharedMaterial=lights&&flash?safetyAmber:safetyDim;safetyBeacons[1].sharedMaterial=lights&&!flash?safetyAmber:safetyDim;
+        if(safetyBeacons[0])safetyBeacons[0].sharedMaterial=lights&&flash?safetyAmber:safetyDim;
+        if(safetyBeacons[1])safetyBeacons[1].sharedMaterial=lights&&!flash?safetyAmber:safetyDim;
     }
 }
 }

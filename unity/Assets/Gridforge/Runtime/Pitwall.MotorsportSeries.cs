@@ -11,6 +11,41 @@ public sealed partial class Pitwall {
     int academyTab=0, academySelected=0; // 0=F2 Grid, 1=F3 Grid, 2=My Academy
     Action seriesReturn;
 
+    static readonly string[] SprintVenues={"shanghai","miami","red-bull-ring","cota","interlagos","lusail"};
+    static readonly int[] SprintPoints={8,7,6,5,4,3,2,1};
+    int sprintAwardedRound=-1;
+    string lastSprintSummary="";
+
+    static bool IsSprintVenue(string key){
+        if(string.IsNullOrEmpty(key))return false;
+        for(int i=0;i<SprintVenues.Length;i++)if(SprintVenues[i]==key)return true;
+        return false;
+    }
+
+    void RunSprintWeekendSession(){
+        if(roster==null||weekend==null)return;
+        int n=roster.carCount();
+        var order=new List<int>(n);
+        if(weekend.grid!=null&&weekend.grid.Length==n)order.AddRange(weekend.grid);
+        else for(int i=0;i<n;i++)order.Add(i);
+        var rng=new System.Random((track!=null?track.key.GetHashCode():17)^(career!=null?career.round*31:7));
+        // Realistic Sprint 100km race shuffle weighted by grid position + small overtake variance
+        var scored=order.Select((id,gridIdx)=>new{id,score=gridIdx+(float)(rng.NextDouble()*4.2-2.1)}).OrderBy(x=>x.score).Select(x=>x.id).ToArray();
+        int playerPts=0;
+        bool awardCareer=careerRace&&career!=null&&sprintAwardedRound!=career.round;
+        for(int pos=0;pos<Math.Min(SprintPoints.Length,scored.Length);pos++){
+            int id=scored[pos];
+            int pts=SprintPoints[pos];
+            if(awardCareer&&id>=0&&id<career.driverPoints.Length)career.driverPoints[id]+=pts;
+            if(id/2==team)playerPts+=pts;
+        }
+        if(awardCareer){sprintAwardedRound=career.round;Save();}
+        string p1=scored.Length>0?roster.slotDriver(scored[0]).name:"P1";
+        string p1Last=p1.Contains(" ")?p1.Substring(p1.LastIndexOf(' ')+1).ToUpperInvariant():p1.ToUpperInvariant();
+        lastSprintSummary="SPRINT 100KM: P1 "+p1Last+" (+8) · TEAM +"+playerPts+" PTS";
+        WeekendPage();
+    }
+
     sealed class WecEntry {
         public string teamId,name,cls,colorHex,carSpec;
         public int num1,num2,pwr,aero,reliab;
@@ -92,7 +127,8 @@ public sealed partial class Pitwall {
 
         MountLiveStudio(
             StudioMode.ChooseTeam,entry.teamId,tc,new Color(.08f,.10f,.14f,1f),Color.Lerp(tc,White,.28f),
-            entry.num1,entry.num2,false,2,0,true,false,false);
+            entry.num1,entry.num2,false,2,0,true,false,false,
+            entry.cls=="HYPERCAR"?"wec_hypercar":"safety_car_amg");
 
         F1LightHeader("WEC ENDURANCE","HYPERCAR & LMGT3  ·  ENDURANCE CHAMPIONSHIP",seriesReturn??(Action)MainMenu,false);
         F1ActionRibbon("Start Endurance",WecRounds[wecRoundIndex].label,()=>{
@@ -174,8 +210,8 @@ public sealed partial class Pitwall {
             StudioMode.CreatePrincipal,"team-mclaren",tc,new Color(.08f,.10f,.14f,1f),Color.Lerp(tc,White,.28f),
             sel.seed,sel.number,false,0,0,true,false,false);
 
-        F1LightHeader("F2 / F3 ACADEMY","JUNIOR DRIVER DEVELOPMENT  ·  DRIVER DIDIKAN",seriesReturn??(Action)MainMenu,false);
-        F1ActionRibbon("Sim F2/F3 Round","Advance Junior Standings & Growth",()=>{
+        F1LightHeader("F2 / F3 ACADEMY","SPRINT (REVERSE GRID) & FEATURE  ·  DRIVER DIDIKAN",seriesReturn??(Action)MainMenu,false);
+        F1ActionRibbon("Sim F2/F3 Feature","25-18-15-12-10-8-6-4-2-1 PTS",()=>{
             var rng=new System.Random(Environment.TickCount);
             foreach(var p in academyPool){
                 int gain=rng.Next(4,26)+(p.ovr-68)/2;
@@ -185,6 +221,21 @@ public sealed partial class Pitwall {
             SaveAcademyPool();
             OpenAcademyHub();
         },false,false);
+
+        // F2/F3 Reverse-Grid Sprint Race Button in top bar
+        var f2SpBtn=Block(screen,898,18,236,46,new Color(.94f,.60f,.06f,.96f));SkinRound(f2SpBtn.GetComponent<Image>());
+        f2SpBtn.gameObject.AddComponent<Button>().onClick.AddListener(()=>{
+            var rng=new System.Random(Environment.TickCount^0x5A3F);
+            int[] f2SprintPts={10,8,6,5,4,3,2,1};
+            foreach(string ser in new[]{"F2","F3"}){
+                var grid=academyPool.Where(p=>p.series==ser).OrderBy(p=>p.pts).ToList(); // Reverse-grid order!
+                var res=grid.Select((p,idx)=>new{p,sc=idx+(float)(rng.NextDouble()*3.5-1.75)}).OrderBy(x=>x.sc).ToList();
+                for(int k=0;k<Math.Min(f2SprintPts.Length,res.Count);k++)res[k].p.pts+=f2SprintPts[k];
+            }
+            SaveAcademyPool();
+            OpenAcademyHub();
+        });
+        ChildText(f2SpBtn,236,46,"⚡ SIM F2/F3 SPRINT",0,0,236,46,16,F1ActiveInk,TextAnchor.MiddleCenter,true);
 
         // Sub-Tabs: FORMULA 2 / FORMULA 3 / MY ACADEMY
         string[] tabs={"FORMULA 2","FORMULA 3","MY ACADEMY ("+academyPool.Count(p=>p.signed)+")"};
