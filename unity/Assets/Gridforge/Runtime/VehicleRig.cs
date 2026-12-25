@@ -19,7 +19,8 @@ public sealed class VehicleRig {
     public int MirrorCount=>mirrors.Count;
     public readonly float wheelbase,halfTrack,groundBind,bodyLength,bodyWidth,rearAxleZ;
     public VehicleRig(GameObject prefab,Transform parent,string name,string modelKey){
-        helmetModel=modelKey;profile=ArticulationProfile.ForModel(modelKey);SourcePrefab=prefab;root=new GameObject(name).transform;root.SetParent(parent,false);
+        helmetModel=modelKey;profile=ArticulationProfile.ForModel(modelKey);SourcePrefab=prefab;root=new GameObject(name).transform;
+        root.position=Vector3.zero;root.rotation=Quaternion.identity;root.localScale=Vector3.one;
         var imported=UnityEngine.Object.Instantiate(prefab,root);imported.name="Preserved source model";
         var nodes=imported.GetComponentsInChildren<Transform>(true);
         Transform fl=null,fr=null,rl=null,rr=null;
@@ -94,6 +95,7 @@ public sealed class VehicleRig {
         }
         lights=new VehicleLights(root);
         SetCompound(1);
+        if(parent)root.SetParent(parent,false);
     }
     static Transform Hinge(Transform geometry,float[] pivot,Transform parent,string name){
         Vector3 position=geometry.TransformPoint(ArticulationProfile.V(pivot));

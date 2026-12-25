@@ -338,7 +338,8 @@ public sealed partial class Pitwall {
         bool topFrostedBar=false,bool leftSilverBlend=false,bool leftDarkBlend=false,string vehicleOverride=null){
         if(!f1LightGridSprite)EnsureTheme();
         var sc=EnsureStudioShowcase();
-        sc.Configure(mode,teamId,primary,secondary,accent,num1,num2,customPaint,compound,subView,vehicleOverride);
+        try{sc.Configure(mode,teamId,primary,secondary,accent,num1,num2,customPaint,compound,subView,vehicleOverride);}
+        catch(Exception ex){Debug.LogWarning("MountLiveStudio Configure error: "+ex.Message);}
         RawImage pr=null;
         float fullW=W+sideExtra*2f+40f, fullH=H+40f;
         if(sc.Texture){

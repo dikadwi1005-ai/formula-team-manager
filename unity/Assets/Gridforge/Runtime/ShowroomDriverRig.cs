@@ -128,6 +128,13 @@ public sealed class ShowroomDriverRig {
             }
         }
         if (headwearObj) headwearObj.SetActive(!showHelmet && (s % 3 != 0));
+        foreach (var r in root.transform.GetComponentsInChildren<Renderer>(true)) {
+            if (helmetObj && r.transform.IsChildOf(helmetObj.transform)) continue;
+            string gName = (r.gameObject.name ?? "").ToLowerInvariant();
+            if (gName.Contains("wolf3d_head") || gName.Contains("eyeleft") || gName.Contains("eyeright") || gName.Contains("teeth")) {
+                r.enabled = !showHelmet;
+            }
+        }
 
         // Subtle natural per-driver height/build variation (0.97..1.04) so teammates aren't identical clones
         float heightScale = .975f + (s % 5) * .015f;

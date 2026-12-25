@@ -290,6 +290,8 @@ public sealed class StudioShowcase : MonoBehaviour {
         if (modeChanged) { userYaw = 0f; targetYaw = 0f; }
 
         // 1. Load or Reuse Cached Custom WEC/GT3 Vehicle Override or Team's Real 3D F1 Chassis (zero destroy/reload hitch!)
+        // Always reset turntableRoot rotation before measuring world-space Renderer.bounds!
+        turntableRoot.localRotation = Quaternion.identity;
         bool useOverride = !string.IsNullOrEmpty(vehicleOverride);
         if (useOverride) {
             if (carRig != null) carRig.root.gameObject.SetActive(false);
@@ -297,37 +299,40 @@ public sealed class StudioShowcase : MonoBehaviour {
                 if (customCarObj) customCarObj.SetActive(false);
                 currentOverrideKey = vehicleOverride;
                 if (!overrideCache.TryGetValue(vehicleOverride, out customCarObj) || !customCarObj) {
-                    var prefab = Resources.Load<GameObject>("Gridforge/" + vehicleOverride);
-                    if (prefab) {
-                        customCarObj = Instantiate(prefab, turntableRoot);
-                        customCarObj.name = "Showcase Override " + vehicleOverride;
-                        customCarObj.transform.localPosition = Vector3.zero;
-                        customCarObj.transform.localRotation = Quaternion.identity;
-                        customCarObj.transform.localScale = Vector3.one;
-                        bool hasB = false; Bounds b = default;
-                        foreach (var r in customCarObj.GetComponentsInChildren<Renderer>(true)) {
-                            r.shadowCastingMode = ShadowCastingMode.Off;
-                            r.receiveShadows = false;
-                            // Hide safety-car roof lightbar when displaying AMG GT R as a WEC LMGT3 race car
-                            string rn = (r.gameObject.name ?? "").ToLowerInvariant();
-                            if (vehicleOverride == "safety_car_amg" && (rn.Contains("beacon") || rn.Contains("lightbar") || rn.Contains("roof_light") || rn.Contains("siren"))) {
-                                r.gameObject.SetActive(false);
-                                continue;
+                    try {
+                        var prefab = Resources.Load<GameObject>("Gridforge/" + vehicleOverride);
+                        if (prefab) {
+                            customCarObj = Instantiate(prefab, turntableRoot);
+                            customCarObj.name = "Showcase Override " + vehicleOverride;
+                            customCarObj.transform.localPosition = Vector3.zero;
+                            customCarObj.transform.localRotation = Quaternion.identity;
+                            customCarObj.transform.localScale = Vector3.one;
+                            bool hasB = false; Bounds b = default;
+                            foreach (var r in customCarObj.GetComponentsInChildren<Renderer>(true)) {
+                                r.shadowCastingMode = ShadowCastingMode.Off;
+                                r.receiveShadows = false;
+                                string rn = (r.gameObject.name ?? "").ToLowerInvariant();
+                                if (vehicleOverride == "safety_car_amg" && (rn.Contains("beacon") || rn.Contains("lightbar") || rn.Contains("roof_light") || rn.Contains("siren"))) {
+                                    r.gameObject.SetActive(false);
+                                    continue;
+                                }
+                                if (!hasB) { b = r.bounds; hasB = true; } else b.Encapsulate(r.bounds);
                             }
-                            if (!hasB) { b = r.bounds; hasB = true; } else b.Encapsulate(r.bounds);
-                        }
-                        if (hasB) {
-                            float maxLen = Math.Max(b.size.x, b.size.z);
-                            if (maxLen > .05f && (maxLen < 3.6f || maxLen > 5.8f)) {
-                                float s = 4.75f / maxLen;
-                                customCarObj.transform.localScale = Vector3.one * s;
+                            if (hasB) {
+                                float maxLen = Math.Max(b.size.x, b.size.z);
+                                if (maxLen > .05f && (maxLen < 3.6f || maxLen > 5.8f)) {
+                                    float s = 4.75f / maxLen;
+                                    customCarObj.transform.localScale = Vector3.one * s;
+                                }
+                                var centerLocal = turntableRoot.InverseTransformPoint(b.center);
+                                var minLocal = turntableRoot.InverseTransformPoint(b.min);
+                                customCarObj.transform.localPosition = new Vector3(-centerLocal.x, -minLocal.y + .018f, -centerLocal.z);
                             }
-                            var centerLocal = turntableRoot.InverseTransformPoint(b.center);
-                            var minLocal = turntableRoot.InverseTransformPoint(b.min);
-                            customCarObj.transform.localPosition = new Vector3(-centerLocal.x, -minLocal.y + .018f, -centerLocal.z);
+                            SetLayerRecursive(customCarObj.transform);
+                            overrideCache[vehicleOverride] = customCarObj;
                         }
-                        SetLayerRecursive(customCarObj.transform);
-                        overrideCache[vehicleOverride] = customCarObj;
+                    } catch (Exception ex) {
+                        Debug.LogWarning("StudioShowcase override load failed (" + vehicleOverride + "): " + ex.Message);
                     }
                 }
             }
@@ -344,23 +349,31 @@ public sealed class StudioShowcase : MonoBehaviour {
                 currentModelKey = wantedModel;
                 if (!rigCache.TryGetValue(wantedModel, out carRig) || carRig == null || !carRig.root) {
                     carRig = null;
-                    var prefab = Resources.Load<GameObject>("Gridforge/" + wantedModel);
-                    if (prefab) {
-                        carRig = new VehicleRig(prefab, turntableRoot, "Showcase Car " + wantedModel, wantedModel);
-                        carRig.root.localPosition = new Vector3(0f, -carRig.groundBind + .018f, 0f);
-                        carRig.SetAero(0f);
-                        for (int k = 0; k < 4; k++) carRig.SetWheelPose(k, 0f, 0f, 0f);
-                        SetLayerRecursive(carRig.root);
-                        rigCache[wantedModel] = carRig;
+                    try {
+                        var prefab = Resources.Load<GameObject>("Gridforge/" + wantedModel);
+                        if (prefab) {
+                            carRig = new VehicleRig(prefab, turntableRoot, "Showcase Car " + wantedModel, wantedModel);
+                            carRig.root.localPosition = new Vector3(0f, -carRig.groundBind + .018f, 0f);
+                            carRig.SetAero(0f);
+                            for (int k = 0; k < 4; k++) carRig.SetWheelPose(k, 0f, 0f, 0f);
+                            SetLayerRecursive(carRig.root);
+                            rigCache[wantedModel] = carRig;
+                        }
+                    } catch (Exception ex) {
+                        Debug.LogWarning("StudioShowcase VehicleRig load failed (" + wantedModel + "): " + ex.Message);
                     }
                 }
             }
 
             if (carRig != null) {
                 carRig.root.gameObject.SetActive(mode != StudioMode.CreatePrincipal);
-                if (customPaint) carRig.PaintCustom(primary, secondary, accent, Math.Max(1, driverNum1), teamId);
-                else carRig.Paint(primary, teamId, Math.Max(1, driverNum1));
-                carRig.SetCompound(Mathf.Clamp(compound, 0, 4));
+                try {
+                    if (customPaint) carRig.PaintCustom(primary, secondary, accent, Math.Max(1, driverNum1), teamId);
+                    else carRig.Paint(primary, teamId, Math.Max(1, driverNum1));
+                    carRig.SetCompound(Mathf.Clamp(compound, 0, 4));
+                } catch (Exception ex) {
+                    Debug.LogWarning("StudioShowcase VehicleRig paint failed: " + ex.Message);
+                }
                 SetLayerRecursive(carRig.root);
             }
         }

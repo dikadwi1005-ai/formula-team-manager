@@ -134,12 +134,11 @@ public sealed partial class Pitwall {
         F1ActionRibbon("Start Endurance",WecRounds[wecRoundIndex].label,()=>{
             int mappedTeam=0;
             for(int i=0;i<rosterData.teams.Length;i++)if(rosterData.teams[i].id==entry.teamId){mappedTeam=i;break;}
-            team=mappedTeam;
+            ChooseTeam(mappedTeam);
             var targetKey=WecRounds[wecRoundIndex].key;
             for(int i=0;i<calendar.venues.Length;i++)if(calendar.venues[i].key==targetKey){venue=i;break;}
             lapMode=2;
-            careerRace=false;
-            StartRace();
+            Prepare(false);
         },true,false);
 
         // Left Info & Crew Panel
@@ -212,10 +211,8 @@ public sealed partial class Pitwall {
 
         F1LightHeader("F2 / F3 ACADEMY","3D JUNIOR CAR  ·  SPRINT (REVERSE GRID) & FEATURE",seriesReturn??(Action)MainMenu,false);
         F1ActionRibbon("Race "+sel.series+" Weekend",sel.teamName+" · #"+sel.number,()=>{
-            // Launch a playable F2/F3 Sprint/Feature race on track!
             lapMode=0;
-            careerRace=false;
-            StartRace();
+            Prepare(false);
         },true,false);
 
         // F2/F3 Reverse-Grid Sprint & Feature Sim Buttons in top bar
