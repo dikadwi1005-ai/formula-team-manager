@@ -1,0 +1,51 @@
+name: Publish APK to GitHub Release
+on:
+  push:
+    branches: [rracing-v031-source]
+    paths:
+      - '.github/workflows/publish-apk-release.yml'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Unity Android Migration run ID'
+        required: true
+        default: '51927682598'
+      version:
+        description: 'APK version'
+        required: true
+        default: '0.6.65'
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    name: Publish signed APK release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download existing APK artifact and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.inputs.run_id || '51927682598' }}
+          VER: ${{ github.event.inputs.version || '0.6.65' }}
+        run: |
+          set -euo pipefail
+          mkdir -p dl
+          gh run download "$RUN_ID" -R "${{ github.repository }}" -n "gridforge-unity-android-${VER}" -D dl
+          APK="$(find dl -type f -name "Gridforge-Pitwall-Unity-${VER}.apk" -print -quit)"
+          if [ -z "$APK" ]; then
+            echo "APK not found in artifact:"
+            find dl -maxdepth 4 -ls
+            exit 1
+          fi
+          ls -lh "$APK"
+          if gh release view "v${VER}" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "v${VER}" "$APK" -R "${{ github.repository }}" --clobber
+          else
+            gh release create "v${VER}" "$APK" \
+              -R "${{ github.repository }}" \
+              --target rracing-v031-source \
+              --title "Gridforge Pitwall v${VER}" \
+              --notes "Signed Android APK v${VER} (4x parallel resumable updater). Published from workflow run ${RUN_ID}." \
+              --prerelease
+          fi
