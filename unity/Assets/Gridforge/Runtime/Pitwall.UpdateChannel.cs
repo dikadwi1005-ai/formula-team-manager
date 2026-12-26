@@ -39,12 +39,12 @@ public sealed partial class Pitwall {
     void DisconnectChannel(){if(UpdaterReady())updater.CallStatic("clearToken",updateActivity);}
     void ChannelAction(){
         if(!UpdaterReady())return;
-        if(updateState=="available"){RequestAndroidNotifications();updater.CallStatic("download",updateActivity);}
+        if(updateState=="available"||updateState=="paused"||(updateState=="error"&&!string.IsNullOrEmpty(updateVersion))){RequestAndroidNotifications();updater.CallStatic("download",updateActivity);}
         else if(updateState=="ready")updater.CallStatic("install",updateActivity);
         else CheckChannel();
     }
     void PollNativeChannel(){
-        if(!UpdaterReady())return;try{var parts=updater.CallStatic<string>("getState").Split('|');if(parts.Length==4){updateState=parts[0];updateVersion=parts[1];updatePercent=parts[2];updateDescription=parts[3];}}
+        if(!UpdaterReady())return;try{var parts=updater.CallStatic<string>("getState").Split(new[]{'|'},4);if(parts.Length==4){updateState=parts[0];updateVersion=parts[1];updatePercent=parts[2];updateDescription=parts[3];}}
         catch(Exception){updateDescription="Update bridge unavailable";}
     }
 #else
@@ -104,11 +104,23 @@ public sealed partial class Pitwall {
     }
     void TickUpdateChannel(float dt){
         updatePoll+=dt;if(updatePoll<.4f)return;updatePoll=0;PollNativeChannel();
+        bool hasSaved=!string.IsNullOrEmpty(updateVersion)&&updatePercent!="0"&&!string.IsNullOrEmpty(updatePercent);
         string description=updateState=="downloading"?updateDescription+"  •  "+updatePercent+"%":updateDescription;
         if(menuUpdateStatus&&updateState=="available"&&PlayerPrefs.GetInt("autoDownloadUpdates",1)==1){ChannelAction();updateState="downloading";}
-        if(menuUpdateStatus)menuUpdateStatus.text=livePatchReady?"LIVE PATCH READY — TAP SETTINGS TO RESTART":updateState=="available"?"UPDATE "+updateVersion+" AVAILABLE":updateState=="downloading"?"DOWNLOADING "+updatePercent+"%":updateState=="ready"?"UPDATE READY — TAP SETTINGS":"";
+        if(menuUpdateStatus)menuUpdateStatus.text=livePatchReady?"LIVE PATCH READY — TAP SETTINGS TO RESTART":updateState=="available"?(hasSaved?"RESUME UPDATE "+updateVersion+" ("+updatePercent+"%)":"UPDATE "+updateVersion+" AVAILABLE"):updateState=="downloading"?"DOWNLOADING "+updatePercent+"%":updateState=="ready"?"UPDATE READY — TAP SETTINGS":(updateState=="error"&&hasSaved)?"DOWNLOAD PAUSED ("+updatePercent+"%) — TAP SETTINGS TO RESUME":"";
         if(updateStatus)updateStatus.text=description;
-        if(updateAction){ButtonText(updateAction).text=updateState=="available"?"DOWNLOAD "+updateVersion:updateState=="ready"?"INSTALL UPDATE":updateState=="downloading"?"DOWNLOADING ("+updatePercent+"%)":updateState=="checking"?"CHECKING":"CHECK FOR UPDATE";updateAction.interactable=updateState!="downloading"&&updateState!="checking"&&updateState!="installing"&&updateState!="verifying";}
+        if(updateAction){
+            string btn;
+            if(updateState=="available")btn=hasSaved?"RESUME "+updateVersion+" ("+updatePercent+"%)":"DOWNLOAD "+updateVersion;
+            else if(updateState=="paused"||(updateState=="error"&&!string.IsNullOrEmpty(updateVersion)))btn=hasSaved?"RESUME "+updateVersion+" ("+updatePercent+"%)":"RETRY "+updateVersion;
+            else if(updateState=="ready")btn="INSTALL UPDATE";
+            else if(updateState=="downloading")btn="DOWNLOADING ("+updatePercent+"%)";
+            else if(updateState=="verifying")btn="VERIFYING...";
+            else if(updateState=="checking")btn="CHECKING";
+            else btn="CHECK FOR UPDATE";
+            ButtonText(updateAction).text=btn;
+            updateAction.interactable=updateState!="downloading"&&updateState!="checking"&&updateState!="installing"&&updateState!="verifying";
+        }
     }
     void UpdateSettings(){
         ClearPauseOverlay();CloseMainMenu();EndGaragePreview();
@@ -119,7 +131,7 @@ public sealed partial class Pitwall {
 
         F1LightBackdrop(false);
         F1LightHeader("LIVE UPDATES","v"+Application.version,settingsReturn??(Action)Settings,false);
-        F1ActionRibbon("Check Update","Foreground APK Channel",ChannelAction,false,false);
+        F1ActionRibbon("Check Update","4x Parallel Resumable Channel",ChannelAction,false,false);
 
         int chIdx=SelectedUpdateChannel()=="rracing-v031-source"?1:0;
         F1SubTabBar(new[]{"STABLE / MAIN","RRACING / SOURCE"},chIdx,24,92,idx=>SelectUpdateChannel(idx==0?"main":"rracing-v031-source"));
@@ -127,11 +139,11 @@ public sealed partial class Pitwall {
         F1DarkCard(24,152,1552,636,true,F1CardDark);
         HqLine(28,156,1544,4,F1RibbonCyan);
         HqText(screen,"//",48,172,30,34,22,F1Red,TextAnchor.MiddleLeft,true);
-        HqText(screen,"IN-PLACE BACKGROUND APK UPDATES",80,172,820,34,22,White,TextAnchor.MiddleLeft,true);
-        HqText(screen,"FOREGROUND SERVICE",1220,172,328,34,15,F1RibbonCyan,TextAnchor.MiddleRight,true);
+        HqText(screen,"FAST RESUMABLE BACKGROUND APK UPDATES",80,172,960,34,22,White,TextAnchor.MiddleLeft,true);
+        HqText(screen,"4X PARALLEL • RESUME",1140,172,408,34,15,F1RibbonCyan,TextAnchor.MiddleRight,true);
         HqLine(48,214,1504,1,F1Divider);
 
-        HqText(screen,"Downloads run in an Android Foreground Service with a progress notification even if you close the game. Uses a read-only GitHub Actions token stored securely in Android Keystore.",48,232,1500,66,18,F1Sub,TextAnchor.UpperLeft,false);
+        HqText(screen,"Uses 4 parallel connections in a Foreground Service with automatic chunk persistence. If the network drops or the app closes, tap Resume to continue from your saved progress instead of restarting from 0%.",48,232,1500,66,18,F1Sub,TextAnchor.UpperLeft,false);
         updateToken=Entry("PRIVATE CHANNEL ACCESS TOKEN (OPTIONAL)","",312,48,1080);updateToken.contentType=InputField.ContentType.Password;updateToken.inputType=InputField.InputType.Password;updateToken.ForceLabelUpdate();
         HqButton("CONNECT TOKEN",1148,342,400,64,ConnectChannel,true,true,18);
 

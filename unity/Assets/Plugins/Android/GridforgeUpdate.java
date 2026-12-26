@@ -35,10 +35,17 @@ import org.json.JSONObject;
 import java.io.*;
 import java.lang.ref.WeakReference;
 import java.net.*;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.security.MessageDigest;
+import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -57,6 +64,7 @@ public final class GridforgeUpdate {
     static final int NOTIF_DOWNLOAD=4101,NOTIF_READY=4102,NOTIF_REMINDER=4201,REQ_REMINDER=7701;
     static final Pattern VERSION=Pattern.compile("^gridforge-unity-android-(\\d+)\\.(\\d+)\\.(\\d+)$");
     static final long MAX=1500L*1024*1024;
+    static final int CHUNK_SIZE=2*1024*1024,PARALLEL_STREAMS=4,MAX_CHUNK_RETRIES=6;
     static volatile String status="CHECK NOT STARTED",state="idle",version="";
     static volatile int progress=0;
     static volatile long artifact=0,artifactSize=0;
@@ -66,12 +74,16 @@ public final class GridforgeUpdate {
     static File staged;
     private GridforgeUpdate(){}
 
-    public static String getState(){return state+"|"+version+"|"+progress+"|"+status;}
+    public static String getState(){
+        String s=status!=null?status.replace('|','/'):"";
+        return state+"|"+version+"|"+progress+"|"+s;
+    }
     public static String getChannel(Activity a){return a.getSharedPreferences(PREF,0).getString("branch","main");}
     public static synchronized boolean setChannel(Activity a,String branch){
         if(busy||!("main".equals(branch)||"rracing-v031-source".equals(branch)))return false;
         a.getSharedPreferences(PREF,0).edit().putString("branch",branch).remove("staged_version").remove("staged_path").apply();
-        artifact=0;digest="";version="";state="idle";status="Channel changed; check for updates";
+        clearPartialDir(a);
+        artifact=0;artifactSize=0;digest="";version="";progress=0;state="idle";status="Channel changed; check for updates";
         if(staged!=null)staged.delete();staged=null;return true;
     }
     public static boolean hasToken(Activity a){return a.getSharedPreferences(PREF,0).contains("cipher");}
@@ -212,7 +224,11 @@ public final class GridforgeUpdate {
         }catch(Exception e){status="Secure token storage unavailable";return false;}
     }
     public static void clearToken(Activity a){
-        if(busy)return;a.getSharedPreferences(PREF,0).edit().remove("cipher").remove("iv").remove("staged_version").remove("staged_path").apply();artifact=0;digest="";version="";state="idle";status="Private channel disconnected";if(staged!=null)staged.delete();staged=null;
+        if(busy)return;
+        a.getSharedPreferences(PREF,0).edit().remove("cipher").remove("iv").remove("staged_version").remove("staged_path").apply();
+        clearPartialDir(a);
+        artifact=0;artifactSize=0;digest="";version="";progress=0;state="idle";status="Private channel disconnected";
+        if(staged!=null)staged.delete();staged=null;
     }
     static String token(Context a)throws Exception{
         String v=a.getSharedPreferences(PREF,0).getString("cipher",""),iv=a.getSharedPreferences(PREF,0).getString("iv","");
@@ -237,7 +253,92 @@ public final class GridforgeUpdate {
     static boolean newer(int[] a,int[] b){if(a==null)return false;if(b==null)return true;for(int i=0;i<3;i++){if(a[i]!=b[i])return a[i]>b[i];}return false;}
     static String versionName(int[] a){return a[0]+"."+a[1]+"."+a[2];}
     static synchronized boolean enter(){if(busy)return false;busy=true;return true;}
-    static String message(Exception e){String m=e.getMessage();return m==null||m.contains("https://")?"Update operation failed":m;}
+    static String message(Exception e){
+        String m=e.getMessage();
+        if(m==null||m.trim().isEmpty()||m.contains("https://"))return "Update operation failed";
+        return m.replace('|','/');
+    }
+
+    static File partialDir(Context c){return new File(c.getFilesDir(),"update-dl");}
+    static void clearPartialDir(Context c){
+        if(c==null)return;
+        try{
+            File dir=partialDir(c);
+            if(dir.exists()){
+                File[] files=dir.listFiles();
+                if(files!=null)for(File f:files)f.delete();
+            }
+        }catch(Exception ignored){}
+    }
+    static String fmtMb(long bytes){return String.format(Locale.ROOT,"%.1f",bytes/1048576.0);}
+    static String encodeBits(boolean[] done){
+        byte[] out=new byte[(done.length+7)/8];
+        for(int i=0;i<done.length;i++)if(done[i])out[i>>3]|=(1<<(i&7));
+        return hex(out);
+    }
+    static boolean[] decodeBits(String hexStr,int count){
+        int byteLen=(count+7)/8;
+        if(hexStr==null||hexStr.length()!=byteLen*2)return null;
+        boolean[] out=new boolean[count];
+        for(int b=0;b<byteLen;b++){
+            int hi=Character.digit(hexStr.charAt(b*2),16);
+            int lo=Character.digit(hexStr.charAt(b*2+1),16);
+            if(hi<0||lo<0)return null;
+            int v=(hi<<4)|lo;
+            for(int bit=0;bit<8;bit++){
+                int idx=(b<<3)+bit;
+                if(idx<count)out[idx]=((v&(1<<bit))!=0);
+            }
+        }
+        return out;
+    }
+    static long doneBytes(boolean[] done,long artSize,int chunkSize){
+        long total=0;
+        for(int i=0;i<done.length;i++){
+            if(!done[i])continue;
+            long start=(long)i*chunkSize;
+            long len=Math.min((long)chunkSize,artSize-start);
+            if(len>0)total+=len;
+        }
+        return total;
+    }
+    static boolean[] loadMeta(Context c,long artId,long artSize,String expectedDigest){
+        try{
+            if(artId<=0||artSize<=0||expectedDigest==null||expectedDigest.isEmpty())return null;
+            File dir=partialDir(c);
+            File part=new File(dir,"part.zip"),meta=new File(dir,"meta.txt");
+            if(!part.exists()||part.length()!=artSize||!meta.exists())return null;
+            byte[] raw;
+            try(InputStream in=new FileInputStream(meta);ByteArrayOutputStream baos=new ByteArrayOutputStream()){
+                byte[] buf=new byte[4096];int n;
+                while((n=in.read(buf))!=-1){if(baos.size()+n>256*1024)return null;baos.write(buf,0,n);}
+                raw=baos.toByteArray();
+            }
+            String[] p=new String(raw,StandardCharsets.UTF_8).trim().split("\\|",-1);
+            if(p.length!=5)return null;
+            if(Long.parseLong(p[0])!=artId||Long.parseLong(p[1])!=artSize)return null;
+            if(!expectedDigest.equalsIgnoreCase(p[2])||Integer.parseInt(p[3])!=CHUNK_SIZE)return null;
+            int chunks=(int)((artSize+CHUNK_SIZE-1)/CHUNK_SIZE);
+            return decodeBits(p[4],chunks);
+        }catch(Exception e){return null;}
+    }
+    static void saveMeta(File meta,long artId,long artSize,String expectedDigest,int chunkSize,boolean[] done){
+        String payload=artId+"|"+artSize+"|"+expectedDigest+"|"+chunkSize+"|"+encodeBits(done);
+        File tmp=new File(meta.getParentFile(),"meta.tmp");
+        try{
+            try(FileOutputStream out=new FileOutputStream(tmp)){
+                out.write(payload.getBytes(StandardCharsets.UTF_8));
+                out.flush();
+            }
+            if(!tmp.renameTo(meta)){
+                try(FileOutputStream out=new FileOutputStream(meta)){
+                    out.write(payload.getBytes(StandardCharsets.UTF_8));
+                    out.flush();
+                }
+                tmp.delete();
+            }
+        }catch(Exception ignored){}
+    }
 
     public static void check(Activity a){
         syncStaged(a);
@@ -261,51 +362,335 @@ public final class GridforgeUpdate {
                     if(!"success".equals(result.optString("conclusion"))||!"Unity Android Migration".equals(result.optString("name")))continue;
                     String sha=item.optString("digest");long sz=item.optLong("size_in_bytes");
                     if(!sha.matches("sha256:[a-fA-F0-9]{64}")||sz<=0||sz>MAX)continue;
-                    best=v;bestId=item.getLong("id");bestDigest=sha.substring(7).toLowerCase();bestSize=sz;bestV=versionName(v);
+                    best=v;bestId=item.getLong("id");bestDigest=sha.substring(7).toLowerCase(Locale.ROOT);bestSize=sz;bestV=versionName(v);
                 }
                 if(list.length()<100)break;
             }
-            artifact=bestId;artifactSize=bestSize;digest=bestDigest;version=bestV;state=bestId>0?"available":"current";status=bestId>0?"Update "+bestV+" available":"You have the latest successful APK";
+            artifact=bestId;artifactSize=bestSize;digest=bestDigest;version=bestV;
+            if(bestId>0){
+                boolean[] saved=loadMeta(app,bestId,bestSize,bestDigest);
+                long savedBytes=saved!=null?doneBytes(saved,bestSize,CHUNK_SIZE):0;
+                int savedPct=savedBytes>0?(int)Math.min(99,(100L*savedBytes)/Math.max(1L,bestSize)):0;
+                progress=savedPct;
+                state="available";
+                status=savedBytes>0
+                    ?("Resume v"+bestV+" from "+savedPct+"% ("+fmtMb(savedBytes)+"/"+fmtMb(bestSize)+" MB)")
+                    :("Update "+bestV+" available ("+fmtMb(bestSize)+" MB)");
+            }else{
+                progress=0;state="current";status="You have the latest successful APK";
+            }
         }catch(Exception e){state="error";status=message(e);}finally{busy=false;}},"Gridforge-update-check").start();
     }
 
-    static String hex(byte[] b){StringBuilder s=new StringBuilder();for(byte v:b)s.append(String.format(java.util.Locale.ROOT,"%02x",v&255));return s.toString();}
+    static String hex(byte[] b){StringBuilder s=new StringBuilder();for(byte v:b)s.append(String.format(Locale.ROOT,"%02x",v&255));return s.toString();}
 
-    interface ProgressListener{void onProgress(int pct);}
+    interface ProgressListener{void onProgress(int pct,String detail);}
 
-    static File downloadZip(Context c,long artId,long artSize,String expectedDigest,String t,ProgressListener listener)throws Exception{
-        HttpURLConnection first=connection(API+"/actions/artifacts/"+artId+"/zip",t);String redirect;
-        try{int code=first.getResponseCode();if(code!=302&&code!=307)throw new IOException("Artifact download unavailable (HTTP "+code+")");redirect=first.getHeaderField("Location");}finally{first.disconnect();}
-        if(redirect==null)throw new IOException("Missing archive URL");
-        File file=new File(c.getCacheDir(),"gridforge-update.zip");
-        HttpURLConnection conn=connection(redirect,"");MessageDigest hash=MessageDigest.getInstance("SHA-256");long total=0;int lastNotif=-1;
-        try{int response=conn.getResponseCode();if(response!=200)throw new IOException("Archive unavailable (HTTP "+response+")");
-            try(InputStream in=new BufferedInputStream(conn.getInputStream());OutputStream out=new BufferedOutputStream(new FileOutputStream(file))){
-                byte[] b=new byte[64*1024];int n;while((n=in.read(b))!=-1){
-                    total+=n;if(total>MAX||total>artSize+1024*1024)throw new IOException("Archive too large");
-                    hash.update(b,0,n);out.write(b,0,n);
-                    int pct=(int)Math.min(99,(100*total)/Math.max(1,artSize));
-                    progress=pct;
-                    if(listener!=null&&pct!=lastNotif&&(pct%4==0||pct==99)){lastNotif=pct;listener.onProgress(pct);}
-                }
+    static HttpURLConnection cdnConnection(String url,long rangeStart,long rangeEnd)throws Exception{
+        URL u=new URL(url);if(!"https".equals(u.getProtocol()))throw new IOException("HTTPS required");
+        HttpURLConnection c=(HttpURLConnection)u.openConnection();
+        c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setInstanceFollowRedirects(true);
+        c.setRequestProperty("User-Agent","Gridforge-Pitwall-Android");
+        c.setRequestProperty("Accept","*/*");
+        c.setRequestProperty("Accept-Encoding","identity");
+        c.setRequestProperty("Connection","keep-alive");
+        if(rangeStart>=0&&rangeEnd>=rangeStart)c.setRequestProperty("Range","bytes="+rangeStart+"-"+rangeEnd);
+        return c;
+    }
+
+    static final class SasUrlProvider{
+        final long artId;final String token;
+        String url;long fetchedAt;
+        SasUrlProvider(long artId,String token){this.artId=artId;this.token=token;}
+        synchronized String get(boolean forceRefresh,String failedUrl)throws Exception{
+            long now=System.currentTimeMillis();
+            boolean stale=url==null||(now-fetchedAt)>45000L;
+            if(!stale&&forceRefresh&&failedUrl!=null&&failedUrl.equals(url))stale=true;
+            if(stale){
+                HttpURLConnection first=connection(API+"/actions/artifacts/"+artId+"/zip",token);
+                try{
+                    int code=first.getResponseCode();
+                    if(code!=302&&code!=307)throw new IOException("Artifact download unavailable (HTTP "+code+")");
+                    String loc=first.getHeaderField("Location");
+                    if(loc==null||loc.isEmpty())throw new IOException("Missing archive URL");
+                    url=loc;fetchedAt=System.currentTimeMillis();
+                }finally{first.disconnect();}
             }
-            if(total!=artSize||!hex(hash.digest()).equalsIgnoreCase(expectedDigest))throw new IOException("Archive digest mismatch");
-            return file;
-        }catch(Exception e){file.delete();throw e;}finally{conn.disconnect();}
+            return url;
+        }
+    }
+
+    static final class SpeedTracker{
+        long lastSampleTime,lastSampleBytes,lastNotifTime;
+        double emaMbPerSec;int lastNotifPct=-1;
+        SpeedTracker(long initialBytes){
+            long now=System.currentTimeMillis();
+            this.lastSampleTime=now;this.lastSampleBytes=initialBytes;this.lastNotifTime=0;
+        }
+        synchronized void update(long liveBytes,long totalBytes,String ver,ProgressListener listener,boolean force){
+            long now=System.currentTimeMillis();
+            long clamped=Math.max(0L,Math.min(totalBytes,liveBytes));
+            int pct=(int)Math.min(99L,(100L*clamped)/Math.max(1L,totalBytes));
+            long dt=now-lastSampleTime;
+            if(dt>=450L){
+                long db=clamped-lastSampleBytes;
+                if(db>=0){
+                    double inst=(db/(dt/1000.0))/1048576.0;
+                    emaMbPerSec=emaMbPerSec<=0.01?inst:(0.35*inst+0.65*emaMbPerSec);
+                }
+                lastSampleTime=now;lastSampleBytes=clamped;
+            }
+            String speedStr=emaMbPerSec>=0.05?String.format(Locale.ROOT," • %.1f MB/s",emaMbPerSec):"";
+            String detail=fmtMb(clamped)+"/"+fmtMb(totalBytes)+" MB"+speedStr;
+            progress=pct;
+            status="Downloading v"+ver+" • "+detail;
+            if(listener!=null&&(force||pct==99||(now-lastNotifTime)>=900L||Math.abs(pct-lastNotifPct)>=2)){
+                lastNotifTime=now;lastNotifPct=pct;
+                listener.onProgress(pct,detail+" ("+pct+"%)");
+            }
+        }
+    }
+
+    static void sleepAbortable(long ms,AtomicBoolean abortFlag){
+        long end=System.currentTimeMillis()+ms;
+        while(!abortFlag.get()){
+            long rem=end-System.currentTimeMillis();
+            if(rem<=0)break;
+            try{Thread.sleep(Math.min(250L,rem));}catch(InterruptedException ignored){break;}
+        }
+    }
+
+    static void writeFull(FileChannel ch,byte[] buf,int len,long offset)throws IOException{
+        ByteBuffer bb=ByteBuffer.wrap(buf,0,len);
+        long pos=offset;
+        while(bb.hasRemaining()){
+            int w=ch.write(bb,pos);
+            if(w<=0)throw new IOException("Storage write stalled");
+            pos+=w;
+        }
+    }
+
+    static void downloadChunk(FileChannel ch,SasUrlProvider sas,long start,long end,AtomicLong inFlight,AtomicBoolean abortFlag,Runnable onTick)throws Exception{
+        int expectedLen=(int)(end-start+1);
+        byte[] buf=new byte[128*1024];
+        String prevUrl=null;boolean forceRefresh=false;
+        Exception lastErr=null;
+        for(int attempt=1;attempt<=MAX_CHUNK_RETRIES;attempt++){
+            if(abortFlag.get())throw new IOException("Download interrupted");
+            int written=0;
+            HttpURLConnection conn=null;
+            try{
+                String url=sas.get(forceRefresh,prevUrl);
+                forceRefresh=false;prevUrl=url;
+                conn=cdnConnection(url,start,end);
+                int code=conn.getResponseCode();
+                if(code==401||code==403||code==410){
+                    forceRefresh=true;
+                    lastErr=new IOException("Archive link expired (HTTP "+code+")");
+                    continue;
+                }
+                if(code==429||code>=500){
+                    lastErr=new IOException("Server busy (HTTP "+code+")");
+                    sleepAbortable(Math.min(4000L,attempt*1000L),abortFlag);
+                    continue;
+                }
+                if(code!=206)throw new IOException("Range request rejected (HTTP "+code+")");
+                try(InputStream in=new BufferedInputStream(conn.getInputStream(),128*1024)){
+                    int n;
+                    while((n=in.read(buf))!=-1){
+                        if(abortFlag.get())throw new IOException("Download interrupted");
+                        if(written+n>expectedLen)throw new IOException("Chunk overflow");
+                        writeFull(ch,buf,n,start+written);
+                        written+=n;
+                        inFlight.addAndGet(n);
+                        onTick.run();
+                    }
+                }
+                if(written!=expectedLen)throw new IOException("Short chunk ("+written+"/"+expectedLen+")");
+                return;
+            }catch(Exception e){
+                if(written>0)inFlight.addAndGet(-written);
+                lastErr=e;
+                if(abortFlag.get())throw e;
+                if(attempt<MAX_CHUNK_RETRIES){
+                    if(attempt>=2)forceRefresh=true;
+                    sleepAbortable(Math.min(4000L,attempt*800L),abortFlag);
+                }
+            }finally{
+                if(conn!=null)conn.disconnect();
+            }
+        }
+        throw lastErr!=null?lastErr:new IOException("Chunk download failed");
+    }
+
+    static File downloadZip(Context c,long artId,long artSize,String expectedDigest,String ver,String t,ProgressListener listener)throws Exception{
+        if(artSize<=0||artSize>MAX)throw new IOException("Invalid archive size");
+        File dir=partialDir(c);
+        if(!dir.exists()&&!dir.mkdirs())throw new IOException("Unable to prepare update folder");
+        File partFile=new File(dir,"part.zip"),metaFile=new File(dir,"meta.txt");
+        int chunkCount=(int)((artSize+CHUNK_SIZE-1)/CHUNK_SIZE);
+        boolean[] done=loadMeta(c,artId,artSize,expectedDigest);
+        boolean resumed=done!=null;
+        if(!resumed){
+            done=new boolean[chunkCount];
+            try(RandomAccessFile init=new RandomAccessFile(partFile,"rw")){init.setLength(artSize);}
+            saveMeta(metaFile,artId,artSize,expectedDigest,CHUNK_SIZE,done);
+        }
+        final boolean[] doneArr=done;
+        long initialDone=doneBytes(doneArr,artSize,CHUNK_SIZE);
+        final ArrayDeque<Integer> pending=new ArrayDeque<>();
+        for(int i=0;i<chunkCount;i++)if(!doneArr[i])pending.addLast(i);
+        final AtomicLong completed=new AtomicLong(initialDone);
+        final AtomicLong inFlight=new AtomicLong(0);
+        final SpeedTracker tracker=new SpeedTracker(initialDone);
+        tracker.update(initialDone,artSize,ver,listener,true);
+
+        if(!pending.isEmpty()){
+            final SasUrlProvider sas=new SasUrlProvider(artId,t);
+            final Object metaLock=new Object();
+            try(RandomAccessFile raf=new RandomAccessFile(partFile,"rw")){
+                if(raf.length()!=artSize)raf.setLength(artSize);
+                final FileChannel ch=raf.getChannel();
+                boolean sequentialDone=false;
+                // Probe Range support on chunk 0 when starting fresh; fall back cleanly to 256 KB sequential stream if proxy strips Range.
+                if(!resumed&&!pending.isEmpty()){
+                    int firstIdx=pending.pollFirst();
+                    long start=(long)firstIdx*CHUNK_SIZE;
+                    long end=Math.min(artSize-1,start+CHUNK_SIZE-1);
+                    int expectedLen=(int)(end-start+1);
+                    HttpURLConnection probe=null;
+                    int written=0;
+                    try{
+                        String url=sas.get(false,null);
+                        probe=cdnConnection(url,start,end);
+                        int code=probe.getResponseCode();
+                        if(code==200){
+                            // Server/proxy ignored Range; stream full archive sequentially with 256 KB buffer
+                            byte[] buf=new byte[256*1024];long total=0;
+                            try(InputStream in=new BufferedInputStream(probe.getInputStream(),256*1024)){
+                                int n;
+                                while((n=in.read(buf))!=-1){
+                                    if(total+n>artSize)throw new IOException("Archive too large");
+                                    writeFull(ch,buf,n,total);
+                                    total+=n;
+                                    tracker.update(total,artSize,ver,listener,false);
+                                }
+                            }
+                            if(total!=artSize)throw new IOException("Incomplete archive ("+fmtMb(total)+"/"+fmtMb(artSize)+" MB)");
+                            Arrays.fill(doneArr,true);
+                            saveMeta(metaFile,artId,artSize,expectedDigest,CHUNK_SIZE,doneArr);
+                            pending.clear();
+                            sequentialDone=true;
+                        }else if(code==206){
+                            byte[] buf=new byte[128*1024];
+                            try(InputStream in=new BufferedInputStream(probe.getInputStream(),128*1024)){
+                                int n;
+                                while((n=in.read(buf))!=-1){
+                                    if(written+n>expectedLen)throw new IOException("Chunk overflow");
+                                    writeFull(ch,buf,n,start+written);
+                                    written+=n;
+                                    inFlight.addAndGet(n);
+                                    tracker.update(completed.get()+inFlight.get(),artSize,ver,listener,false);
+                                }
+                            }
+                            if(written==expectedLen){
+                                completed.addAndGet(expectedLen);
+                                inFlight.addAndGet(-expectedLen);
+                                doneArr[firstIdx]=true;
+                                saveMeta(metaFile,artId,artSize,expectedDigest,CHUNK_SIZE,doneArr);
+                                tracker.update(completed.get(),artSize,ver,listener,false);
+                            }else{
+                                if(written>0)inFlight.addAndGet(-written);
+                                pending.addFirst(firstIdx);
+                            }
+                        }else{
+                            pending.addFirst(firstIdx);
+                        }
+                    }catch(Exception probeErr){
+                        if(written>0)inFlight.addAndGet(-written);
+                        pending.addFirst(firstIdx);
+                    }finally{
+                        if(probe!=null)probe.disconnect();
+                    }
+                }
+
+                if(!sequentialDone&&!pending.isEmpty()){
+                    final AtomicBoolean abortFlag=new AtomicBoolean(false);
+                    final AtomicReference<Exception> firstErr=new AtomicReference<>(null);
+                    final Runnable onTick=()->tracker.update(completed.get()+inFlight.get(),artSize,ver,listener,false);
+                    int workerCount=Math.min(PARALLEL_STREAMS,pending.size());
+                    Thread[] workers=new Thread[workerCount];
+                    for(int w=0;w<workerCount;w++){
+                        workers[w]=new Thread(()->{
+                            while(!abortFlag.get()){
+                                Integer idx;
+                                synchronized(pending){idx=pending.pollFirst();}
+                                if(idx==null)return;
+                                long start=(long)idx*CHUNK_SIZE;
+                                long end=Math.min(artSize-1,start+CHUNK_SIZE-1);
+                                int expectedLen=(int)(end-start+1);
+                                try{
+                                    downloadChunk(ch,sas,start,end,inFlight,abortFlag,onTick);
+                                    completed.addAndGet(expectedLen);
+                                    inFlight.addAndGet(-expectedLen);
+                                    synchronized(metaLock){
+                                        doneArr[idx]=true;
+                                        saveMeta(metaFile,artId,artSize,expectedDigest,CHUNK_SIZE,doneArr);
+                                    }
+                                    tracker.update(completed.get()+inFlight.get(),artSize,ver,listener,false);
+                                }catch(Exception ex){
+                                    firstErr.compareAndSet(null,ex);
+                                    abortFlag.set(true);
+                                    return;
+                                }
+                            }
+                        },"Gridforge-dl-"+w);
+                        workers[w].start();
+                    }
+                    for(Thread wt:workers){
+                        try{wt.join();}catch(InterruptedException ignored){}
+                    }
+                    Exception err=firstErr.get();
+                    if(err!=null){
+                        long persisted=doneBytes(doneArr,artSize,CHUNK_SIZE);
+                        progress=(int)Math.min(99L,(100L*persisted)/Math.max(1L,artSize));
+                        throw err;
+                    }
+                }
+                try{raf.getFD().sync();}catch(Exception ignored){}
+            }
+        }
+
+        // Verify full SHA-256 of completed archive; only delete partial files if checksum is actually corrupted
+        state="verifying";progress=99;status="Verifying archive SHA-256...";
+        if(listener!=null)listener.onProgress(99,"Memverifikasi integritas file...");
+        MessageDigest hash=MessageDigest.getInstance("SHA-256");
+        long verified=0;
+        try(InputStream in=new BufferedInputStream(new FileInputStream(partFile),256*1024)){
+            byte[] b=new byte[256*1024];int n;
+            while((n=in.read(b))!=-1){verified+=n;hash.update(b,0,n);}
+        }
+        if(verified!=artSize||!hex(hash.digest()).equalsIgnoreCase(expectedDigest)){
+            clearPartialDir(c);
+            progress=0;
+            throw new IOException("Archive digest mismatch; tap Resume to retry");
+        }
+        return partFile;
     }
 
     static File extract(Context c,File zip,String targetVer)throws Exception{
+        status="Extracting verified APK...";
         File apk=new File(c.getCacheDir(),"gridforge-update.apk");int count=0;long total=0;
-        try(ZipInputStream in=new ZipInputStream(new BufferedInputStream(new FileInputStream(zip)))){
-            ZipEntry e;byte[] b=new byte[64*1024];while((e=in.getNextEntry())!=null){
+        try(ZipInputStream in=new ZipInputStream(new BufferedInputStream(new FileInputStream(zip),256*1024))){
+            ZipEntry e;byte[] b=new byte[256*1024];while((e=in.getNextEntry())!=null){
                 if(e.isDirectory())continue;String name=e.getName();
                 if(!name.endsWith("/Gridforge-Pitwall-Unity-"+targetVer+".apk")&&!name.equals("Gridforge-Pitwall-Unity-"+targetVer+".apk"))continue;
                 if(++count!=1)throw new IOException("Ambiguous APK archive");
-                try(OutputStream out=new BufferedOutputStream(new FileOutputStream(apk))){int n;while((n=in.read(b))!=-1){total+=n;if(total>MAX)throw new IOException("APK too large");out.write(b,0,n);}}
+                try(OutputStream out=new BufferedOutputStream(new FileOutputStream(apk),256*1024)){int n;while((n=in.read(b))!=-1){total+=n;if(total>MAX)throw new IOException("APK too large");out.write(b,0,n);}}
             }
             if(count!=1||total<1024)throw new IOException("Expected APK missing");
             return apk;
-        }catch(Exception e){apk.delete();throw e;}finally{zip.delete();}
+        }catch(Exception e){apk.delete();throw e;}
     }
 
     static long versionCode(PackageInfo x){return Build.VERSION.SDK_INT>=28?x.getLongVersionCode():x.versionCode;}
@@ -337,31 +722,38 @@ public final class GridforgeUpdate {
     }
 
     public static void download(Activity a){
-        if(!"available".equals(state)||artifact<=0||!enter())return;
+        boolean canStart="available".equals(state)||"paused".equals(state)||"error".equals(state);
+        if(!canStart||artifact<=0||!enter())return;
         requestNotificationPermission(a);
-        state="downloading";progress=0;status="Downloading signed APK in background";
+        Context appCtx=a.getApplicationContext();
+        boolean[] saved=loadMeta(appCtx,artifact,artifactSize,digest);
+        long savedBytes=saved!=null?doneBytes(saved,artifactSize,CHUNK_SIZE):0;
+        int savedPct=savedBytes>0?(int)Math.min(99L,(100L*savedBytes)/Math.max(1L,artifactSize)):0;
+        state="downloading";progress=savedPct;
+        status=savedPct>0?("Resuming v"+version+" from "+savedPct+"% ("+fmtMb(savedBytes)+"/"+fmtMb(artifactSize)+" MB)"):("Starting 4x fast download for v"+version+"...");
         try{
-            Intent svc=new Intent(a.getApplicationContext(),DownloadService.class);
+            Intent svc=new Intent(appCtx,DownloadService.class);
             svc.putExtra("artifact",artifact);
             svc.putExtra("artifactSize",artifactSize);
             svc.putExtra("digest",digest);
             svc.putExtra("version",version);
-            if(Build.VERSION.SDK_INT>=26)a.getApplicationContext().startForegroundService(svc);
-            else a.getApplicationContext().startService(svc);
+            if(Build.VERSION.SDK_INT>=26)appCtx.startForegroundService(svc);
+            else appCtx.startService(svc);
         }catch(Exception e){
             // Fallback to direct background thread if foreground start is restricted
-            final Context app=a.getApplicationContext();
             final long artId=artifact,artSz=artifactSize;final String dig=digest,ver=version;
-            new Thread(()->runDownloadJob(app,artId,artSz,dig,ver,null),"Gridforge-update-fallback").start();
+            new Thread(()->runDownloadJob(appCtx,artId,artSz,dig,ver,null),"Gridforge-update-fallback").start();
         }
     }
 
     static void runDownloadJob(Context app,long artId,long artSz,String dig,String ver,ProgressListener onPct){
         File f=null;
         try{
-            f=extract(app,downloadZip(app,artId,artSz,dig,token(app),onPct),ver);
+            File zip=downloadZip(app,artId,artSz,dig,ver,token(app),onPct);
+            f=extract(app,zip,ver);
             state="verifying";status="Verifying package and signing certificate";
             verify(app,f,ver);
+            clearPartialDir(app);
             staged=f;progress=100;state="ready";status="Update "+ver+" verified; tap Install";
             app.getSharedPreferences(PREF,0).edit().putString("staged_version",ver).putString("staged_path",f.getAbsolutePath()).apply();
             if(canNotify(app)){
@@ -378,7 +770,14 @@ public final class GridforgeUpdate {
             }
         }catch(Exception e){
             if(f!=null)f.delete();
-            state="error";status=message(e);
+            boolean[] saved=loadMeta(app,artId,artSz,dig);
+            long savedBytes=saved!=null?doneBytes(saved,artSz,CHUNK_SIZE):0;
+            int savedPct=savedBytes>0?(int)Math.min(99L,(100L*savedBytes)/Math.max(1L,artSz)):0;
+            progress=savedPct;
+            state="error";
+            status=savedBytes>0
+                ?("Paused at "+savedPct+"% ("+fmtMb(savedBytes)+"/"+fmtMb(artSz)+" MB) - "+message(e)+". Tap Resume")
+                :message(e);
         }finally{busy=false;}
     }
 
@@ -482,7 +881,9 @@ public final class GridforgeUpdate {
             final long artSz=intent.getLongExtra("artifactSize",0);
             final String dig=intent.getStringExtra("digest");
             final String ver=intent.getStringExtra("version");
-            Notification initial=buildProgress(ver,0,"Menyiapkan unduhan...");
+            int initPct=Math.max(0,Math.min(99,progress));
+            String initText=initPct>0?("Melanjutkan unduhan dari "+initPct+"%..."):"Menyiapkan 4x unduhan cepat...";
+            Notification initial=buildProgress(ver,initPct,initText);
             try{
                 if(Build.VERSION.SDK_INT>=29)startForeground(NOTIF_DOWNLOAD,initial,ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
                 else startForeground(NOTIF_DOWNLOAD,initial);
@@ -491,9 +892,9 @@ public final class GridforgeUpdate {
             }
             new Thread(()->{
                 try{
-                    runDownloadJob(getApplicationContext(),artId,artSz,dig,ver,pct->{
+                    runDownloadJob(getApplicationContext(),artId,artSz,dig,ver,(pct,detail)->{
                         NotificationManager nm=(NotificationManager)getSystemService(Context.NOTIFICATION_SERVICE);
-                        if(nm!=null&&canNotify(this))nm.notify(NOTIF_DOWNLOAD,buildProgress(ver,pct,"Mengunduh update di background ("+pct+"%)"));
+                        if(nm!=null&&canNotify(this))nm.notify(NOTIF_DOWNLOAD,buildProgress(ver,pct,detail));
                     });
                 }finally{
                     try{stopForeground(true);}catch(Exception ignored){}
