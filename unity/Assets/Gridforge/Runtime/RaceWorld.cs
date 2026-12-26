@@ -271,9 +271,10 @@ public sealed partial class RaceWorld : MonoBehaviour {
         MakeMesh("Geographic elevation terrain",v,tri,uv,grass);
     }
     void InitCars(){
-        int n=race.cars.Length;cars=new Transform[n];rigs=new VehicleRig[n];driveWheels=new Transform[n,4];lastVisualPosition=new Point3[n];lastVisualDistance=new float[n];hasVisualPosition=new bool[n];visualYaw=new float[n];visualPitch=new float[n];visualRoll=new float[n];visualHeave=new float[n];visualSlope=new float[n];visualReference=new float[n];visualRoad=new VisualRoadMotion(track);visualRack=new float[n];pitchMotion=new MotionSpring[n];rollMotion=new MotionSpring[n];heaveMotion=new MotionSpring[n];slopeMotion=new MotionSpring[n];suspensionMotion=new MotionSpring[n,4];visualSuspension=new float[n,4];
+        int n=race.cars.Length;cars=new Transform[n];rigs=new VehicleRig[n];driveWheels=new Transform[n,4];hasCustomBody=new bool[n];lastVisualPosition=new Point3[n];lastVisualDistance=new float[n];hasVisualPosition=new bool[n];visualYaw=new float[n];visualPitch=new float[n];visualRoll=new float[n];visualHeave=new float[n];visualSlope=new float[n];visualReference=new float[n];visualRoad=new VisualRoadMotion(track);visualRack=new float[n];pitchMotion=new MotionSpring[n];rollMotion=new MotionSpring[n];heaveMotion=new MotionSpring[n];slopeMotion=new MotionSpring[n];suspensionMotion=new MotionSpring[n,4];visualSuspension=new float[n,4];
     }
     Transform[,] driveWheels;
+    bool[] hasCustomBody;
     static readonly Dictionary<string,GameObject> customBodyPrefabs=new Dictionary<string,GameObject>();
     static string ResolveCustomBodyKey(string tid){
         if(string.IsNullOrEmpty(tid))return null;
@@ -315,6 +316,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
         if(!string.IsNullOrEmpty(bodyKey)){
             var bodyPrefab=LoadCustomBody(bodyKey);
             if(bodyPrefab){
+                hasCustomBody[i]=true;
                 // Hide base F1 open-wheel visuals while retaining VehicleRig suspension/ground probes & audio
                 foreach(var r0 in rig.root.GetComponentsInChildren<Renderer>(true))r0.enabled=false;
                 var body=Instantiate(bodyPrefab,rig.root);
@@ -473,7 +475,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
         // Never flip the assembled chassis to an unreliable cross-product normal.
         rig.root.SetPositionAndRotation(origin,attitude);
         lastVisualPosition[id]=new Point3(origin.x,origin.y,origin.z);lastVisualDistance[id]=d;hasVisualPosition[id]=true;
-        rig.SetCompound(c.tyre);rig.SetPrintExposure(displaySpeed);
+        if(!hasCustomBody[id]){rig.SetCompound(c.tyre);rig.SetPrintExposure(displaySpeed);}
         float centerSteer=motion.Steer(rig.wheelbase,rig.halfTrack,0);
         for(int k=0;k<4;k++){
             var w=rig.wheels[k];float side=Mathf.Sign(w.bindPosition.x);
