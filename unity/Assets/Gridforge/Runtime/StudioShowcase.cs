@@ -313,27 +313,30 @@ public sealed class StudioShowcase : MonoBehaviour {
                         if (prefab) {
                             customCarObj = Instantiate(prefab, turntableRoot);
                             customCarObj.name = "Showcase Override " + effectiveOverride;
-                            customCarObj.transform.localPosition = Vector3.zero;
+                            customCarObj.transform.localPosition = new Vector3(0f, .018f, 0f);
                             customCarObj.transform.localRotation = Quaternion.identity;
                             customCarObj.transform.localScale = Vector3.one;
+                            bool isAmg = effectiveOverride == "safety_car_amg";
+                            bool preNormalized = !isAmg && effectiveOverride != "wec_hypercar";
                             bool hasB = false; Bounds b = default;
                             foreach (var r in customCarObj.GetComponentsInChildren<Renderer>(true)) {
                                 r.shadowCastingMode = ShadowCastingMode.Off;
                                 r.receiveShadows = false;
                                 string rn = (r.gameObject.name ?? "").ToLowerInvariant();
-                                if (effectiveOverride == "safety_car_amg" && (rn.Contains("beacon") || rn.Contains("lightbar") || rn.Contains("roof_light") || rn.Contains("siren"))) {
+                                if (isAmg && (rn.Contains("beacon") || rn.Contains("lightbar") || rn.Contains("roof_light") || rn.Contains("siren"))) {
                                     r.gameObject.SetActive(false);
                                     continue;
                                 }
-                                if (!hasB) { b = r.bounds; hasB = true; } else b.Encapsulate(r.bounds);
+                                if (!preNormalized) {
+                                    if (!hasB) { b = r.bounds; hasB = true; } else b.Encapsulate(r.bounds);
+                                }
                             }
-                            if (hasB) {
+                            if (!preNormalized && hasB) {
                                 float maxLen = Math.Max(b.size.x, b.size.z);
-                                float targetLen = (effectiveOverride.StartsWith("f1_") || effectiveOverride == "f2_2024") ? 5.25f : 4.75f;
-                                if (maxLen > .05f && (maxLen < 3.6f || maxLen > 5.9f)) {
+                                float targetLen = (effectiveOverride.StartsWith("f1_") || effectiveOverride == "f2_2024") ? 5.35f : 4.75f;
+                                if (maxLen > .001f && (maxLen < 3.6f || maxLen > 5.9f)) {
                                     float s = targetLen / maxLen;
                                     customCarObj.transform.localScale = Vector3.one * s;
-                                    // Recompute bounds after scale adjustment so grounding is exact
                                     hasB = false;
                                     foreach (var r in customCarObj.GetComponentsInChildren<Renderer>(true)) {
                                         if (!r.gameObject.activeInHierarchy) continue;
@@ -343,6 +346,21 @@ public sealed class StudioShowcase : MonoBehaviour {
                                 var centerLocal = turntableRoot.InverseTransformPoint(b.center);
                                 var minLocal = turntableRoot.InverseTransformPoint(b.min);
                                 customCarObj.transform.localPosition = new Vector3(-centerLocal.x, -minLocal.y + .018f, -centerLocal.z);
+                            }
+                            if (effectiveOverride.StartsWith("f1_") || effectiveOverride == "f2_2024") {
+                                var drvPrefab = Resources.Load<GameObject>("Gridforge/driver_f1_bell");
+                                if (drvPrefab) {
+                                    var drv = Instantiate(drvPrefab, customCarObj.transform);
+                                    drv.name = "ShowcaseCockpitDriver";
+                                    bool isF2 = effectiveOverride == "f2_2024";
+                                    drv.transform.localPosition = isF2 ? new Vector3(0f, .14f, .16f) : new Vector3(0f, .10f, .08f);
+                                    drv.transform.localRotation = Quaternion.identity;
+                                    drv.transform.localScale = Vector3.one * (isF2 ? .86f : .88f);
+                                    foreach (var dr in drv.GetComponentsInChildren<Renderer>(true)) {
+                                        dr.shadowCastingMode = ShadowCastingMode.Off;
+                                        dr.receiveShadows = false;
+                                    }
+                                }
                             }
                             SetLayerRecursive(customCarObj.transform);
                             overrideCache[effectiveOverride] = customCarObj;

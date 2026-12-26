@@ -95,6 +95,22 @@ public sealed partial class RaceWorld : MonoBehaviour {
             if(!track.AuthoredSurface)throw new InvalidOperationException("Authored driving surface atlas missing");
             BuildFloodlights();
             if(authoredPavement.Count==0)throw new InvalidOperationException("Authored Bahrain pavement not detected");
+        }else if(track.key=="red-bull-ring"&&Resources.Load<GameObject>("Gridforge/red_bull_ring_2025") is GameObject rbrPrefab){
+            var rbrObj=Instantiate(rbrPrefab,root);
+            rbrObj.name="Red Bull Ring 2025 • authored 3D circuit";
+            rbrObj.transform.localPosition=Vector3.zero;
+            rbrObj.transform.localRotation=Quaternion.identity;
+            rbrObj.transform.localScale=Vector3.one;
+            foreach(var mr in rbrObj.GetComponentsInChildren<Renderer>(true)){
+                mr.shadowCastingMode=ShadowCastingMode.Off;
+                mr.receiveShadows=true;
+            }
+            sun.transform.rotation=Quaternion.Euler(44,-32,0);
+            sun.intensity=1.42f;
+            RenderSettings.ambientLight=new Color(.56f,.62f,.68f);
+            RenderSettings.fogStartDistance=950f;
+            RenderSettings.fogEndDistance=4200f;
+            yield return null;
         }else{
         road=Mat("Asphalt",new Color(.23f,.25f,.27f),"asphalt-color");grass=Mat("Terrain",track.style=="desert"?new Color(.56f,.45f,.30f):new Color(.31f,.44f,.30f),"grass-color");
         white=Mat("White markings",new Color(.86f,.87f,.82f));red=Mat("Kerb red",new Color(.71f,.13f,.13f));barrier=Mat("Barrier",new Color(.48f,.52f,.55f));runoff=Mat("Runoff",new Color(.38f,.39f,.37f));
@@ -113,43 +129,6 @@ public sealed partial class RaceWorld : MonoBehaviour {
         for(int i=0;i<r.cars.Length;i++){float d=track.GridDistance(r.roster.tuning,i),l=track.GridLane(r.roster.tuning,i);Strip("Grid mark",d-2.8f,.26f,l-1.15f,l+1.15f,.09f,white,false);}
         for(int i=0;i<r.roster.teamCount();i++){float d=track.pitEntry+track.PitBox(r.roster.tuning,i,r.roster.teamCount());Strip("Pit box",d-2,.25f,-1.18f,1.18f,.09f,white,true);}
         BuildGeographicScenery();
-        if(track.key=="red-bull-ring"){
-            var rbrPrefab=Resources.Load<GameObject>("Gridforge/red_bull_ring_2025");
-            if(rbrPrefab){
-                var rbrObj=Instantiate(rbrPrefab,root);
-                rbrObj.name="Red Bull Ring 2025 • 3D circuit";
-                rbrObj.transform.localPosition=Vector3.zero;
-                rbrObj.transform.localRotation=Quaternion.identity;
-                rbrObj.transform.localScale=Vector3.one;
-                bool hasB=false;Bounds b=default;
-                foreach(var mr in rbrObj.GetComponentsInChildren<Renderer>(true)){
-                    mr.shadowCastingMode=ShadowCastingMode.Off;
-                    mr.receiveShadows=true;
-                    if(!hasB){b=mr.bounds;hasB=true;}else b.Encapsulate(mr.bounds);
-                }
-                if(hasB){
-                    float minX=float.MaxValue,maxX=float.MinValue,minZ=float.MaxValue,maxZ=float.MinValue,minY=float.MaxValue;
-                    for(int s=0;s<120;s++){
-                        var pt=track.SurfacePoint(track.length*(s/120f),0f);
-                        if(pt.x<minX)minX=pt.x;if(pt.x>maxX)maxX=pt.x;
-                        if(pt.z<minZ)minZ=pt.z;if(pt.z>maxZ)maxZ=pt.z;
-                        if(pt.y<minY)minY=pt.y;
-                    }
-                    float trackSpan=Math.Max(maxX-minX,maxZ-minZ);
-                    float modelSpan=Math.Max(b.size.x,b.size.z);
-                    if(modelSpan>10f&&trackSpan>50f){
-                        float sc=(trackSpan*1.12f)/modelSpan;
-                        rbrObj.transform.localScale=Vector3.one*sc;
-                        hasB=false;
-                        foreach(var mr in rbrObj.GetComponentsInChildren<Renderer>(true)){
-                            if(!hasB){b=mr.bounds;hasB=true;}else b.Encapsulate(mr.bounds);
-                        }
-                    }
-                    float tcx=(minX+maxX)*.5f,tcz=(minZ+maxZ)*.5f;
-                    rbrObj.transform.position=new Vector3(tcx-b.center.x,minY-b.min.y-.22f,tcz-b.center.z);
-                }
-            }
-        }
         }
         yield return null;
         InitCars();
@@ -161,7 +140,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
         progress("Preparing original pit crew and equipment…");yield return null;pitService=new PitServiceVisual(root);
         progress("Preparing broadcast camera…");yield return null;
         if(Application.isPlaying){engineAudio=gameObject.AddComponent<EngineAudio>();engineAudio.Build();}
-        Physics.SyncTransforms();cam.clearFlags=bahrainLook!=null?CameraClearFlags.Skybox:CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.62f,.73f,.81f);cam.nearClipPlane=.65f;cam.farClipPlane=1800;cam.useOcclusionCulling=false;cam.layerCullDistances=new float[32];cam.fieldOfView=48;UpdateWorld(1);Ready=true;
+        Physics.SyncTransforms();cam.clearFlags=bahrainLook!=null?CameraClearFlags.Skybox:CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.62f,.73f,.81f);cam.nearClipPlane=.65f;cam.farClipPlane=track.key=="red-bull-ring"?4500f:1800f;cam.useOcclusionCulling=false;cam.layerCullDistances=new float[32];cam.fieldOfView=48;UpdateWorld(1);Ready=true;
     }
     static int? FirstProperty(Material m,params string[] names){foreach(string name in names)if(m.HasProperty(name))return Shader.PropertyToID(name);return null;}
     static Color Rgb(float[] c)=>new Color(c[0],c[1],c[2],1);
@@ -292,8 +271,9 @@ public sealed partial class RaceWorld : MonoBehaviour {
         MakeMesh("Geographic elevation terrain",v,tri,uv,grass);
     }
     void InitCars(){
-        int n=race.cars.Length;cars=new Transform[n];rigs=new VehicleRig[n];lastVisualPosition=new Point3[n];lastVisualDistance=new float[n];hasVisualPosition=new bool[n];visualYaw=new float[n];visualPitch=new float[n];visualRoll=new float[n];visualHeave=new float[n];visualSlope=new float[n];visualReference=new float[n];visualRoad=new VisualRoadMotion(track);visualRack=new float[n];pitchMotion=new MotionSpring[n];rollMotion=new MotionSpring[n];heaveMotion=new MotionSpring[n];slopeMotion=new MotionSpring[n];suspensionMotion=new MotionSpring[n,4];visualSuspension=new float[n,4];
+        int n=race.cars.Length;cars=new Transform[n];rigs=new VehicleRig[n];driveWheels=new Transform[n,4];lastVisualPosition=new Point3[n];lastVisualDistance=new float[n];hasVisualPosition=new bool[n];visualYaw=new float[n];visualPitch=new float[n];visualRoll=new float[n];visualHeave=new float[n];visualSlope=new float[n];visualReference=new float[n];visualRoad=new VisualRoadMotion(track);visualRack=new float[n];pitchMotion=new MotionSpring[n];rollMotion=new MotionSpring[n];heaveMotion=new MotionSpring[n];slopeMotion=new MotionSpring[n];suspensionMotion=new MotionSpring[n,4];visualSuspension=new float[n,4];
     }
+    Transform[,] driveWheels;
     static readonly Dictionary<string,GameObject> customBodyPrefabs=new Dictionary<string,GameObject>();
     static string ResolveCustomBodyKey(string tid){
         if(string.IsNullOrEmpty(tid))return null;
@@ -339,12 +319,20 @@ public sealed partial class RaceWorld : MonoBehaviour {
                 foreach(var r0 in rig.root.GetComponentsInChildren<Renderer>(true))r0.enabled=false;
                 var body=Instantiate(bodyPrefab,rig.root);
                 body.name="Body_"+bodyKey;
-                body.transform.localPosition=Vector3.zero;
+                body.transform.localPosition=new Vector3(0f,rig.groundBind,0f);
                 body.transform.localRotation=Quaternion.identity;
                 body.transform.localScale=Vector3.one;
                 bool isAmg=bodyKey=="safety_car_amg";
+                bool preNormalized=!isAmg&&bodyKey!="wec_hypercar";
                 bool hasB=false;Bounds b=default;
-                foreach(var t in body.GetComponentsInChildren<Transform>(true))t.gameObject.layer=CarLayer;
+                foreach(var t in body.GetComponentsInChildren<Transform>(true)){
+                    t.gameObject.layer=CarLayer;
+                    string tn=t.name??"";
+                    if(tn=="drive_wheel_FL")driveWheels[i,0]=t;
+                    else if(tn=="drive_wheel_FR")driveWheels[i,1]=t;
+                    else if(tn=="drive_wheel_RL")driveWheels[i,2]=t;
+                    else if(tn=="drive_wheel_RR")driveWheels[i,3]=t;
+                }
                 foreach(var r0 in body.GetComponentsInChildren<Renderer>(true)){
                     string rn=(r0.gameObject.name??"").ToLowerInvariant();
                     if(isAmg&&(rn.Contains("beacon")||rn.Contains("lightbar")||rn.Contains("roof_light")||rn.Contains("siren"))){
@@ -352,13 +340,14 @@ public sealed partial class RaceWorld : MonoBehaviour {
                     }
                     r0.receiveShadows=false;
                     r0.shadowCastingMode=ShadowCastingMode.On;
-                    if(!hasB){b=r0.bounds;hasB=true;}else b.Encapsulate(r0.bounds);
+                    if(!preNormalized){
+                        if(!hasB){b=r0.bounds;hasB=true;}else b.Encapsulate(r0.bounds);
+                    }
                 }
-                if(hasB){
+                if(!preNormalized&&hasB){
                     float maxLen=Math.Max(b.size.x,b.size.z);
-                    float targetLen=(bodyKey.StartsWith("f1_")||bodyKey=="f2_2024")?5.25f:4.72f;
-                    if(maxLen>.05f&&(maxLen<3.6f||maxLen>5.9f)){
-                        body.transform.localScale=Vector3.one*(targetLen/maxLen);
+                    if(maxLen>.001f&&(maxLen<3.6f||maxLen>5.9f)){
+                        body.transform.localScale=Vector3.one*(4.72f/maxLen);
                         hasB=false;
                         foreach(var r0 in body.GetComponentsInChildren<Renderer>(true)){
                             if(!r0.gameObject.activeInHierarchy)continue;
@@ -368,6 +357,20 @@ public sealed partial class RaceWorld : MonoBehaviour {
                     var centerLocal=rig.root.InverseTransformPoint(b.center);
                     var minLocal=rig.root.InverseTransformPoint(b.min);
                     body.transform.localPosition=new Vector3(-centerLocal.x,rig.groundBind-minLocal.y,-centerLocal.z);
+                }
+                // Mount real 3D Bell HP77 F1 Driver inside open-cockpit Drive F1 & F2 cars
+                if(bodyKey.StartsWith("f1_")||bodyKey=="f2_2024"){
+                    var drvPrefab=LoadCustomBody("driver_f1_bell");
+                    if(drvPrefab){
+                        var drv=Instantiate(drvPrefab,body.transform);
+                        drv.name="CockpitDriver_BellHP77";
+                        bool isF2=bodyKey=="f2_2024";
+                        drv.transform.localPosition=isF2?new Vector3(0f,.14f,.16f):new Vector3(0f,.10f,.08f);
+                        drv.transform.localRotation=Quaternion.identity;
+                        drv.transform.localScale=Vector3.one*(isF2?.86f:.88f);
+                        foreach(var dt in drv.GetComponentsInChildren<Transform>(true))dt.gameObject.layer=CarLayer;
+                        foreach(var dr in drv.GetComponentsInChildren<Renderer>(true)){dr.receiveShadows=false;dr.shadowCastingMode=ShadowCastingMode.On;}
+                    }
                 }
                 // Only tint procedural/AMG models; preserve authentic PBR liveries on Drive models
                 if(bodyKey=="wec_hypercar"||isAmg){
@@ -414,9 +417,9 @@ public sealed partial class RaceWorld : MonoBehaviour {
         float d=DistanceAt(alpha),lane=LaneAt(alpha,d);
         float displaySpeed=VehicleMotion.Lerp(fromSpeed,toSpeed,alpha);
         if(c.pit>=2)weight=0;
-        float slopeTarget=c.redPresentation?(toLane-fromLane)/Mathf.Max(.4f,to-from):visualRoad.LaneSlope(d,c.prevD,c.d,c.prevLaneVelocity,c.laneVelocity,c.prevSpeed,c.speed,alpha,weight);
+        float slopeTarget=c.redPresentation?(toLane-fromLane)/Math.Max(.4f,to-from):visualRoad.LaneSlope(d,c.prevD,c.d,c.prevLaneVelocity,c.laneVelocity,c.prevSpeed,c.speed,alpha,weight);
         bool fresh=!hasVisualPosition[id]||d<lastVisualDistance[id]-.25f;
-        float stationTravel=fresh?0:Mathf.Max(0,d-lastVisualDistance[id]);
+        float stationTravel=fresh?0:Math.Max(0,d-lastVisualDistance[id]);
         if(fresh)slopeMotion[id].Reset(slopeTarget);
         visualSlope[id]=slopeMotion[id].Step(slopeTarget,dt,24f,1.2f,8f);
         float slope=visualSlope[id],referenceWeight=weight;
@@ -485,6 +488,8 @@ public sealed partial class RaceWorld : MonoBehaviour {
             if(fresh)suspensionMotion[id,k].Reset(travel);
             visualSuspension[id,k]=suspensionMotion[id,k].Step(travel,dt,11f,.065f,.6f);
             rig.SetWheelPose(k,steer,w.angle,visualSuspension[id,k]);
+            if(driveWheels!=null&&driveWheels[id,k])
+                driveWheels[id,k].localRotation=Quaternion.AngleAxis(steer,Vector3.up)*Quaternion.AngleAxis(w.angle,Vector3.right);
         }
         float wing=VehicleMotion.Lerp(c.prevWing,c.wing,alpha);
         float safeWing=CarVisualRules.AeroDemand(track,d,displaySpeed,race.wetness,c.pit>=2,race.control.restricted(race,c));
