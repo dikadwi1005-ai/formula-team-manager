@@ -57,7 +57,7 @@ public static class UnityBuild {
         File.Copy(source+"/native/driver_rpm.glb",ResourceRoot+"/driver_rpm.glb",true);
         File.Copy(source+"/native/safety_car_amg.glb",ResourceRoot+"/safety_car_amg.glb",true);
         File.Copy(source+"/native/wec_hypercar.glb",ResourceRoot+"/wec_hypercar.glb",true);
-        foreach(string n in new[]{"f1_w17_drive","f1_cadillac_drive","f1_amr26_drive","f1_r26_drive","f1_mcl40_drive","f1_rb22_drive","f2_2024","driver_f1_bell","wec_sc63_lmdh","wec_bmw_lmdh","wec_m4_gt3","wec_296_gt3","wec_720s_gt3","wec_911_gt3","red_bull_ring_2025"}){
+        foreach(string n in new[]{"f1_w17_drive","f1_cadillac_drive","f1_amr26_drive","f1_r26_drive","f1_mcl40_drive","f1_rb22_drive","f2_2024","driver_f1_bell","wec_sc63_lmdh","wec_bmw_lmdh","wec_499p_lmdh","wec_m4_gt3","wec_296_gt3","wec_720s_gt3","wec_911_gt3","red_bull_ring_2025"}){
             string p=source+"/native/"+n+".glb";
             if(File.Exists(p))File.Copy(p,ResourceRoot+"/"+n+".glb",true);
         }
@@ -67,6 +67,8 @@ public static class UnityBuild {
         foreach(var name in new[]{"bahrain_dilmun.glb","bahrain_authored_route.json","ATTRIBUTION.txt","geometry_report.json"})if(!File.Exists(Path.Combine(authored,name)))throw new FileNotFoundException("Run the authored Bahrain asset preparation before building: "+name);
         File.Copy(Path.Combine(authored,"bahrain_dilmun.glb"),ResourceRoot+"/bahrain_dilmun.glb",true);
         File.Copy(Path.Combine(authored,"bahrain_authored_route.json"),ResourceRoot+"/Tracks/bahrain.json",true);
+        string rbrAuthoredRoute=source+"/data/red_bull_ring_authored_route.json";
+        if(File.Exists(rbrAuthoredRoute))File.Copy(rbrAuthoredRoute,ResourceRoot+"/Tracks/red-bull-ring.json",true);
         File.Copy(Path.GetFullPath(source+"/../ASSETS.md"),ResourceRoot+"/credits.txt",true);
         File.AppendAllText(ResourceRoot+"/credits.txt","\n"+File.ReadAllText(Path.Combine(authored,"ATTRIBUTION.txt")));
         string audioRoot=ResourceRoot+"/Audio";Directory.CreateDirectory(audioRoot);
@@ -160,12 +162,12 @@ public static class UnityBuild {
         go.AddComponent<Gridforge.UnityApp.Pitwall>();
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
-        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.65";
+        PlayerSettings.companyName="Gridforge";PlayerSettings.productName="Gridforge Pitwall Unity";PlayerSettings.bundleVersion="0.6.66";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.gridforge.pitwall.unity");
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;PlayerSettings.allowedAutorotateToLandscapeLeft=true;PlayerSettings.allowedAutorotateToLandscapeRight=true;PlayerSettings.allowedAutorotateToPortrait=false;PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64|AndroidArchitecture.ARMv7;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel24;PlayerSettings.Android.bundleVersionCode=125;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
+        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64|AndroidArchitecture.ARMv7;PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel24;PlayerSettings.Android.bundleVersionCode=126;PlayerSettings.Android.renderOutsideSafeArea=true;PlayerSettings.Android.startInFullscreen=true;PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3,GraphicsDeviceType.Vulkan});
         PlayerSettings.SplashScreen.show=false;
         PlayerSettings.SplashScreen.showUnityLogo=false;
@@ -192,6 +194,14 @@ public static class UnityBuild {
         var filmShader=Shader.Find("Gridforge/Title Film Composite");if(!filmShader)throw new InvalidOperationException("Title film composite shader missing");
         string filmPath=ResourceRoot+"/TitleFilmComposite.mat";if(!AssetDatabase.LoadAssetAtPath<Material>(filmPath))AssetDatabase.CreateAsset(new Material(filmShader),filmPath);
         foreach(string photo in new[]{"title-garage-069","title-team-069","title-race-069","title-wordmark-069"})if(!Resources.Load<Texture2D>("Gridforge/"+photo))throw new InvalidOperationException("Title art missing "+photo);
+        foreach(string driveGlb in new[]{"red_bull_ring_2025","f1_rb22_drive","wec_499p_lmdh","wec_296_gt3","safety_car_amg"}){
+            if(!Resources.Load<GameObject>("Gridforge/"+driveGlb))throw new InvalidOperationException("Drive 3D asset missing or failed import: "+driveGlb);
+        }
+        var rbrTrackTxt=Resources.Load<TextAsset>("Gridforge/Tracks/red-bull-ring");
+        if(!rbrTrackTxt)throw new InvalidOperationException("Red Bull Ring route missing");
+        var rbrTrack=new Track("red-bull-ring",JsonUtility.FromJson<VenueData>(rbrTrackTxt.text));
+        if(!rbrTrack.AuthoredSurface)throw new InvalidOperationException("Red Bull Ring authored 3D surface atlas missing");
+        Debug.Log("PASS Red Bull Ring 2025 authored route verified ("+rbrTrack.length.ToString("0.0")+"m, "+rbrTrack.n+" stations, 3D surface atlas active) + Drive GLBs imported");
         AssetDatabase.SaveAssets();
         RaceStartupCheck.Validate(ResourceRoot);
         EditorSceneManager.SaveScene(scene,ScenePath);

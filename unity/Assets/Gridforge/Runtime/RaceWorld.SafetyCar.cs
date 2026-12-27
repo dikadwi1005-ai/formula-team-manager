@@ -53,7 +53,13 @@ public sealed partial class RaceWorld {
             inst.transform.localRotation=Quaternion.identity;
             inst.transform.localScale=Vector3.one;
             bool hasBounds=false;Bounds b=default;
-            foreach(var t in inst.GetComponentsInChildren<Transform>(true))t.gameObject.layer=CarLayer;
+            foreach(var t in inst.GetComponentsInChildren<Transform>(true)){
+                t.gameObject.layer=CarLayer;
+                if(t.name=="drive_wheel_FL")safetyWheels[0]=t;
+                else if(t.name=="drive_wheel_FR")safetyWheels[1]=t;
+                else if(t.name=="drive_wheel_RL")safetyWheels[2]=t;
+                else if(t.name=="drive_wheel_RR")safetyWheels[3]=t;
+            }
             foreach(var r in inst.GetComponentsInChildren<Renderer>(true)){
                 r.shadowCastingMode=ShadowCastingMode.On;
                 if(!hasBounds){b=r.bounds;hasBounds=true;}else b.Encapsulate(r.bounds);

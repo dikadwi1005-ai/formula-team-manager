@@ -54,10 +54,24 @@ public sealed class GaragePreview : MonoBehaviour {
             Lamp(b,new Vector3(2.5f,3.7f,3),new Vector3(0,.45f,0),3.1f,new Color(.88f,.94f,1));Lamp(b,new Vector3(-2.5f,3.7f,-1),new Vector3(0,.65f,0),2.5f,new Color(1,.92f,.82f));
             var model=ChassisCatalog.ForTeam(t.id);var prefab=Resources.Load<GameObject>("Gridforge/"+model);if(!prefab)throw new InvalidOperationException("Garage rig missing: "+model);
             var rig=new VehicleRig(prefab,b,roster.slotDriver(id).name,model);cars[i]=rig;rig.root.localPosition=new Vector3(0,-rig.groundBind+.014f,0);rig.Paint(col,t.id,roster.slotDriver(id).number);rig.SetAero(0);for(int k=0;k<4;k++)rig.SetWheelPose(k,0,0,0);rig.SetCompound(weekend.drivers[i].compound[0]);
+            string driveKey=StudioShowcase.ResolveDriveVehicle(t.id);
+            if(!string.IsNullOrEmpty(driveKey)){
+                var dp=Resources.Load<GameObject>("Gridforge/"+driveKey);
+                if(dp){
+                    foreach(var r0 in rig.root.GetComponentsInChildren<Renderer>(true))r0.enabled=false;
+                    var body=Instantiate(dp,rig.root);body.name="GarageBody_"+driveKey;
+                    body.transform.localPosition=new Vector3(0f,rig.groundBind,0f);body.transform.localRotation=Quaternion.identity;body.transform.localScale=Vector3.one;
+                    if(driveKey.StartsWith("f1_")||driveKey=="f2_2024"){
+                        var drp=Resources.Load<GameObject>("Gridforge/driver_f1_bell");
+                        if(drp){var drv=Instantiate(drp,body.transform);drv.name="GarageCockpitDriver";bool isF2=driveKey=="f2_2024";drv.transform.localPosition=isF2?new Vector3(0f,.14f,.16f):new Vector3(0f,.10f,.08f);drv.transform.localRotation=Quaternion.identity;drv.transform.localScale=Vector3.one*(isF2?.86f:.88f);}
+                    }
+                    foreach(var r0 in body.GetComponentsInChildren<Renderer>(true)){r0.receiveShadows=false;r0.shadowCastingMode=ShadowCastingMode.Off;}
+                }
+            }
             foreach(var child in rig.root.GetComponentsInChildren<Transform>(true))child.gameObject.layer=Layer;
             var cam=new GameObject("Driver pit box camera").AddComponent<Camera>();cam.transform.SetParent(b,false);cam.transform.localPosition=new Vector3(3.05f,2.45f,6.75f);cam.transform.LookAt(b.TransformPoint(new Vector3(0,.66f,-.12f)));
-            cam.cullingMask=1<<Layer;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.05f,.07f,.09f);cam.fieldOfView=48;cam.nearClipPlane=.12f;cam.farClipPlane=17;cam.allowHDR=false;cam.enabled=false;
-            int gq=PlayerPrefs.GetInt("quality",1);var rt=new RenderTexture(gq==0?448:768,gq==0?346:594,16,RenderTextureFormat.ARGB32){name="Live garage driver "+i,antiAliasing=gq==2?2:1};textures[i]=rt;cameras[i]=cam;if(render&&SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null){rt.Create();cam.targetTexture=rt;cam.Render();}
+            cam.cullingMask=1<<Layer;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.05f,.07f,.09f);cam.fieldOfView=48;cam.nearClipPlane=.18f;cam.farClipPlane=17;cam.allowHDR=false;cam.enabled=false;
+            int gq=PlayerPrefs.GetInt("quality",1);var rt=new RenderTexture(gq==0?448:768,gq==0?346:594,24,RenderTextureFormat.ARGB32){name="Live garage driver "+i,antiAliasing=gq==2?2:1};textures[i]=rt;cameras[i]=cam;if(render&&SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null){rt.Create();cam.targetTexture=rt;cam.Render();}
         }
     }
     public void Refresh(int i,int tyre){if(cars[i]!=null&&cars[i].Compound!=tyre){cars[i].SetCompound(tyre);if(textures[i]!=null&&textures[i].IsCreated())cameras[i].Render();}}

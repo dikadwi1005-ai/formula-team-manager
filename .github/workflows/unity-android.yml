@@ -19,7 +19,7 @@ on:
       - 'scripts/render_bahrain_preview.py'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   authored:
     name: Prepare full Bahrain 3D source asset
@@ -204,7 +204,22 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.65' || 'gridforge-unity-android-test-0.6.65' }}
-          path: '**/Gridforge-Pitwall-Unity-0.6.65.apk'
+          name: ${{ steps.signing.outputs.ready == 'true' && 'gridforge-unity-android-0.6.66' || 'gridforge-unity-android-test-0.6.66' }}
+          path: '**/Gridforge-Pitwall-Unity-0.6.66.apk'
           if-no-files-found: error
           retention-days: 7
+      - name: Publish fast-CDN GitHub Release APK
+        if: steps.gate.outputs.ready == 'true' && steps.signing.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          APK=$(find . -name 'Gridforge-Pitwall-Unity-0.6.66.apk' | head -n 1)
+          test -n "$APK"
+          if gh release view v0.6.66 >/dev/null 2>&1; then
+            gh release upload v0.6.66 "$APK" --clobber
+          else
+            gh release create v0.6.66 "$APK" \
+              --title "Gridforge Pitwall v0.6.66" \
+              --notes "Complete 3D overhaul: Red Bull Ring 2025 exact 720/720 3D road alignment & fixed lighting/fences, Red Bull RB22 & Ferrari 499P LMH + 296 GT3 Rosso Corsa, upright 4-wheel AMG Safety Car, 24-bit studio depth, mobile GPU FP16 UV safety."
+          fi

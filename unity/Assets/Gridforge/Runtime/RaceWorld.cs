@@ -104,12 +104,19 @@ public sealed partial class RaceWorld : MonoBehaviour {
             foreach(var mr in rbrObj.GetComponentsInChildren<Renderer>(true)){
                 mr.shadowCastingMode=ShadowCastingMode.Off;
                 mr.receiveShadows=true;
+                if(mr.name=="RBR_Structures"&&mr.GetComponent<MeshFilter>() is MeshFilter mf&&mf.sharedMesh){
+                    mr.gameObject.layer=CameraObstacleLayer;
+                    var mc=mr.gameObject.AddComponent<MeshCollider>();
+                    mc.sharedMesh=mf.sharedMesh;
+                }
             }
-            sun.transform.rotation=Quaternion.Euler(44,-32,0);
+            sun.transform.rotation=Quaternion.Euler(46,-32,0);
             sun.intensity=1.42f;
-            RenderSettings.ambientLight=new Color(.56f,.62f,.68f);
-            RenderSettings.fogStartDistance=950f;
+            RenderSettings.ambientLight=new Color(.58f,.64f,.70f);
+            RenderSettings.fogColor=new Color(.68f,.78f,.89f);
+            RenderSettings.fogStartDistance=1200f;
             RenderSettings.fogEndDistance=4200f;
+            cam.backgroundColor=new Color(.52f,.70f,.89f);
             yield return null;
         }else{
         road=Mat("Asphalt",new Color(.23f,.25f,.27f),"asphalt-color");grass=Mat("Terrain",track.style=="desert"?new Color(.56f,.45f,.30f):new Color(.31f,.44f,.30f),"grass-color");
@@ -276,28 +283,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
     Transform[,] driveWheels;
     bool[] hasCustomBody;
     static readonly Dictionary<string,GameObject> customBodyPrefabs=new Dictionary<string,GameObject>();
-    static string ResolveCustomBodyKey(string tid){
-        if(string.IsNullOrEmpty(tid))return null;
-        if(tid=="team-mercedes")return "f1_w17_drive";
-        if(tid=="team-cadillac")return "f1_cadillac_drive";
-        if(tid=="team-aston-martin")return "f1_amr26_drive";
-        if(tid=="team-audi")return "f1_r26_drive";
-        if(tid=="team-mclaren")return "f1_mcl40_drive";
-        if(tid=="team-red-bull")return "f1_rb22_drive";
-        if(tid.StartsWith("f2-"))return "f2_2024";
-        if(tid.StartsWith("wec-gt3-")){
-            if(tid.Contains("mclarren"))return "wec_720s_gt3";
-            if(tid.Contains("ferrari"))return "wec_296_gt3";
-            if(tid.Contains("porsche"))return "wec_911_gt3";
-            if(tid.Contains("bmw"))return "wec_m4_gt3";
-            return "safety_car_amg";
-        }
-        if(tid.StartsWith("wec-")){
-            if(tid.Contains("bmw")||tid.Contains("porscha")||tid.Contains("cadilac")||tid.Contains("alpyne"))return "wec_bmw_lmdh";
-            return "wec_sc63_lmdh";
-        }
-        return null;
-    }
+    static string ResolveCustomBodyKey(string tid)=>StudioShowcase.ResolveDriveVehicle(tid);
     static GameObject LoadCustomBody(string key){
         if(string.IsNullOrEmpty(key))return null;
         if(customBodyPrefabs.TryGetValue(key,out var cached)&&cached)return cached;
@@ -325,7 +311,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
                 body.transform.localRotation=Quaternion.identity;
                 body.transform.localScale=Vector3.one;
                 bool isAmg=bodyKey=="safety_car_amg";
-                bool preNormalized=!isAmg&&bodyKey!="wec_hypercar";
+                bool preNormalized=bodyKey!="wec_hypercar";
                 bool hasB=false;Bounds b=default;
                 foreach(var t in body.GetComponentsInChildren<Transform>(true)){
                     t.gameObject.layer=CarLayer;
@@ -530,7 +516,7 @@ public sealed partial class RaceWorld : MonoBehaviour {
             var p0=track.lanePoint(track.pitExit-85,track.width*.5f+10);var p1=track.point(track.pitExit+30);
             cam.transform.position=V(p0)+Vector3.up*11;cam.transform.LookAt(V(p1)+Vector3.up*1.2f);cam.fieldOfView=53;snap=true;if(engineAudio)engineAudio.Silence();return;
         }
-        cam.nearClipPlane=BroadcastHudLayout.IsOnboard(cameraMode)?.12f:.85f;cam.farClipPlane=1800;
+        cam.nearClipPlane=BroadcastHudLayout.IsOnboard(cameraMode)?.12f:.85f;cam.farClipPlane=track.key=="red-bull-ring"?4500f:1800f;
         Vector3 target=cars[focus].position,forward=cars[focus].forward,right=cars[focus].right;
         Vector3 p;float dt=Mathf.Max(.001f,Time.unscaledDeltaTime);shotAge+=dt;
         bool cut=snap;

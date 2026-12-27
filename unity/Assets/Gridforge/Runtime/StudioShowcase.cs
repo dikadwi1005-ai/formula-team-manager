@@ -267,6 +267,30 @@ public sealed class StudioShowcase : MonoBehaviour {
         targetYaw += degrees;
     }
 
+    public static string ResolveDriveVehicle(string tid) {
+        if (string.IsNullOrEmpty(tid)) return null;
+        if (tid == "team-mercedes") return "f1_w17_drive";
+        if (tid == "team-cadillac") return "f1_cadillac_drive";
+        if (tid == "team-aston-martin") return "f1_amr26_drive";
+        if (tid == "team-audi") return "f1_r26_drive";
+        if (tid == "team-mclaren") return "f1_mcl40_drive";
+        if (tid == "team-red-bull-racing" || tid == "team-red-bull") return "f1_rb22_drive";
+        if (tid.StartsWith("f2-")) return "f2_2024";
+        if (tid.StartsWith("wec-gt3-")) {
+            if (tid.Contains("mclarren")) return "wec_720s_gt3";
+            if (tid.Contains("ferrar")) return "wec_296_gt3";
+            if (tid.Contains("porsche")) return "wec_911_gt3";
+            if (tid.Contains("bmw")) return "wec_m4_gt3";
+            return "safety_car_amg";
+        }
+        if (tid.StartsWith("wec-")) {
+            if (tid.Contains("ferrar")) return "wec_499p_lmdh";
+            if (tid.Contains("bmw") || tid.Contains("porscha") || tid.Contains("cadilac") || tid.Contains("alpyne")) return "wec_bmw_lmdh";
+            return "wec_sc63_lmdh";
+        }
+        return null;
+    }
+
     public void Configure(
         StudioMode newMode,
         string teamId,
@@ -294,12 +318,7 @@ public sealed class StudioShowcase : MonoBehaviour {
         turntableRoot.localRotation = Quaternion.identity;
         string effectiveOverride = vehicleOverride;
         if (string.IsNullOrEmpty(effectiveOverride) && !customPaint) {
-            if (teamId == "team-mercedes") effectiveOverride = "f1_w17_drive";
-            else if (teamId == "team-cadillac") effectiveOverride = "f1_cadillac_drive";
-            else if (teamId == "team-aston-martin") effectiveOverride = "f1_amr26_drive";
-            else if (teamId == "team-audi") effectiveOverride = "f1_r26_drive";
-            else if (teamId == "team-mclaren") effectiveOverride = "f1_mcl40_drive";
-            else if (teamId == "team-red-bull") effectiveOverride = "f1_rb22_drive";
+            effectiveOverride = ResolveDriveVehicle(teamId);
         }
         bool useOverride = !string.IsNullOrEmpty(effectiveOverride);
         if (useOverride) {
@@ -317,7 +336,7 @@ public sealed class StudioShowcase : MonoBehaviour {
                             customCarObj.transform.localRotation = Quaternion.identity;
                             customCarObj.transform.localScale = Vector3.one;
                             bool isAmg = effectiveOverride == "safety_car_amg";
-                            bool preNormalized = !isAmg && effectiveOverride != "wec_hypercar";
+                            bool preNormalized = effectiveOverride != "wec_hypercar";
                             bool hasB = false; Bounds b = default;
                             foreach (var r in customCarObj.GetComponentsInChildren<Renderer>(true)) {
                                 r.shadowCastingMode = ShadowCastingMode.Off;
@@ -726,7 +745,7 @@ public sealed class StudioShowcase : MonoBehaviour {
         if (Texture && Texture.width == rw && Texture.height == rh && Texture.antiAliasing == aa) return;
         if (studioCam) studioCam.targetTexture = null;
         if (Texture) { Texture.Release(); DisposeObj(Texture); Texture = null; }
-        Texture = new RenderTexture(rw, rh, 16, RenderTextureFormat.ARGB32) {
+        Texture = new RenderTexture(rw, rh, 24, RenderTextureFormat.ARGB32) {
             name = "Studio Showcase RT",
             antiAliasing = aa,
             filterMode = FilterMode.Bilinear
